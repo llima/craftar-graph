@@ -1,0 +1,39 @@
+# Craftar Graph
+
+Craftar Graph is based on [Swarm Graph](https://github.com/purp1le/orca-swarm-graph) by purp1le (MIT).
+
+What is ported: the Orca CLI runner and its allow list, the tree model, the masking of secrets and addresses, the token counts and cost, the plan reader, the account and limit reading, the cleanup scan.
+
+What is left out: canvas, cards, feed, bots, tasks, renaming, model summary, other machines, every write.
+
+**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The plugin runs only the read only commands listed below plus `terminal switch` on a click.
+
+## Capabilities
+
+The manifest asks for exactly five capabilities:
+
+- `workspace:read`: lists the workspaces and their paths.
+- `agent:read`: reads the agent states in each workspace.
+- `history:read`: reads the token counts of past sessions.
+- `storage:own`: stores the collapsed sections and plugin state.
+- `settings:own`: reads and writes the plugin settings only.
+
+Capabilities not asked for: `workspace:write`, `agent:launch`, `terminal:send`, `secrets:own`, any hook.
+
+## Orca CLI commands
+
+The plugin runs these commands through Orca's CLI (read only):
+
+- `worktree ps`: lists workspaces and their agents.
+- `terminal list`: lists open terminals.
+- `orchestration worker-list`: lists orchestration workers.
+- `account list`: reads account limits.
+- `workspace cleanup preview`: previews workspaces to clean up.
+
+The one action it can take:
+
+- `terminal switch`: brings a terminal forward when you click it.
+
+## Status
+
+In development, coded, not run in Orca.
