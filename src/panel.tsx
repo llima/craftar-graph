@@ -49,6 +49,11 @@ const snapshotAtom = atom<Snapshot | null>(null)
 const sectionCollapsedAtom = atom<Record<string, boolean>>({})
 // Tree expanded state: projects, worktrees, and agents; in panel memory only, never stored
 const treeExpandedAtom = atom<Set<string>>(new Set())
+// Track if tree was seeded with defaults
+// Track if tree was seeded with defaults
+const treeSeededAtom = atom<boolean>(false)
+// Track known keys to add new ones as expanded
+const knownKeysAtom = atom<Set<string>>(new Set())
 const selectedAtom = atom<string | null>(null)
 const cleanupAtom = atom<CleanupScan | null>(null)
 const cleanupLoadingAtom = atom<boolean>(false)
@@ -64,6 +69,35 @@ async function loadSnapshot(): Promise<void> {
   try {
     const snap = (await plugin.request('graph.snapshot', { fresh: false, watching: true })) as Snapshot
     set(snapshotAtom, snap)
+    // Seed tree expanded state once with defaults, and add new projects/worktrees as they appear
+    const defaults = defaultExpanded(snap.tree)
+    const seeded = read(treeSeededAtom)
+    if (!seeded) {
+      // First load: seed with defaults
+      set(treeExpandedAtom, defaults)
+      set(knownKeysAtom, defaults)
+      set(treeSeededAtom, true)
+    } else {
+      // Add any new projects or worktrees that appeared
+      const known = read(knownKeysAtom)
+      const current = read(treeExpandedAtom)
+      const newKeys: string[] = []
+      for (const key of defaults) {
+        if (!known.has(key)) {
+          newKeys.push(key)
+        }
+      }
+      if (newKeys.length > 0) {
+        const newExpanded = new Set(current)
+        const newKnown = new Set(known)
+        for (const key of newKeys) {
+          newExpanded.add(key)
+          newKnown.add(key)
+        }
+        set(treeExpandedAtom, newExpanded)
+        set(knownKeysAtom, newKnown)
+      }
+    }
   } catch (e) {
     set(snapshotAtom, {
       tree: { projects: [], agents: {} },
@@ -80,6 +114,10 @@ async function loadCollapsed(): Promise<void> {
   try {
     const stored = (await plugin.request('graph.collapsed.get', {})) as Record<string, boolean>
     set(sectionCollapsedAtom, stored)
+    // If cleanup section is open, load cleanup data
+    if (stored['section:cleanup'] === false) {
+      void loadCleanup()
+    }
   } catch {
     // Ignore errors loading collapsed state
   }
@@ -160,7 +198,7 @@ function TodaySection(props: {
       <Stack gap="sm">
         <Text>{digestLine(today.digest)}</Text>
         {today.entries.length > 0 && (
-          <List>
+          <List label={t('cg.section.today')}>
             {today.entries.map((entry) => (
               <ListItem
                 key={entry.id}
@@ -262,7 +300,7 @@ function CostSection(props: { cost: CostView; tokensToday: { total: number | nul
   // Today's total
   if (tokensToday.total !== null) {
     const value = cost.price
-      ? `${formatTokens(tokensToday.total)} tokens`
+      ? t('cg.cost.tokensFormat', { n: formatTokens(tokensToday.total) })
       : formatTokens(tokensToday.total)
     items.push({ label: t('cg.section.today'), value })
   }
@@ -281,7 +319,7 @@ function CostSection(props: { cost: CostView; tokensToday: { total: number | nul
     items.push({ label: task.label, value })
   }
 
-  if (items.length === 0) {
+  if (items.length === 0 && !cost.note) {
     return (
       <Collapsible
         title={t('cg.section.cost')}
@@ -302,7 +340,8 @@ function CostSection(props: { cost: CostView; tokensToday: { total: number | nul
       onChange={(open: boolean) => onToggle('section:cost', open)}
     >
       <Stack gap="sm">
-        <KeyValue items={items} />
+        {items.length > 0 && <KeyValue items={items} />}
+        {cost.note && <Text muted>{cost.note}</Text>}
       </Stack>
     </Collapsible>
   )
@@ -311,7 +350,7 @@ function CostSection(props: { cost: CostView; tokensToday: { total: number | nul
 function formatResetTime(resetsAt: number | null, now: number): string {
   if (!resetsAt) return ''
   const ms = resetsAt - now
-  if (ms <= 0) return 'now'
+  if (ms <= 0) return t('ab.now')
   const d = new Date(resetsAt)
   const h = Math.floor(ms / 3600_000)
   if (h < 24) {
@@ -381,7 +420,8 @@ function AccountSection(props: {
     for (const w of a.windows) {
       const left = 100 - w.used
       const reset = formatResetTime(w.resetsAt, now)
-      textLines.push(`${w.label}: ${left}% left${reset ? `, resets ${reset}` : ''}`)
+      const leftText = t('cg.account.left', { left })
+      textLines.push(`${w.label}: ${leftText}${reset ? `, ${t('cg.account.resets', { time: reset })}` : ''}`)
     }
     // Forecast if available
     if (accounts.forecast) {
@@ -411,7 +451,7 @@ function AccountSection(props: {
 }
 
 function formatIdleDays(lastActive: number | null, now: number): string {
-  if (!lastActive) return 'unknown'
+  if (!lastActive) return t('ab.unknown')
   const days = Math.floor((now - lastActive) / 86400_000)
   return `${days}`
 }
@@ -503,7 +543,7 @@ function CleanupSection(props: {
   }
 
   for (const r of kept) {
-    const reason = r.keep ? t(`cg.cleanup.keep.${r.keep}`) : 'unknown'
+    const reason = r.keep ? t(`cg.cleanup.keep.${r.keep}`) : t('ab.unknown')
     items.push({ label: r.name, value: reason })
   }
 
@@ -570,23 +610,25 @@ export default function Panel() {
     )
   }
 
-  const items = viewItems(snapshot.tree, filter)
+  // Determine if the filter should be shown: only when at least one agent is stuck
+  const showFilter = hasStuckAgent(snapshot.tree)
+  // Derive the effective filter: when no agent is stuck, treat as 'all'
+  const effectiveFilter = showFilter ? filter : 'all'
+  // Build filter options: show Waiting only if an agent waits
+  const filterOptions = showFilter
+    ? hasWaitingAgent(snapshot.tree)
+      ? FILTER_OPTIONS
+      : FILTER_OPTIONS.filter((o) => o.value !== 'waiting')
+    : []
 
-  // Compute expanded: defaults plus any agent keys the person opened
-  // On first render, initialize with defaults
-  const computeExpanded = (): string[] => {
-    const defaults = defaultExpanded(snapshot.tree)
-    const result = new Set(defaults)
-    // Add any agent keys from treeExpanded
-    for (const key of treeExpanded) {
-      result.add(key)
-    }
-    return [...result]
-  }
+  const items = viewItems(snapshot.tree, effectiveFilter)
+
+  const expanded = [...treeExpanded]
 
   const handleToggle = (item: { key: string; expanded: boolean }) => {
     // Update in-memory expanded state for all keys
-    const newExpanded = new Set(treeExpanded)
+    const currentExpanded = read(treeExpandedAtom)
+    const newExpanded = new Set(currentExpanded)
     if (item.expanded) {
       newExpanded.add(item.key)
     } else {
@@ -614,7 +656,32 @@ export default function Panel() {
   }
 
   // Build KeyValue items for selected key
-  const detailItems = selected ? details(selected, snapshot.tree, Date.now()) : []
+  let detailItems: { label: string; value: string }[] = []
+  if (selected) {
+    // Check if this is a cleanup worktree key (from Today section): wt:<id> that is NOT a tree worktree
+    const isCleanupKey = selected.startsWith('wt:') && !snapshot.tree.projects.some((p) => p.worktrees.some((w) => `wt:${w.id}` === selected))
+    if (isCleanupKey) {
+      // Cleanup row details: show from the cached scan
+      const cleanupId = selected.slice('wt:'.length)
+      const row = cleanup?.rows?.find((r) => (r.worktreeId ?? r.id) === cleanupId)
+      if (row) {
+        const now = Date.now()
+        const days = row.lastActive ? Math.floor((now - row.lastActive) / 86400_000) : null
+        detailItems = [
+          { label: t('cg.cleanup.detail.workspace'), value: row.name },
+          { label: t('cg.cleanup.detail.idle'), value: days !== null ? `${days} days` : t('ab.unknown') },
+        ]
+        if (row.merge) {
+          detailItems.push({ label: t('cg.cleanup.detail.merge'), value: t(`cg.cleanup.merge.${row.merge}`) })
+        }
+        if (row.outcome) {
+          detailItems.push({ label: t('cg.cleanup.detail.outcome'), value: maskSecrets(row.outcome) })
+        }
+      }
+    } else {
+      detailItems = details(selected, snapshot.tree, Date.now())
+    }
+  }
 
   // Show "Open session" button for coordinator, agent, child agent or subagent (not chat, not project/worktree)
   const canOpen = ((): boolean => {
@@ -647,21 +714,6 @@ export default function Panel() {
     set(selectedAtom, key)
   }
 
-  // Determine if the filter should be shown: only when at least one agent is stuck
-  const showFilter = hasStuckAgent(snapshot.tree)
-  // Reset filter to 'all' if no stuck agents
-  const effectiveFilter = showFilter ? filter : 'all'
-  if (!showFilter && filter !== 'all') {
-    // Reset the filter atom when it disappears
-    set(filterAtom, 'all')
-  }
-  // Build filter options: show Waiting only if an agent waits
-  const filterOptions = showFilter
-    ? hasWaitingAgent(snapshot.tree)
-      ? FILTER_OPTIONS
-      : FILTER_OPTIONS.filter((o) => o.value !== 'waiting')
-    : []
-
   return (
     <Stack gap="md">
       {snapshot.today && (
@@ -687,7 +739,7 @@ export default function Panel() {
       <Tree
         label={t('cg.section.agents')}
         items={items}
-        expanded={computeExpanded()}
+        expanded={expanded}
         selected={selected ?? undefined}
         onToggle={handleToggle}
         onSelect={handleSelect}
