@@ -18,7 +18,7 @@ export function esc(s: unknown): string {
   return String(s).replace(/[&<>"']/g, (c) => ESCAPES[c] || c)
 }
 
-const LABEL: Record<string, string> = {
+export const LABEL: Record<string, string> = {
   working: 'working',
   needs: 'needs you',
   waits: 'waits for workers',

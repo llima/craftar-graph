@@ -186,7 +186,7 @@ export function startApp(orca: OrcaFrameApi): void {
     const feedEl = $('feed')
     const feedDigest = s.today?.digest ?? null
     const feedEntries = s.today?.entries ?? []
-    feedEl.innerHTML = `<div class="col" id="feedCol">${feedHtml(feedCards(s.tree), feedDigest, feedEntries)}</div>`
+    feedEl.innerHTML = `<div class="col" id="feedCol">${feedHtml(feedCards(s.tree), feedDigest, feedEntries, s.tree)}</div>`
 
     // Fit on first render
     if (firstRender) {

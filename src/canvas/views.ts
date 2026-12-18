@@ -4,16 +4,8 @@ import type { Tree, TreeAgent } from '../types'
 import type { Digest, TodayEntry } from '../today'
 import { lookOf, type Look } from './model'
 import { icon } from './icons'
-import { esc, shortAge } from './render'
+import { esc, shortAge, LABEL } from './render'
 import { maskSecrets } from '../console'
-
-// State labels as the mockup and Canvas cards use them
-const LABEL: Record<Look, string> = {
-  needs: 'needs you',
-  working: 'working',
-  waits: 'waits for workers',
-  done: 'finished',
-}
 
 /**
  * Parses the progress from text: the LAST "progress N%" mark matching Swarm Graph's form.
@@ -78,7 +70,7 @@ export function taskRows(tree: Tree): TaskRow[] {
         task: agent.description ?? agent.title,
         agent: agent.title,
         engine: agent.agentType.toLowerCase(),
-        label: LABEL[look],
+        label: LABEL[look] || look,
         progress: parseProgress(agent.lastMessage),
         branch,
         look,
@@ -125,6 +117,8 @@ export type FeedCard = {
   title: string
   project: string
   branch: string
+  agent: string
+  engine: string
   at: number
 }
 
@@ -159,7 +153,7 @@ export function feedCards(tree: Tree): FeedCard[] {
       }
       if (branch) break
     }
-    cards.push({ id: agent.id, type: 'waits for an answer', title, project, branch, at: agent.stateSince ?? 0 })
+    cards.push({ id: agent.id, type: 'waits for an answer', title, project, branch, agent: agent.title, engine: agent.agentType.toLowerCase(), at: agent.stateSince ?? 0 })
   }
 
   // Stuck agents: stuck is set
@@ -188,7 +182,7 @@ export function feedCards(tree: Tree): FeedCard[] {
       }
       if (branch) break
     }
-    cards.push({ id: agent.id, type: 'needs a look', title, project, branch, at: agent.stateSince ?? 0 })
+    cards.push({ id: agent.id, type: 'needs a look', title, project, branch, agent: agent.title, engine: agent.agentType.toLowerCase(), at: agent.stateSince ?? 0 })
   }
 
   return cards
@@ -209,17 +203,20 @@ function formatTokens(n: number): string {
  * Renders the Feed view as the mockup's layout.
  * digest may be null (then no Digest section).
  * entries are TodayEntry[] (newest first).
+ * tree is optional for looking up agent engine by id.
  * Does NOT include: c-opt (option chips), "test run" card, "deferred" card.
  */
-export function feedHtml(cards: FeedCard[], digest: Digest | null, entries: TodayEntry[]): string {
+export function feedHtml(cards: FeedCard[], digest: Digest | null, entries: TodayEntry[], tree?: Tree): string {
   const parts: string[] = []
 
   // Waiting for you section
   parts.push(`<div class="sec">Waiting for you <span class="n">${cards.length}</span></div>`)
   for (const card of cards) {
     const typeClass = card.type === 'waits for an answer' ? 'attn' : 'attn'
+    // Build the from chip: icon + agent name + "this computer"
+    const fromChip = `<span class="c-from">${icon(card.engine)}<b>${esc(card.agent)}</b><span>this computer</span></span>`
     parts.push(`<article class="card needs">
-<header class="c-top"><span class="c-type ${typeClass}">${esc(card.type)}</span><span>${esc(card.project)}</span><span>${esc(card.branch)}</span><time class="c-at">${formatTime(card.at)}</time></header>
+<header class="c-top"><span class="c-type ${typeClass}">${esc(card.type)}</span><span>${esc(card.project)} \u00b7 ${esc(card.branch)}</span>${fromChip}<time class="c-at">${formatTime(card.at)}</time></header>
 <h3 class="c-title">${esc(card.title)}</h3>
 </article>`)
   }
@@ -228,13 +225,26 @@ export function feedHtml(cards: FeedCard[], digest: Digest | null, entries: Toda
   if (digest) {
     const since = new Date(digest.since)
     const sinceStr = String(since.getHours()).padStart(2, '0') + ':' + String(since.getMinutes()).padStart(2, '0')
+
+    // Build "Waiting for you" list: one <li> per card of type "waits for an answer"
+    const waitingCards = cards.filter((c) => c.type === 'waits for an answer')
+    const waitingList = waitingCards.length > 0
+      ? waitingCards.map((c) => `<li>${esc(c.agent)}<span class="w attn">${esc(c.type)}</span></li>`).join('')
+      : '<li class="muted">none</li>'
+
+    // Build "Broken or stuck" list: one <li> per card of type "needs a look"
+    const stuckCards = cards.filter((c) => c.type === 'needs a look')
+    const stuckList = stuckCards.length > 0
+      ? stuckCards.map((c) => `<li>${esc(c.agent)}<span class="w attn">${esc(c.type)}</span></li>`).join('')
+      : '<li class="muted">none</li>'
+
     parts.push(`<div class="sec">Digest</div>`)
     parts.push(`<article class="card">
 <header class="c-top"><span class="c-type">digest</span><span>since ${sinceStr}</span><time class="c-at">${formatTime(Date.now())}</time></header>
 <div class="dg">
 <div><h5>Workers</h5><ul><li>${digest.workers.working} working</li><li>${digest.workers.done} finished</li></ul></div>
-<div><h5>Waiting for you</h5><ul><li>${digest.workers.waiting > 0 ? `${digest.workers.waiting} waiting` : '<span class="muted">none</span>'}</li></ul></div>
-<div><h5>Broken or stuck</h5><ul><li>${digest.stuck > 0 ? `${digest.stuck} stuck` : '<span class="muted">none</span>'}</li></ul></div>
+<div><h5>Waiting for you</h5><ul>${waitingList}</ul></div>
+<div><h5>Broken or stuck</h5><ul>${stuckList}</ul></div>
 <div><h5>Tokens and limits</h5><ul>${digest.tokens.spent !== null ? `<li>${formatTokens(digest.tokens.spent)} today</li>` : ''}${digest.tightest ? `<li>tightest ${esc(digest.tightest.label)} ${digest.tightest.used}%</li>` : ''}</ul></div>
 </div>
 </article>`)
@@ -247,7 +257,12 @@ export function feedHtml(cards: FeedCard[], digest: Digest | null, entries: Toda
     // Sort newest first (entries should already be sorted, but ensure)
     const sorted = [...entries].sort((a, b) => b.at - a.at)
     for (const e of sorted) {
-      parts.push(`<div class="entry"><time>${formatTime(e.at)}</time><div class="who">${esc(e.title)}</div><div class="muted">${esc(e.line)}</div></div>`)
+      // Get engine from tree.agents[entry.agentId].agentType when found, else 'claude'
+      let engine = 'claude'
+      if (tree && e.agentId && tree.agents[e.agentId]) {
+        engine = tree.agents[e.agentId].agentType.toLowerCase()
+      }
+      parts.push(`<div class="entry"><time>${formatTime(e.at)}</time>${icon(engine)}<div><span class="who">${esc(e.title)}</span><span class="muted">${esc(e.line)}</span></div></div>`)
     }
     parts.push(`</div>`)
   }
