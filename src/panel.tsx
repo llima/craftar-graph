@@ -69,6 +69,13 @@ async function loadSnapshot(): Promise<void> {
   try {
     const snap = (await plugin.request('graph.snapshot', { fresh: false, watching: true })) as Snapshot
     set(snapshotAtom, snap)
+    // Reset the filter to 'all' when the chosen option is no longer available
+    const currentFilter = read(filterAtom)
+    if (currentFilter === 'waiting' && !hasWaitingAgent(snap.tree)) {
+      set(filterAtom, 'all')
+    } else if (currentFilter !== 'all' && !hasStuckAgent(snap.tree)) {
+      set(filterAtom, 'all')
+    }
     // Seed tree expanded state once with defaults, and add new projects/worktrees as they appear
     const defaults = defaultExpanded(snap.tree)
     const seeded = read(treeSeededAtom)
@@ -598,14 +605,15 @@ export default function Panel() {
 
   // Determine if the filter should be shown: only when at least one agent is stuck
   const showFilter = hasStuckAgent(snapshot.tree)
-  // Derive the effective filter: when no agent is stuck, treat as 'all'
-  const effectiveFilter = showFilter ? filter : 'all'
   // Build filter options: show Waiting only if an agent waits
   const filterOptions = showFilter
     ? hasWaitingAgent(snapshot.tree)
       ? FILTER_OPTIONS
       : FILTER_OPTIONS.filter((o) => o.value !== 'waiting')
     : []
+  // Derive the effective filter: fall back to 'all' when the chosen filter is not among the options
+  const filterInOptions = filterOptions.some((o) => FILTER_OF[o.value] === filter)
+  const effectiveFilter = showFilter && filterInOptions ? filter : 'all'
 
   const items = viewItems(snapshot.tree, effectiveFilter)
 
@@ -698,6 +706,10 @@ export default function Panel() {
 
   const handleTodaySelectWorktree = (key: string) => {
     set(selectedAtom, key)
+    // Load cleanup when it has not been loaded yet, so the row is available for details
+    if (!read(cleanupAtom) && !read(cleanupLoadingAtom)) {
+      void loadCleanup()
+    }
   }
 
   return (
