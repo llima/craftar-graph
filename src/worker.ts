@@ -14,6 +14,7 @@ import { existsSync } from 'node:fs'
 import type { Tree, RawWorktreeWithPR } from './types'
 import { buildTree } from './model'
 import { maskSecrets } from './console'
+import { installCanvasConsoles, type CanvasConsoles, type LogLine } from './canvas-console'
 import { findOrcaCli } from './orca-cli'
 import {
   makeCliRunner,
@@ -54,6 +55,8 @@ export type Snapshot = {
   accounts: { list: Account[]; forecast: ForecastView | null; error: string | null }
   today?: { digest: Digest; entries: TodayEntry[] }
 }
+
+export type CanvasSnapshot = { tree: Tree; at: number | null; error: string | null; tokensToday: Snapshot['tokensToday']; accounts: Snapshot['accounts']; logs: Record<string, LogLine[]> }
 
 /** Clamps refresh interval: below 10 becomes 10, above 600 becomes 600, non-number becomes 20. */
 export function clampRefresh(v: unknown): number {
@@ -106,6 +109,9 @@ export function setHomeForTests(home: string | null): void {
   homeOverride = home
 }
 
+let canvasConsolesRef: CanvasConsoles | null = null
+export function canvasConsolesForTests(): CanvasConsoles | null { return canvasConsolesRef }
+
 export default function activate(orca: OrcaWorkerApi): void {
   let disposed = false
   const disposables: Disposable[] = []
@@ -128,6 +134,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   let refreshing: Promise<void> | null = null
   let pendingRefresh = false
   let lastWatch = 0
+  let lastCanvasWatch = 0
   let refreshSeconds = 20
   let craftarRuns = true
   let craftarRunsDir = '~/.local/share/craftar/orchestration/runs'
@@ -261,6 +268,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       // Update Today memory: note state changes (working/waiting to done is a finish)
       if (!todayMem) todayMem = newTodayMemory(now)
       noteStates(todayMem, tree, now)
+      consoles.observe(tree, now)
       worktreesCache = worktrees as RawWorktreeWithPR[]
       treeAt = now
       treeError = null
@@ -330,7 +338,12 @@ export default function activate(orca: OrcaWorkerApi): void {
     return refreshing
   }
 
-  const isWatching = (): boolean => Date.now() - lastWatch < 2 * refreshSeconds * 1000
+  const isCanvasWatching = (): boolean => Date.now() - lastCanvasWatch < 2 * refreshSeconds * 1000
+
+  const isWatching = (): boolean => (Date.now() - lastWatch < 2 * refreshSeconds * 1000) || isCanvasWatching()
+
+  const consoles = installCanvasConsoles({ run, tree: () => tree, watching: isCanvasWatching })
+  canvasConsolesRef = consoles
 
   function schedulePoll(): void {
     if (disposed || !isWatching()) return
@@ -379,6 +392,22 @@ export default function activate(orca: OrcaWorkerApi): void {
         },
         today,
       } as Snapshot
+    })
+  )
+
+  disposables.push(
+    orca.panels.handle('graph.canvas', async (input) => {
+      const inp = (input ?? {}) as { fresh?: boolean }
+      lastCanvasWatch = Date.now()
+      schedulePoll()
+      if (inp.fresh || !tree) await refresh()
+      consoles.wake()
+      const tr = tree ?? { projects: [], agents: {} }
+      return {
+        tree: tr, at: treeAt, error: treeError, tokensToday,
+        accounts: { list: accountList, forecast: accountList.length > 0 ? forecastView(sampleStore, accountList, Date.now()) : null, error: accountError },
+        logs: consoles.logs(tr),
+      } as CanvasSnapshot
     })
   )
 
@@ -534,6 +563,8 @@ export default function activate(orca: OrcaWorkerApi): void {
     disposed = true
     if (eventTimer) clearTimeout(eventTimer)
     if (pollTimer) clearTimeout(pollTimer)
+    consoles.dispose()
+    canvasConsolesRef = null
     for (const d of disposables) d.dispose()
   })
 }
