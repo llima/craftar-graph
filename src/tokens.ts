@@ -97,6 +97,8 @@ export function todayTotal(day: TokenDay, sessions: RawSession[]): { total: numb
 /**
  * Finds a history session for an agent in a workspace. First by orcaSessionId, then by title,
  * then the only running session in that workspace when there is exactly one unmatched agent there.
+ * Sessions are matched by worktreeId or worktreeSelector (address.worktree), as Orca writes the
+ * selector for git worktrees.
  */
 export function matchSessions(
   agents: TreeAgent[],
@@ -106,6 +108,19 @@ export function matchSessions(
   const used = new Set<string>()
   const byWs = new Map<string, RawSession[]>()
   for (const s of sessions) if (s.workspaceId) byWs.set(s.workspaceId, [...(byWs.get(s.workspaceId) ?? []), s])
+
+  // Helper to get sessions for a workspace, matching by worktreeId or worktreeSelector
+  const sessionsFor = (a: TreeAgent): RawSession[] => {
+    const byId = byWs.get(a.worktreeId) ?? []
+    if (a.worktreeSelector && a.worktreeSelector !== a.worktreeId) {
+      const bySel = byWs.get(a.worktreeSelector) ?? []
+      // Merge without duplicates
+      const merged = [...byId]
+      for (const s of bySel) if (!byId.includes(s)) merged.push(s)
+      return merged
+    }
+    return byId
+  }
 
   // Pass 0: match by orcaSessionId.
   for (const a of agents) {
@@ -122,7 +137,7 @@ export function matchSessions(
   for (const a of agents) {
     if (out.has(a.id) || !a.worktreeId) continue
     const titles = new Set([norm(a.title), norm(a.description)].filter(Boolean))
-    const hit = (byWs.get(a.worktreeId) ?? [])
+    const hit = sessionsFor(a)
       .filter((s) => !used.has(s.sessionId) && titles.has(norm(s.title)))
       .sort((x, y) => Number(y.running) - Number(x.running) || y.updatedAt - x.updatedAt)[0]
     if (hit) {
@@ -136,9 +151,10 @@ export function matchSessions(
   for (const a of agents) if (a.worktreeId && !out.has(a.id)) left.set(a.worktreeId, [...(left.get(a.worktreeId) ?? []), a])
   for (const [ws, list] of left) {
     if (list.length !== 1) continue
-    const running = (byWs.get(ws) ?? []).filter((s) => s.running && !used.has(s.sessionId))
+    const a = list[0]
+    const running = sessionsFor(a).filter((s) => s.running && !used.has(s.sessionId))
     if (running.length === 1) {
-      out.set(list[0].id, running[0])
+      out.set(a.id, running[0])
       used.add(running[0].sessionId)
     }
   }

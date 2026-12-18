@@ -42,10 +42,11 @@ export function readDirection(path: string): Direction {
   }
 
   const expanded = expandHome(path)
+  const maskedPath = maskSecrets(path)
 
   try {
     if (!existsSync(expanded)) {
-      return { path, plans: [], error: 'No file or folder at the plan path' }
+      return { path: maskedPath, plans: [], error: 'No file or folder at the plan path' }
     }
 
     const st = statSync(expanded)
@@ -66,11 +67,11 @@ export function readDirection(path: string): Direction {
     }
 
     return {
-      path,
+      path: maskedPath,
       plans,
       error: plans.length === 0 ? 'No goal or items found in the plan' : null,
     }
   } catch (e) {
-    return { path, plans: [], error: `Failed to read the plan: ${(e as Error).message}` }
+    return { path: maskedPath, plans: [], error: `Failed to read the plan: ${(e as Error).message}` }
   }
 }

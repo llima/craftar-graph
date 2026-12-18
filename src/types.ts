@@ -101,6 +101,7 @@ export type TreeAgent = {
   toolInput: string | null   // toolInput masked, shortCommand applied, at most 240 chars
   project: string | null
   worktreeId: string
+  worktreeSelector: string | null // address.worktree from Orca: identity:wt2:local:<uuid> for git worktrees
   worktreeLabel: string
   parentId: string | null
   source: EdgeSource         // how it got its parent; 'none' when it has neither parent nor children
@@ -116,6 +117,7 @@ export type TreeWorktree = {
   branch: string | null
   path: string | null
   isMain: boolean
+  worktreeSelector: string | null // address.worktree from Orca: identity:wt2:local:<uuid> for git worktrees
   roots: string[]
 }
 

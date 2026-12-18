@@ -13,6 +13,7 @@ import type { Tree, RawWorktreeWithPR } from './types'
 import type { Price } from './price'
 import { formatMoney } from './price'
 import { workspaceLabel } from './model'
+import { maskSecrets } from './console'
 
 export type CostSession = { sessionId: string; workspaceId: string | null; totalTokens: number }
 
@@ -92,10 +93,13 @@ export function costView(input: {
     const wtId = wt.worktreeId
     if (!wtId) continue
 
+    // Match by worktreeId or by address.worktree (Orca writes workspaceId as the address.worktree for git worktrees)
+    const wtSelector = wt.address?.worktree ?? null
+
     let tokens = 0
     let sessionCount = 0
     for (const s of sessions) {
-      if (s.workspaceId !== wtId) continue
+      if (s.workspaceId !== wtId && s.workspaceId !== wtSelector) continue
       tokens += Math.max(0, s.totalTokens)
       sessionCount += 1
     }
@@ -104,7 +108,7 @@ export function costView(input: {
 
     wsByKey.set(wtId, {
       id: `ws:${wtId}`,
-      label: workspaceLabel(wt),
+      label: maskSecrets(workspaceLabel(wt)),
       project: wt.repo ?? null,
       tokens,
       sessions: sessionCount,

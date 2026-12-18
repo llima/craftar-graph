@@ -12,6 +12,7 @@ import { lstatSync, readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { GitRunner } from './git'
 import type { CliRunner } from './sources'
+import { maskSecrets } from './console'
 
 export type CleanupKeep = 'main' | 'folder' | 'pinned' | 'live' | 'terminal' | 'recent' | 'dirty' | 'unknown' | 'orca'
 export type CleanupMerge = 'merged' | 'pr-merged' | 'pr-closed' | 'ahead' | null
@@ -194,10 +195,11 @@ function latestAgent(wt: CleanupWorktree) {
 function baseRow(wt: CleanupWorktree): CleanupRow {
   const a = latestAgent(wt)
   const outcome = firstLine(a?.lastAssistantMessage)
+  const rawName = String(wt.displayName ?? '').trim() || shortBranch(wt.branch) || basename(String(wt.path ?? '')) || ''
   return {
     id: SELECTOR_RE.test(wt.address?.worktree ?? '') ? (wt.address?.worktree as string) : String(wt.worktreeId ?? wt.path ?? ''),
     project: String(wt.repo ?? '') || '',
-    name: String(wt.displayName ?? '').trim() || shortBranch(wt.branch) || basename(String(wt.path ?? '')) || '',
+    name: maskSecrets(rawName),
     branch: shortBranch(wt.branch),
     shell: a?.agentType ?? null,
     lastActive: lastActive(wt),

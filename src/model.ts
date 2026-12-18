@@ -130,6 +130,7 @@ type Built = {
   toolName: string | null
   toolInput: string | null
   worktreeId: string
+  worktreeSelector: string | null
   worktreeLabel: string
   project: string | null
   branch: string | null
@@ -166,6 +167,7 @@ export function buildTree(input: {
   for (const wt of input.worktrees) {
     const wtLabel = workspaceLabel(wt)
     const wtId = wt.worktreeId ?? 'unknown'
+    const wtSelector = wt.address?.worktree ?? null
     const project = wt.repo ?? null
     const branch = wt.branch ?? null
     const path = wt.path ?? null
@@ -200,6 +202,7 @@ export function buildTree(input: {
         toolName: a.toolName ?? null,
         toolInput: a.toolInput ?? null,
         worktreeId: wtId,
+        worktreeSelector: wtSelector,
         worktreeLabel: wtLabel,
         project,
         branch,
@@ -383,7 +386,7 @@ export function buildTree(input: {
   // Build TreeAgent records
   const agentsMap: Record<string, TreeAgent> = {}
   for (const b of agents) {
-    const title = cleanText(masked(b.taskTitle)) ?? cleanText(masked(b.displayName)) ?? b.worktreeLabel
+    const title = cleanText(masked(b.taskTitle)) ?? cleanText(masked(b.displayName)) ?? (masked(b.worktreeLabel) ?? b.worktreeLabel)
     const description = cleanText(masked(b.taskTitle)) ?? (b.prompt ? cleanText(masked(b.prompt.split('\n')[0])) : null)
 
     // Apply toolInput processing
@@ -410,7 +413,8 @@ export function buildTree(input: {
       toolInput,
       project: b.project,
       worktreeId: b.worktreeId,
-      worktreeLabel: b.worktreeLabel,
+      worktreeSelector: b.worktreeSelector,
+      worktreeLabel: masked(b.worktreeLabel) ?? b.worktreeLabel,
       parentId: b.parentId,
       source: b.source,
       run: b.run,
@@ -424,7 +428,7 @@ export function buildTree(input: {
   const projectMap = new Map<string, { worktrees: Map<string, TreeWorktree>; agents: Built[] }>()
 
   for (const b of agents) {
-    const projectName = b.project ?? b.worktreeLabel
+    const projectName = b.project ?? (masked(b.worktreeLabel) ?? b.worktreeLabel)
     let proj = projectMap.get(projectName)
     if (!proj) {
       proj = { worktrees: new Map(), agents: [] }
@@ -436,10 +440,11 @@ export function buildTree(input: {
     if (!wt) {
       wt = {
         id: b.worktreeId,
-        label: b.worktreeLabel,
+        label: masked(b.worktreeLabel) ?? b.worktreeLabel,
         branch: b.branch,
         path: b.path,
         isMain: b.isMain,
+        worktreeSelector: b.worktreeSelector,
         roots: [],
       }
       proj.worktrees.set(b.worktreeId, wt)
