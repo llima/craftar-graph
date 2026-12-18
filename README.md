@@ -2,11 +2,11 @@
 
 Craftar Graph is based on [Swarm Graph](https://github.com/purp1le/orca-swarm-graph) by purp1le (MIT).
 
-What is ported: the Orca CLI runner and its allow list, the tree model, the masking of secrets and addresses, the token counts and cost, the plan reader, the price formatter, the direction reader, the account and limit reading, the cleanup scan, the Antigravity token counts, the stuck mark (no activity, permission waiting, going in circles), the Today section and its digest (in memory only), the dictionary (i18n.ts, strings.ts), English only.
+What is ported: the Orca CLI runner and its allow list, the tree model, the masking of secrets and addresses, the token counts and cost, the plan reader, the price formatter, the direction reader, the account and limit reading, the cleanup scan, the Antigravity token counts, the stuck mark (no activity, permission waiting, going in circles), the Today section and its digest (in memory only), the dictionary (i18n.ts, strings.ts), the Canvas and its console lines, English only.
 
-What is left out: canvas, cards, feed of agent cards, bots, tasks, renaming, model summary, other machines, every write.
+What is left out: Swarm Graph's cards inbox, bot asks, option buttons, pins, every write.
 
-**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` from the Open session button or Enter, `plugin open` of its own panel). Outside Orca it reads only the craftar run handles, Antigravity's token counts, the plan file or folder of `planPath` and the folder size walk of each Cleanup candidate.
+**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` from the Open session button or Enter, `plugin open` of its own panel). Outside Orca it reads only the craftar run handles, Antigravity's token counts, the plan file or folder of `planPath`, the folder size walk of each Cleanup candidate, and each bot's `avatar.png`. The only network request the plugin makes is the favicon download (see Canvas below).
 
 ## Install
 
@@ -46,6 +46,9 @@ The plugin runs these commands through Orca's CLI (read only):
 - `orchestration worker-list`: lists orchestration workers.
 - `account list`: reads account limits.
 - `workspace cleanup preview`: previews workspaces to clean up.
+- `agent read`: reads an agent's console (Canvas only).
+- `repo list`: lists repositories (Canvas only).
+- `bot list`: lists bots (Canvas only).
 
 Read-only git, for Cleanup only: `git status`, `git log`, `git rev-list`, `git rev-parse`, in each workspace's own folder; any other git command is refused.
 
@@ -55,6 +58,7 @@ Files it reads outside Orca, read only:
 - Antigravity's conversation files, `<id>.db` under `~/.gemini/antigravity/conversations` and `~/.gemini/antigravity-cli/conversations`: only the token counts and step times, never the conversation text; no link is followed and nothing is stored.
 - The plan file or folder of `planPath` (the Direction section).
 - The folder size walk of each Cleanup candidate (no content read, only sizes).
+- `~/.orca/bots/<slug>/avatar.png`: each bot's avatar image (Canvas only).
 
 The actions it can take:
 
@@ -78,6 +82,8 @@ The header numbers show working and waiting agent counts, tokens today, and the 
 
 Tasks shows each agent's progress when it has a `progress N%` mark in its last message. The Feed shows agents waiting for you and those marked stuck, the digest from Today's memory, and the Today entries; no option buttons.
 
+The four nav buttons (Direction, Accounts, Cleanup, Tokens) are shown but do nothing on click; each opens its section in the Craftar Graph panel (Mod+Alt+G).
+
 Canvas reads while open:
 
 - `repo list`: displayName, badgeColor and repoIcon only; path, hooks, remote and git user never leave.
@@ -86,14 +92,14 @@ Canvas reads while open:
 
 ### Network
 
-The only network request the plugin makes is the worker's download of each project favicon Orca stored (the `repoIcon.source` is `favicon`), once per URL while the Canvas is open, https only, no cookie or extra header, at most one redirect to https, 5 s timeout, 64 KB limit, images only, kept in memory. It tells that service each project's domain and this machine's address.
+The only network request the plugin makes is the worker's download of each project favicon Orca stored (the `repoIcon.source` is `favicon`), once per URL while the worker runs (a failure is not retried until Orca restarts the plugin), https only, no cookie or extra header, at most one redirect to https, 5 s timeout, 64 KB limit, images only, kept in memory. It tells that service each project's domain and this machine's address.
 
 ## Logos
 
 Engine logos shown on cards:
 
-- Claude and Codex: from [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT).
+- Claude and Codex: from [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT); see [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md).
 - Kiro and Antigravity: from images bundled with Orca, no license declared.
-- Copilot: from the mockup's SVG.
+- Copilot: the inline SVG from Orca's agent catalog (GitHub's mark; its upstream source not verified).
 
 Each is a mark of its owner (Anthropic, OpenAI, AWS, Google, GitHub), shown only to identify the engine.
