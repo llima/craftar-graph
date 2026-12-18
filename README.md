@@ -53,7 +53,7 @@ The plugin runs these read only commands through Orca's CLI (the one write, the 
 
 Read-only git, for Cleanup only: `git status`, `git log`, `git rev-list`, `git rev-parse`, in each workspace's own folder; any other git command is refused.
 
-One write, only when the person presses Send (or Enter) in a Canvas drawer: `agent send --id <session> --text <text>` for a chat, `terminal send --terminal <handle> --text <text> --enter` for a terminal agent. Never `--now`, `--interrupt`, `--environment` or a retry. The text is at most 4000 characters, has no control characters but newline and tab, does not start with "-", and is never stored or logged.
+One write, only when the person presses Send (or Enter) in a Canvas drawer: `agent send --id orca_session_id:<session> --text <text>` for a chat, `terminal send --terminal <handle> --text <text> --enter` for a terminal agent. Just before a terminal send it reads `worktree ps` again and sends only while the same recognized agent is still in that terminal, so typed text does not reach a shell the agent left before that read (the moment between that read and the send stays); otherwise it sends nothing and offers Open in Orca. Never `--now`, `--interrupt`, `--environment` or a retry. The text is at most 4000 characters, has no control characters but newline and tab, does not start with "-", and is never stored or logged.
 
 Files it reads outside Orca, read only:
 
