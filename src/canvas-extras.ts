@@ -127,11 +127,8 @@ export function readBotAvatar(home: string, name: string, cache: AvatarCache): s
     // Check the file is a regular file, not a link
     const fileStat = lstatSync(file)
     if (!fileStat.isFile() || fileStat.isSymbolicLink()) return null
-    // Criterion 27: a file over 256 KB is never opened; the refusal is kept until the file changes
-    if (fileStat.size > 262144) {
-      cache.set(file, { mtimeMs: fileStat.mtimeMs, data: null, refused: true })
-      return null
-    }
+    // Criterion 27: a file over 256 KB is never opened (refused on its lstat size, before any open)
+    if (fileStat.size > 262144) return null
 
     // Check cache
     const cached = cache.get(file)
