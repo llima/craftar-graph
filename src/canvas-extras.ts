@@ -79,16 +79,18 @@ export function slugOf(name: string): string | null {
   s = s.replace(/[^a-z0-9]+/g, '-')
   // Trim leading and trailing -
   s = s.replace(/^-+|-+$/g, '')
-  if (!s) return null
-  // Guard against . or / in the result
-  if (s.includes('.') || s.includes('/')) return null
-  return s
+  return slugSafe(s) ? s : null
 }
 
 let openFile: (path: string, flags: number) => number = openSync
 /** For tests: watch which files the avatar read opens. */
 export function setAvatarOpenForTests(fn: ((path: string, flags: number) => number) | null): void {
   openFile = fn ?? openSync
+}
+
+/** The guard the slug rule should never reach: a usable slug is not empty and holds no dot or slash. */
+export function slugSafe(slug: string): boolean {
+  return slug !== '' && !slug.includes('.') && !slug.includes('/')
 }
 
 export type AvatarCache = Map<string, { mtimeMs: number; data: string | null; refused?: boolean }>
@@ -106,7 +108,7 @@ export function newAvatarCache(): AvatarCache {
  */
 export function readBotAvatar(home: string, name: string, cache: AvatarCache): string | null {
   const slug = slugOf(name)
-  if (!slug) return null
+  if (!slug || !slugSafe(slug)) return null
 
   const orcaDir = join(home, '.orca')
   const botsDir = join(orcaDir, 'bots')
