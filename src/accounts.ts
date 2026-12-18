@@ -19,7 +19,7 @@ const PROVIDER_LABEL: Record<string, string> = {
   codex: 'Codex',
   antigravity: 'Antigravity',
   gemini: 'Gemini',
-  opencodeGo: 'OpenCode',
+  opencodeGo: 'OpenCode Go',
   kimi: 'Kimi',
   minimax: 'MiniMax',
   grok: 'Grok',

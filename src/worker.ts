@@ -387,20 +387,20 @@ export default function activate(orca: OrcaWorkerApi): void {
       const inp = input as { id: string } | undefined
       // Find the agent in current tree; never refresh, never re-read tree
       if (!tree) {
-        return { ok: false, message: 'no tree loaded' }
+        return { ok: false, message: t('cg.worker.noTree') }
       }
 
       if (!inp || typeof inp.id !== 'string') {
-        return { ok: false, message: 'invalid input' }
+        return { ok: false, message: t('cg.worker.invalidInput') }
       }
 
       const agent = tree.agents[inp.id]
       if (!agent) {
-        return { ok: false, message: 'agent not found' }
+        return { ok: false, message: t('cg.worker.agentNotFound') }
       }
 
       if (!agent.handle) {
-        return { ok: false, message: 'agent has no terminal handle' }
+        return { ok: false, message: t('cg.worker.noHandle') }
       }
 
       // A chat session without a terminal tab: its handle is orca_session_id:..., not term_...

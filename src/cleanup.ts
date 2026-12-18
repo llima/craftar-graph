@@ -310,5 +310,5 @@ export function sortRows(rows: CleanupRow[]): CleanupRow[] {
 
 function short(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e)
-  return m.replace(/\s+/g, ' ').slice(0, 200)
+  return maskSecrets(m.replace(/\s+/g, ' ').slice(0, 200))
 }

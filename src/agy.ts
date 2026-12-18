@@ -14,6 +14,7 @@ import { lstatSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { RawSession } from './tokens'
+import { t } from './i18n'
 
 type Field = { f: number; t: number; v: number | Uint8Array }
 
@@ -198,7 +199,7 @@ export function readAntigravity(dirs: string[], open: OpenAgyDb, cache: AgyCache
         }
       } catch {
         // Never the file's content or the error's words: only that one was not read.
-        error = 'An Antigravity conversation could not be read'
+        error = t('cg.agy.unread')
       }
     }
   }

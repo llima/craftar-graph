@@ -12,6 +12,7 @@
 // Nothing is written to agents and nothing wakes them.
 
 import type { TreeAgent } from './types'
+import { t } from './i18n'
 
 export type StuckKind = 'permission' | 'idle' | 'loop'
 /** Why an agent is stuck: one reason, with its minutes or its repeated action. */
@@ -119,8 +120,6 @@ export function detectStuck(a: TreeAgent, now: number, s: StuckSettings, trail: 
   return null
 }
 
-import { t } from './i18n'
-
 function minutes(m: number): string {
   if (m < 60) return t('ab.min', { m })
   const h = Math.floor(m / 60)
@@ -130,7 +129,8 @@ function minutes(m: number): string {
 /** The stuck reason in one line. */
 export function stuckText(why: StuckWhy): string {
   if (why.kind === 'loop') return t('ab.loop', { n: why.count, what: why.what ? `: ${why.what}` : '' })
+  const time = minutes(why.minutes)
   return why.kind === 'permission'
-    ? t('ab.permission', { m: why.minutes })
-    : t('ab.idle', { m: why.minutes })
+    ? t('ab.permission', { m: time })
+    : t('ab.idle', { m: time })
 }

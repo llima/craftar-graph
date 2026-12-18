@@ -12,8 +12,8 @@
 export const STRINGS: Record<string, string> = {
   // --- Stuck marks (from SG addonb-strings.ts, keys ab.*) ---
   'ab.stuck': 'Stuck',
-  'ab.idle': 'no activity for {m|# min|# min}',
-  'ab.permission': 'waiting on a permission request for {m|# min|# min}',
+  'ab.idle': 'no activity for {m}',
+  'ab.permission': 'waiting on a permission request for {m}',
   'ab.loop': 'going in circles: the same thing {n|# time|# times}{what}',
 
   // --- Filter (from SG addonb-panel.tsx) ---
@@ -28,6 +28,8 @@ export const STRINGS: Record<string, string> = {
   'ab.min': '{m} min',
   'ab.h': '{h} h',
   'ab.hmin': '{h} h {m} min',
+  'ab.now': 'now',
+  'ab.unknown': 'unknown',
 
   // --- Craftar Graph strings (cg.*) ---
 
@@ -108,6 +110,7 @@ export const STRINGS: Record<string, string> = {
 
   // Cost section
   'cg.cost.unavailable': 'Session history is not available',
+  'cg.cost.tokensFormat': '{n} tokens',
 
   // Account section
   'cg.account.active': 'active',
@@ -126,6 +129,17 @@ export const STRINGS: Record<string, string> = {
 
   // Cleanup section
   'cg.cleanup.idleDays': 'idle {d} days',
+  'cg.cleanup.detail.workspace': 'Workspace',
+  'cg.cleanup.detail.idle': 'Idle',
+  'cg.cleanup.detail.merge': 'Merge',
+  'cg.cleanup.detail.outcome': 'Outcome',
+
+  // Antigravity
+  'cg.agy.unread': 'An Antigravity conversation could not be read',
+
+  // CLI error messages
+  'cg.cli.notFound': 'Orca CLI not found',
+  'cg.git.notFound': 'git not found',
   'cg.cleanup.keep.main': 'main branch',
   'cg.cleanup.keep.folder': 'not a git workspace',
   'cg.cleanup.keep.pinned': 'pinned',

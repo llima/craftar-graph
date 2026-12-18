@@ -9,6 +9,7 @@
 
 import { execFile } from 'node:child_process'
 import type { RawWorktree, RawDispatch, RawTerminal } from './types'
+import { t } from './i18n'
 
 export type CliRunner = (args: string[], timeoutMs: number) => Promise<unknown>
 
@@ -170,7 +171,7 @@ export function makeCliRunner(getPath: () => string | null): CliRunner {
 
       const path = getPath()
       if (!path) {
-        reject(new Error('Orca CLI not found'))
+        reject(new Error(t('cg.cli.notFound')))
         return
       }
 

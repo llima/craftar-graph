@@ -4,6 +4,7 @@
 import type { Tree, TreeAgent } from './types'
 import { sourceLabel } from './model'
 import { stuckText } from './stuck'
+import { maskSecrets } from './console'
 import { t } from './i18n'
 
 export type ViewItem = { key: string; label: string; description?: string; children?: ViewItem[] }
@@ -90,7 +91,7 @@ function buildAgentItem(agent: TreeAgent, currentWorktreeId: string, tree: Tree,
   for (const sub of filter === 'all' ? agent.subagents : []) {
     children.push({
       key: `sub:${agent.id}:${sub.id}`,
-      label: sub.description || sub.agentType,
+      label: sub.description || maskSecrets(sub.agentType),
       description: `${sub.state}, ${t('cg.state.subagent')}`,
     })
   }
@@ -177,9 +178,6 @@ export function details(key: string, tree: Tree, now: number): { label: string; 
 
   const agent = tree.agents[agentId]
   if (!agent) return []
-
-  // Chat sessions with no terminal: show details (but no Open session button, handled in panel.tsx)
-  // per spec 7.2: "A chat session (handle not `term_`) also gets its details (no Open session button, as now)."
 
   // If this is a subagent, show subagent details
   if (subagentId !== null) {
