@@ -30,10 +30,15 @@ The plugin runs these commands through Orca's CLI (read only):
 - `account list`: reads account limits.
 - `workspace cleanup preview`: previews workspaces to clean up.
 
-The one action it can take:
+The actions it can take:
 
 - `terminal switch`: brings a terminal forward when you click it.
+- `plugin open <its own key> --panel tree`: opens the panel, run by the status bar item and the keybinding.
 
 ## Status
 
 In development, coded, not run in Orca.
+
+A Kiro run started without a terminal tab does not appear in Orca's `worktree ps`, so the panel cannot show it.
+
+Whether a dispatch made with `orchestration dispatch` to an open tab is listed with `coordinatedFrom` was not measured; craftar runs are linked by their handle files either way.

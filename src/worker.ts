@@ -20,9 +20,14 @@ import {
   readTerminals,
   readDispatches,
   switchTerminal,
+  ownPluginKey,
+  setOwnPluginKey,
+  getOwnPluginKey,
+  openPanel,
   type CliRunner,
 } from './sources'
 import { readRunHandles, expandHome, nodeRunFs, type RunFs } from './runs'
+import { fileURLToPath } from 'node:url'
 
 export const COLLAPSED_KEY = 'collapsed'
 
@@ -71,6 +76,13 @@ export function setHomeForTests(home: string | null): void {
 export default function activate(orca: OrcaWorkerApi): void {
   let disposed = false
   const disposables: Disposable[] = []
+
+  // Set the plugin key from the worker path
+  try {
+    setOwnPluginKey(ownPluginKey(fileURLToPath(import.meta.url)))
+  } catch {
+    // Keep the default on error
+  }
 
   // State
   let tree: Tree | null = null
@@ -275,9 +287,14 @@ export default function activate(orca: OrcaWorkerApi): void {
   )
 
   disposables.push(
-    orca.commands.register('craftar-graph.open', () => {
-      orca.log('open: not available yet')
-      return undefined
+    orca.commands.register('craftar-graph.open', async () => {
+      try {
+        await openPanel(run, getOwnPluginKey())
+        return 'opened'
+      } catch {
+        orca.log('open: could not open the panel')
+        return undefined
+      }
     })
   )
 

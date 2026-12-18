@@ -12,6 +12,32 @@ import type { RawWorktree, RawDispatch, RawTerminal } from './types'
 
 export type CliRunner = (args: string[], timeoutMs: number) => Promise<unknown>
 
+// Plugin key: identifies this plugin in Orca's plugin system.
+const PLUGIN_KEY_RE = /^(local|[a-z0-9-]+)\.craftar-graph$/
+
+/** Extract the plugin key from an installed plugin path, or return the development key. */
+export function ownPluginKey(workerPath: string): string {
+  // Pattern: .../plugins/<publisher>.craftar-graph/<64 hex>/...
+  const match = workerPath.match(/\/plugins\/([a-z0-9-]+\.craftar-graph)\/[a-f0-9]{64}\//)
+  if (match) return match[1]
+  return 'local.craftar-graph'
+}
+
+let currentPluginKey = 'local.craftar-graph'
+
+/** Set the current plugin key. Only accepts keys matching the craftar-graph pattern. */
+export function setOwnPluginKey(key: string): void {
+  if (!PLUGIN_KEY_RE.test(key)) {
+    throw new Error(`invalid plugin key: ${key}`)
+  }
+  currentPluginKey = key
+}
+
+/** Get the current plugin key. */
+export function getOwnPluginKey(): string {
+  return currentPluginKey
+}
+
 /** Terminal handle pattern: term_ followed by alphanumerics, underscores and hyphens. */
 const TERM_HANDLE_RE = /^term_[A-Za-z0-9_-]+$/
 
@@ -70,6 +96,14 @@ export function assertAllowed(args: string[]): void {
     }
     const handle = args[3]
     if (!TERM_HANDLE_RE.test(handle)) {
+      throw new Error(`command not allowed: ${head}`)
+    }
+    return
+  }
+
+  // plugin open <own key> --panel tree
+  if (args[0] === 'plugin' && args[1] === 'open') {
+    if (args.length !== 5 || args[2] !== currentPluginKey || args[3] !== '--panel' || args[4] !== 'tree') {
       throw new Error(`command not allowed: ${head}`)
     }
     return
@@ -235,4 +269,9 @@ export function tabTitles(layouts: unknown): Map<string, string> {
 /** Switch to a terminal by handle. */
 export async function switchTerminal(run: CliRunner, handle: string): Promise<void> {
   await run(['terminal', 'switch', '--terminal', handle], 5_000)
+}
+
+/** Open the plugin's panel. */
+export async function openPanel(run: CliRunner, key: string): Promise<void> {
+  await run(['plugin', 'open', key, '--panel', 'tree'], 5_000)
 }
