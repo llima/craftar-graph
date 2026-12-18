@@ -69,3 +69,19 @@ Not yet run on a synthetic `acme` workspace in Orca.
 Not measured: whether a Kiro run started without a terminal tab appears in Orca's `worktree ps`.
 
 Measured on a live Orca (2026-12-18): a worker of a local `orchestration dispatch` is linked to the session that dispatched it by `parentPaneKey`, and `worker-list` leaves its `coordinatedFrom` empty (Orca fills that field only with a paired peer's label). The tree marks such an edge "Orca orchestration" and its parent as a coordinator. The mark assumes the session that opened the worker's pane is the one that dispatched it (the worker-list row names no dispatcher), it holds only while the worker's row is among the 100 rows `worker-list` returns (past that, the edge reads "Orca" again), and it stays after the dispatch has finished. Craftar runs are linked by their handle files, and subagents come from `worktree ps`.
+
+## Canvas
+
+Open the Canvas from Orca's `+` menu or the command palette ("Craftar Graph Canvas"). The untitled tab is never saved by the plugin; nothing is written to the workspace.
+
+The header numbers show working and waiting agent counts, tokens today, and the busiest account window. The console lines on each card come from `agent read`, masked and kept in memory only, read only while a Canvas is open (8 sessions a pass, 3 at once, not again within 25 s).
+
+## Logos
+
+Engine logos shown on cards:
+
+- Claude and Codex: from [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT).
+- Kiro and Antigravity: from images bundled with Orca, no license declared.
+- Copilot: from the mockup's SVG.
+
+Each is a mark of its owner (Anthropic, OpenAI, AWS, Google, GitHub), shown only to identify the engine.
