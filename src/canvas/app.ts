@@ -186,7 +186,20 @@ export function startApp(orca: OrcaFrameApi): void {
     const feedEl = $('feed')
     const feedDigest = s.today?.digest ?? null
     const feedEntries = s.today?.entries ?? []
-    feedEl.innerHTML = `<div class="col" id="feedCol">${feedHtml(feedCards(s.tree), feedDigest, feedEntries, s.tree)}</div>`
+    const feedCardsData = feedCards(s.tree)
+    feedEl.innerHTML = `<div class="col" id="feedCol">${feedHtml(feedCardsData, feedDigest, feedEntries, s.tree)}</div>`
+
+    // Update Feed tab count: N is the number of Feed cards of type "waits for an answer"
+    const waitCount = feedCardsData.filter((c) => c.type === 'waits for an answer').length
+    const feedTab = vtabs.querySelector('[data-view="feed"]') as HTMLButtonElement | null
+    if (feedTab) {
+      feedTab.textContent = waitCount > 0 ? 'Feed ' : 'Feed'
+      if (waitCount > 0) {
+        const countEl = document.createElement('i')
+        countEl.textContent = String(waitCount)
+        feedTab.appendChild(countEl)
+      }
+    }
 
     // Fit on first render
     if (firstRender) {
