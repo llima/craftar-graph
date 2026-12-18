@@ -172,8 +172,8 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   // Panel handlers
   disposables.push(
-    orca.panels.handle('graph.snapshot', async (input: { fresh?: boolean; watching?: boolean } | undefined) => {
-      const inp = input ?? {}
+    orca.panels.handle('graph.snapshot', async (input) => {
+      const inp = (input ?? {}) as { fresh?: boolean; watching?: boolean }
       if (inp.watching !== false) {
         lastWatch = Date.now()
         schedulePoll()
@@ -188,13 +188,18 @@ export default function activate(orca: OrcaWorkerApi): void {
   )
 
   disposables.push(
-    orca.panels.handle('graph.open', async (input: { id: string }) => {
+    orca.panels.handle('graph.open', async (input) => {
+      const inp = input as { id: string } | undefined
       // Find the agent in current tree; never refresh, never re-read tree
       if (!tree) {
         return { ok: false, message: 'no tree loaded' }
       }
 
-      const agent = tree.agents[input.id]
+      if (!inp || typeof inp.id !== 'string') {
+        return { ok: false, message: 'invalid input' }
+      }
+
+      const agent = tree.agents[inp.id]
       if (!agent) {
         return { ok: false, message: 'agent not found' }
       }
@@ -227,11 +232,13 @@ export default function activate(orca: OrcaWorkerApi): void {
   )
 
   disposables.push(
-    orca.panels.handle('graph.collapsed.set', async (input: { sections: Record<string, boolean> }) => {
+    orca.panels.handle('graph.collapsed.set', async (input) => {
+      const inp = input as { sections?: Record<string, boolean> } | undefined
+      const sections = inp?.sections ?? {}
       // Keep only string keys of at most 100 chars with boolean values, at most 200 keys
       const result: Record<string, boolean> = {}
       let count = 0
-      for (const [key, value] of Object.entries(input.sections)) {
+      for (const [key, value] of Object.entries(sections)) {
         if (typeof key !== 'string' || key.length > 100) continue
         if (typeof value !== 'boolean') continue
         if (count >= 200) break
