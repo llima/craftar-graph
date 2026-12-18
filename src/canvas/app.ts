@@ -9,40 +9,10 @@
 
 import type { OrcaFrameApi } from 'orca/frame'
 import type { CanvasSnapshot } from '../worker'
-import { layoutCanvas, headerNumbers, cardOf, type Edge } from './model'
-import { esc, regionHtml, cardHtml, headerHtml } from './render'
+import { layoutCanvas, headerOf, cardOf, type Edge } from './model'
+import { esc, regionHtml, cardHtml, kpisHtml, mstripHtml } from './render'
 import { createDrawer, type Drawer } from './drawer'
-
-const LEGEND_HTML = `
-<h4>States</h4>
-<span><i class="mark m-work"></i>working</span>
-<span><i class="mark m-attn"></i>needs you</span>
-<span><i class="mark"></i>online, waits, finished</span>
-<h4>Lines</h4>
-<span><svg viewBox="0 0 24 8"><path d="M0 4h24"/></svg>recorded link (Orca): agent to its workers (Codex, Kiro, Antigravity, Copilot)</span>
-<h4>Frames</h4>
-<span class="note">Project: the icon and name Orca shows in its sidebar. Inside it, one tile per worktree, each its own team: coordinator, agents, workers, subagents.</span>
-<span class="note">Tiles are ordered by attention: who needs you first (orange bell), then the most recent activity. Worktrees with no activity fold into one dashed row.</span>
-<span class="note">The tile header is Orca's worktree row: bell, branch, host, and the agents with their state (wave working, check done, dotted waiting, bubble needs you), +N past four.</span>
-<h4 class="add">Craftar Graph adds</h4>
-<span><svg viewBox="0 0 24 8"><path class="run" d="M0 4h24"/></svg>craftar run: coordinator to its agents</span>
-<span class="note">A worker card is smaller, sits under its parent, has a stripe in its engine colour and says whose worker it is. Claude subagents (Task, Explore) show as a dashed strip inside the parent card.</span>
-<span class="note">Card titles come from each agent's own conversationName (COORDENADOR, AGENT 1 ...). A card with no name falls back to workspace \u00b7 branch.</span>
-<span class="note">Drag to pan, wheel to zoom, click a card to select.</span>
-<span class="note">Read only: no answer, rename or switch buttons. Answers happen in the agent's own terminal.</span>
-`
-
-const BAR_ICONS = {
-  direction: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>',
-  accounts: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h16M7 16V9M12 16V5M17 16v-4"/></svg>',
-  cleanup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 4l6 6M4 20l9-9 2 2-6 7H4v0z"/></svg>',
-  tokens: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg>',
-  fit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>',
-  refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>',
-  legendIcon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg>',
-  zoomIn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg>',
-  zoomOut: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>',
-}
+import { LEGEND_HTML, BAR } from './icons'
 
 export function startApp(orca: OrcaFrameApi): void {
   const root = document.body
@@ -59,14 +29,14 @@ export function startApp(orca: OrcaFrameApi): void {
     </div>
     <div id="kpis"></div>
     <nav class="navs">
-      <button class="ibtn" id="navDirection" title="Direction">${BAR_ICONS.direction}</button>
-      <button class="ibtn" id="navAccounts" title="Accounts by computer">${BAR_ICONS.accounts}</button>
-      <button class="ibtn" id="navCleanup" title="Workspace cleanup, read only">${BAR_ICONS.cleanup}</button>
-      <button class="ibtn" id="navTokens" title="Tokens per workspace, pull request and task">${BAR_ICONS.tokens}</button>
+      <button class="ibtn" id="navDirection" title="Direction">${BAR['Direction']}</button>
+      <button class="ibtn" id="navAccounts" title="Accounts by computer">${BAR['Accounts by computer']}</button>
+      <button class="ibtn" id="navCleanup" title="Workspace cleanup, read only">${BAR['Workspace cleanup, read only']}</button>
+      <button class="ibtn" id="navTokens" title="Tokens per workspace, pull request and task">${BAR['Tokens per workspace, pull request and task']}</button>
     </nav>
     <div class="acts">
-      <button class="ibtn" id="fit" title="Fit everything on screen">${BAR_ICONS.fit}</button>
-      <button class="ibtn" id="refresh" title="Read again">${BAR_ICONS.refresh}</button>
+      <button class="ibtn" id="fit" title="Fit everything on screen">${BAR['Fit everything on screen']}</button>
+      <button class="ibtn" id="refresh" title="Read again">${BAR['Read again']}</button>
     </div>
   </header>
   <div id="mstrip"></div>
@@ -78,11 +48,11 @@ export function startApp(orca: OrcaFrameApi): void {
     <section class="page" id="tasks"></section>
     <div class="legend" id="legend">${LEGEND_HTML}</div>
     <div class="zoom">
-      <button id="legendBtn" title="Legend" aria-expanded="false">${BAR_ICONS.legendIcon}</button>
+      <button id="legendBtn" title="Legend" aria-expanded="false">${BAR['Legend']}</button>
       <span class="zsep"></span>
-      <button id="zout" title="Zoom out">${BAR_ICONS.zoomOut}</button>
+      <button id="zout" title="Zoom out">${BAR['Zoom out']}</button>
       <span class="pct" id="pct">100%</span>
-      <button id="zin" title="Zoom in">${BAR_ICONS.zoomIn}</button>
+      <button id="zin" title="Zoom in">${BAR['Zoom in']}</button>
     </div>
   </main>
 </div>
@@ -146,6 +116,9 @@ export function startApp(orca: OrcaFrameApi): void {
     worldW = layout.width
     worldH = layout.height
 
+    // Clear pos at the start of each render
+    for (const key of Object.keys(pos)) delete pos[key]
+
     // Clear and render regions and nodes
     // Keep edges SVG, clear the rest
     while (world.firstChild && world.firstChild !== edges) {
@@ -178,7 +151,7 @@ export function startApp(orca: OrcaFrameApi): void {
       }
     }
 
-    // Render edges
+    // Render edges with hit paths
     edges.setAttribute('width', String(worldW))
     edges.setAttribute('height', String(worldH))
     edges.innerHTML = layout.edges.map((e: Edge) => {
@@ -191,22 +164,15 @@ export function startApp(orca: OrcaFrameApi): void {
       const y2 = b.y
       const ym = (y1 + y2) / 2
       const cls = e.kind === 'run' ? 'run' : ''
-      return `<path class="${cls}" d="M${x1},${y1} C${x1},${ym + 10} ${x2},${ym - 10} ${x2},${y2}"></path><circle class="${cls}" cx="${x2}" cy="${y2}" r="3.5"></circle>`
+      const pathD = `M${x1},${y1} C${x1},${ym + 10} ${x2},${ym - 10} ${x2},${y2}`
+      const title = e.kind === 'run' ? 'craftar run: coordinator to its agent' : 'recorded link (Orca): agent to its worker'
+      return `<path class="${cls} hit" d="${pathD}" stroke-width="12" stroke="transparent"><title>${esc(title)}</title></path><path class="${cls}" d="${pathD}"></path><circle class="${cls}" cx="${x2}" cy="${y2}" r="3.5"></circle>`
     }).join('')
 
-    // Header numbers
-    const h = headerNumbers({
-      tree: s.tree,
-      tokensToday: s.tokensToday,
-      accounts: s.accounts,
-      cost: { workspaces: [], tasks: [], price: null, money: {}, note: null, error: null },
-    })
-    const headerStr = headerHtml(h)
-    // Split kpis and mstrip
-    const kpisMatch = headerStr.match(/<div class="kpis">[\s\S]*?<\/div>/)
-    const mstripMatch = headerStr.match(/<div class="mstrip">[\s\S]*?<\/div>/)
-    if (kpisMatch) kpisEl.innerHTML = kpisMatch[0]
-    if (mstripMatch) mstripEl.innerHTML = mstripMatch[0]
+    // Header: use headerOf to get header numbers directly from snapshot
+    const h = headerOf(s)
+    kpisEl.innerHTML = kpisHtml(h)
+    mstripEl.innerHTML = mstripHtml(h)
 
     // Update drawer
     drawer.update(s)
@@ -219,7 +185,7 @@ export function startApp(orca: OrcaFrameApi): void {
 
     // Restore selection
     if (selectedId) {
-      const sel = world.querySelector(`[data-id="${selectedId}"]`)
+      const sel = world.querySelector(`[data-id="${CSS.escape(selectedId)}"]`)
       if (sel) sel.classList.add('sel')
     }
   }
@@ -237,14 +203,9 @@ export function startApp(orca: OrcaFrameApi): void {
   void refresh(true)
 
   // Poll every 5 seconds
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ;(setInterval as any)(() => {
+  window.setInterval(() => {
     if (view === 'canvas') void refresh(false)
   }, 5000)
-
-  // Listen for graph.changed from worker
-  // Note: Custom editors receive worker posts as 'plugin.<event>' via orca.on
-  // But orca.plugin.on is not available; we rely on polling
 
   // Event handlers
   ;($('fit') as HTMLButtonElement).onclick = fit
