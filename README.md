@@ -4,7 +4,7 @@ Craftar Graph is based on [Swarm Graph](https://github.com/purp1le/orca-swarm-gr
 
 What is ported: the Orca CLI runner and its allow list, the tree model, the masking of secrets and addresses, the token counts and cost, the plan reader, the price formatter, the direction reader, the account and limit reading, the cleanup scan, the Antigravity token counts, the stuck mark (no activity, permission waiting, going in circles), the Today section and its digest (in memory only), the dictionary (i18n.ts, strings.ts), the Canvas and its console lines, English only.
 
-What is left out: Swarm Graph's cards inbox, bot asks, option buttons, pins, every write.
+What is left out: Swarm Graph's cards inbox, bot asks, option buttons, pins, renaming, the model summary, other machines, and every write.
 
 **Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` from the Open session button or Enter, `plugin open` of its own panel). Outside Orca it reads only the craftar run handles, Antigravity's token counts, the plan file or folder of `planPath`, the folder size walk of each Cleanup candidate, and each bot's `avatar.png`. The only network request the plugin makes is the favicon download (see Canvas below).
 
@@ -76,7 +76,7 @@ Measured on a live Orca (2026-12-18): a worker of a local `orchestration dispatc
 
 ## Canvas
 
-Open the Canvas from Orca's `+` menu or the command palette ("Craftar Graph Canvas"). The untitled tab is never saved by the plugin; nothing is written to the workspace.
+Open the Canvas from Orca's `+` menu or the command palette ("Craftar Graph Canvas"). The plugin writes no file: the untitled tab is Orca's (whether Orca keeps an untitled file on disk was not measured).
 
 The header numbers show working and waiting agent counts, tokens today, the busiest account window (when it runs out at this pace and when it resets), total tokens, and the estimated cost when a price is set. The console lines on each card come from `agent read`, masked and kept in memory only, read only while a Canvas is open, on a pass every 15 s, sooner while a session is still unread (1.5 s) and 200 ms after the Canvas asks (8 sessions a pass, 3 at once, not again within 25 s). The Canvas counts as open until 20 s after its last request; it asks every 5 s.
 
