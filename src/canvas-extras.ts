@@ -139,7 +139,7 @@ export function readBotAvatar(home: string, name: string, cache: AvatarCache): s
       // descriptor must still be the regular file the lstat saw.
       fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
       const fdStat = fstatSync(fd)
-      if (!fdStat.isFile() || fdStat.size !== fileStat.size || fdStat.mtimeMs !== fileStat.mtimeMs) return null
+      if (!avatarFdMatches(fdStat, fileStat)) return null
       bytesRead = readSync(fd, buf, 0, maxRead, 0)
     } finally {
       if (fd !== null) closeSync(fd)
@@ -157,6 +157,11 @@ export function readBotAvatar(home: string, name: string, cache: AvatarCache): s
   } catch {
     return null
   }
+}
+
+/** The opened descriptor is still the regular file the lstat saw: same size and modification time. */
+export function avatarFdMatches(fd: { isFile(): boolean; size: number; mtimeMs: number }, seen: { size: number; mtimeMs: number }): boolean {
+  return fd.isFile() && fd.size === seen.size && fd.mtimeMs === seen.mtimeMs
 }
 
 export type HttpGet = (url: string, opts: { timeoutMs: number; maxBytes: number }) => Promise<{ status: number; location: string | null; contentType: string | null; body: Buffer }>
