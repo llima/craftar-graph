@@ -81,13 +81,12 @@ export const STRINGS: Record<string, string> = {
   'cg.view.in': 'in {worktree}',
 
   // Today section
-  'cg.today.since': 'since {time}: {parts}',
   'cg.today.working': '{n} working',
   'cg.today.waiting': '{n} waiting',
-  'cg.today.done': '{n} done',
   'cg.today.stuck': '{n} stuck',
-  'cg.today.tokens': '{tokens} tokens',
-  'cg.today.tokensPartial': '{tokens} tokens (partial)',
+  'cg.today.doneSince': '{n} done since the panel opened at {time}',
+  'cg.today.tokensToday': '{tokens} tokens today',
+  'cg.today.tokensTodayPartial': '{tokens} tokens today (partial)',
   'cg.today.tightest': 'tightest {label} {pct}%',
   'cg.today.waitingForYou': 'waiting for you',
   'cg.today.finished': 'finished',

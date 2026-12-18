@@ -103,20 +103,20 @@ export function digestLine(d: Digest): string {
   const { working, waiting, done } = d.workers
   parts.push(t('cg.today.working', { n: working }))
   parts.push(t('cg.today.waiting', { n: waiting }))
-  parts.push(t('cg.today.done', { n: done }))
-
-  // Stuck
+  // Stuck only when > 0
   if (d.stuck > 0) {
     parts.push(t('cg.today.stuck', { n: d.stuck }))
   }
+  // Done since the panel opened
+  parts.push(t('cg.today.doneSince', { n: done, time: `${hh}:${mm}` }))
 
   // Tokens
   if (d.tokens.spent !== null) {
     const tokens = formatTokens(d.tokens.spent)
     if (d.tokens.partial) {
-      parts.push(t('cg.today.tokensPartial', { tokens }))
+      parts.push(t('cg.today.tokensTodayPartial', { tokens }))
     } else {
-      parts.push(t('cg.today.tokens', { tokens }))
+      parts.push(t('cg.today.tokensToday', { tokens }))
     }
   }
 
@@ -125,7 +125,7 @@ export function digestLine(d: Digest): string {
     parts.push(t('cg.today.tightest', { label: d.tightest.label, pct: d.tightest.used }))
   }
 
-  return t('cg.today.since', { time: `${hh}:${mm}`, parts: parts.join(', ') })
+  return parts.join(', ')
 }
 
 function entryOf(kind: TodayKind, id: string, at: number, title: string, line: string, agentId: string | null, worktreeKey?: string, row?: CleanupRowSummary): TodayEntry {
