@@ -8,7 +8,7 @@ import { assertAllowed, makeCliRunner, readWorktrees, switchTerminal } from './s
 afterEach(removeTempDirs)
 const posix = { skip: process.platform === 'win32' }
 
-test('the six read-only commands and terminal switch pass the allow list', () => {
+test('the eight read-only commands and terminal switch pass the allow list', () => {
   for (const args of [
     ['worktree', 'ps', '--limit', '500'],
     ['terminal', 'list', '--limit', '500', '--include-visual-layouts'],
@@ -16,6 +16,8 @@ test('the six read-only commands and terminal switch pass the allow list', () =>
     ['account', 'list'],
     ['workspace', 'cleanup', 'preview'],
     ['terminal', 'switch', '--terminal', 'term_acme1'],
+    ['repo', 'list'],
+    ['bot', 'list'],
   ]) assert.doesNotThrow(() => assertAllowed(args), args.join(' '))
 })
 
@@ -46,7 +48,6 @@ test('every other command, flag or handle is refused', () => {
     ['workspace', 'cleanup', 'run'],
     ['environment', 'list'],
     ['search', '--query', 'x'],
-    ['bot', 'list'],
     ['plugin', 'dev', 'request', 'local.swarm-graph', 'swarm.collect'],
     [],
   ]) assert.throws(() => assertAllowed(args), /not allowed/, args.join(' '))

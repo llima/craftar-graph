@@ -78,6 +78,14 @@ export function cleanText(text: string | null | undefined, limit = TEXT_LIMIT): 
 /** Keys, tokens and e-mail addresses never reach a card. */
 const masked = (text: string | null | undefined): string | null => (text ? maskSecrets(String(text)) : null)
 
+/** Caps text at 2000 characters after masking, keeping head and tail. */
+const cappedMessage = (text: string | null): string | null => {
+  if (!text) return text
+  if (text.length <= 2000) return text
+  // Keep first 1000, then ellipsis, then last 997 (2000 total)
+  return text.slice(0, 1000) + '\n\u2026\n' + text.slice(-997)
+}
+
 const GENERIC_BRANCHES = new Set(['main', 'master', 'head', 'trunk', 'develop'])
 
 /** Workspace label; for a main branch, adds the project so "main" is not nameless. */
@@ -134,6 +142,7 @@ type Built = {
   prompt: string | null
   toolName: string | null
   toolInput: string | null
+  lastAssistantMessage: string | null
   worktreeId: string
   worktreeSelector: string | null
   worktreeLabel: string
@@ -142,6 +151,7 @@ type Built = {
   branch: string | null
   path: string | null
   isMain: boolean
+  bot: string | null
   subagents: TreeSubagent[]
   // Computed during edge resolution
   parentId: string | null
@@ -210,6 +220,7 @@ export function buildTree(input: {
     const branch = wt.branch ?? null
     const path = wt.path ?? null
     const isMain = wt.isMainWorktree ?? false
+    const bot = typeof wt.bot === 'string' ? wt.bot : null
 
     for (const a of wt.agents ?? []) {
       // Rule 1: skip agents without paneKey or with hasLivePty === false
@@ -242,6 +253,7 @@ export function buildTree(input: {
         prompt: a.prompt ?? null,
         toolName: a.toolName ?? null,
         toolInput: a.toolInput ?? null,
+        lastAssistantMessage: a.lastAssistantMessage ?? null,
         worktreeId: wtId,
         worktreeSelector: wtSelector,
         worktreeLabel: wtLabel,
@@ -250,6 +262,7 @@ export function buildTree(input: {
         branch,
         path,
         isMain,
+        bot,
         subagents,
         // Will be set during edge resolution
         parentId: null,
@@ -479,6 +492,7 @@ export function buildTree(input: {
       alsoClaimedBy: b.alsoClaimedBy.map((r) => masked(r) ?? r),
       children: b.children,
       subagents: b.subagents,
+      lastMessage: cappedMessage(masked(b.lastAssistantMessage)),
     }
   }
 
@@ -499,11 +513,12 @@ export function buildTree(input: {
       wt = {
         id: b.worktreeId,
         label: masked(b.worktreeLabel) ?? b.worktreeLabel,
-        branch: b.branch,
+        branch: masked(b.branch),
         path: b.path,
         isMain: b.isMain,
         worktreeSelector: b.worktreeSelector,
         roots: [],
+        bot: b.bot ? (masked(b.bot) ?? b.bot) : null,
       }
       proj.worktrees.set(b.worktreeId, wt)
     }

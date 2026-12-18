@@ -15,23 +15,33 @@ export interface StubOptions {
   ps?: unknown
   terminals?: unknown
   workers?: unknown
+  reads?: unknown
+  bots?: unknown
+  repos?: unknown
 }
 
 const defaultPs = { id: 'x', ok: true, result: { worktrees: [] } }
 const defaultTerminals = { id: 'x', ok: true, result: { terminals: [] } }
 const defaultWorkers = { id: 'x', ok: true, result: { workers: [] } }
 const defaultSwitch = { id: 'x', ok: true, result: {} }
+const defaultReads = { id: 'x', ok: true, result: { entries: [] } }
+const defaultBotList = { id: 'x', ok: true, result: { bots: [] } }
+const defaultRepoList = { id: 'x', ok: true, result: { repos: [] } }
 
 export function stubOrcaCli(opts: StubOptions = {}): OrcaCliStub {
   const dir = tempDir('craftar-graph-cli-')
   const ps = opts.ps ?? defaultPs
   const terminals = opts.terminals ?? defaultTerminals
   const workers = opts.workers ?? defaultWorkers
+  const reads = opts.reads ?? defaultReads
 
   writeFileSync(join(dir, 'ps.json'), JSON.stringify(ps))
   writeFileSync(join(dir, 'tl.json'), JSON.stringify(terminals))
   writeFileSync(join(dir, 'wl.json'), JSON.stringify(workers))
   writeFileSync(join(dir, 'sw.json'), JSON.stringify(defaultSwitch))
+  writeFileSync(join(dir, 'ar.json'), JSON.stringify(reads))
+  writeFileSync(join(dir, 'bl.json'), JSON.stringify(opts.bots ?? defaultBotList))
+  writeFileSync(join(dir, 'rl.json'), JSON.stringify(opts.repos ?? defaultRepoList))
 
   const q = (p: string) => `'${p.replace(/'/g, `'\\''`)}'`
   const script = [
@@ -42,6 +52,9 @@ export function stubOrcaCli(opts: StubOptions = {}): OrcaCliStub {
     `  "terminal list --limit 500 --include-visual-layouts --json") /bin/cat ${q(join(dir, 'tl.json'))} ;;`,
     `  "orchestration worker-list --full --limit 100 --json") /bin/cat ${q(join(dir, 'wl.json'))} ;;`,
     `  "terminal switch --terminal "*) /bin/cat ${q(join(dir, 'sw.json'))} ;;`,
+    `  "agent read --id "*) /bin/cat ${q(join(dir, 'ar.json'))} ;;`,
+    `  "bot list --json") /bin/cat ${q(join(dir, 'bl.json'))} ;;`,
+    `  "repo list --json") /bin/cat ${q(join(dir, 'rl.json'))} ;;`,
     '  *) exit 2 ;;',
     'esac',
     '',

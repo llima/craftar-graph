@@ -119,6 +119,7 @@ export type TreeAgent = {
   alsoClaimedBy: string[]    // other craftar runs whose handles map to this pane
   children: string[]         // ids, sorted by state (waiting, working, done) then title
   subagents: TreeSubagent[]
+  lastMessage?: string | null // the agent's lastAssistantMessage, masked, in memory only
 }
 
 export type TreeWorktree = {
@@ -129,6 +130,7 @@ export type TreeWorktree = {
   isMain: boolean
   worktreeSelector: string | null // address.worktree from Orca: identity:wt2:local:<uuid> for git worktrees
   roots: string[]
+  bot?: string | null // the bot name from the raw worktree, masked
 }
 
 export type TreeProject = {

@@ -601,6 +601,7 @@ export default function Panel() {
     return (
       <Stack gap="md">
         <Callout tone="warning" title={t('cg.callout.snapshot')}>{snapshot.error}</Callout>
+        <Text muted>{t('cg.canvasHint')}</Text>
       </Stack>
     )
   }
@@ -610,6 +611,7 @@ export default function Panel() {
     return (
       <Stack gap="md">
         <EmptyState title={t('cg.empty.noAgents')} icon="activity" />
+        <Text muted>{t('cg.canvasHint')}</Text>
       </Stack>
     )
   }
@@ -793,6 +795,7 @@ export default function Panel() {
         onToggle={handleSectionToggle}
         onOpen={() => void loadCleanup()}
       />
+      <Text muted>{t('cg.canvasHint')}</Text>
     </Stack>
   )
 }

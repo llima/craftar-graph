@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "craftar-graph",
   "name": "Craftar Graph",
-  "version": "0.1.2",
-  "description": "A tree view of Orca workspaces, agents and orchestration workers with token counts and cost.",
+  "version": "0.2.0",
+  "description": "A tree view of Orca workspaces, agents and orchestration workers with token counts and cost, and a Canvas of them from the + menu.",
   "author": {
     "name": "Luiz Lima"
   },
@@ -24,6 +24,22 @@
         "icon": "activity",
         "entry": "src/panel.tsx",
         "ui": "components"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "canvas",
+        "title": "Craftar Graph Canvas",
+        "extensions": [".cgcanvas"],
+        "entry": "src/canvas/main.ts",
+        "frame": "isolated"
+      }
+    ],
+    "newFiles": [
+      {
+        "id": "canvas",
+        "title": "Craftar Graph Canvas",
+        "extension": ".cgcanvas"
       }
     ],
     "commands": [
@@ -88,7 +104,7 @@
       {
         "key": "refreshSeconds",
         "title": "Refresh interval (seconds)",
-        "description": "How often to re-read data while the panel is open.",
+        "description": "How often to re-read data while the panel or a Canvas is open.",
         "type": "integer",
         "default": 20,
         "minimum": 10,

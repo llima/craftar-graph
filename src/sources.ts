@@ -41,6 +41,8 @@ export function getOwnPluginKey(): string {
 
 /** Terminal handle pattern: term_ followed by alphanumerics, underscores and hyphens. */
 const TERM_HANDLE_RE = /^term_[A-Za-z0-9_-]+$/
+/** A session id: starts with a letter or digit, then letters, digits, _ . : -, at most 200. */
+const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/
 
 /**
  * Validates that args match the read only allow list. Throws if not allowed.
@@ -51,6 +53,9 @@ const TERM_HANDLE_RE = /^term_[A-Za-z0-9_-]+$/
  *   account list (no flags)
  *   workspace cleanup preview (no flags)
  *   terminal switch --terminal <handle> (handle must match pattern, nothing else)
+ *   agent read --id <session> --limit <1..100> (the Canvas's console lines, spec 64 G12), local only
+ *   repo list (no flags, spec 64 G19)
+ *   bot list (no flags, spec 64 G17)
  */
 export function assertAllowed(args: string[]): void {
   if (args.length === 0) {
@@ -99,6 +104,29 @@ export function assertAllowed(args: string[]): void {
     if (!TERM_HANDLE_RE.test(handle)) {
       throw new Error(`command not allowed: ${head}`)
     }
+    return
+  }
+
+  // agent read --id <session> --limit <1..100> (the Canvas's console lines, spec 64 G12), local only
+  if (args[0] === 'agent' && args[1] === 'read') {
+    if (args.length !== 6 || args[2] !== '--id' || args[4] !== '--limit') {
+      throw new Error(`command not allowed: ${head}`)
+    }
+    const id = args[3]
+    const limit = args[5]
+    if (!SESSION_ID_RE.test(id) || !/^\d{1,3}$/.test(limit) || Number(limit) < 1 || Number(limit) > 100) {
+      throw new Error(`command not allowed: ${head}`)
+    }
+    return
+  }
+
+  // repo list (no flags, spec 64 G19)
+  if (args[0] === 'repo' && args[1] === 'list' && args.length === 2) {
+    return
+  }
+
+  // bot list (no flags, spec 64 G17)
+  if (args[0] === 'bot' && args[1] === 'list' && args.length === 2) {
     return
   }
 

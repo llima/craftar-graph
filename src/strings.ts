@@ -46,6 +46,7 @@ export const STRINGS: Record<string, string> = {
   'cg.empty.noTokenData': 'No token data',
   'cg.empty.noAccounts': 'No accounts',
   'cg.empty.scanning': 'Scanning...',
+  'cg.canvasHint': "The Canvas opens from Orca's + menu or the command palette: Craftar Graph Canvas.",
   'cg.empty.noWorkspaces': 'No workspaces',
   'cg.empty.noAgents': 'No agents running in Orca',
 

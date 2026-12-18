@@ -10,11 +10,11 @@ test('the manifest asks for exactly the five capabilities of spec 64', () => {
     ['agent:read', 'history:read', 'settings:own', 'storage:own', 'workspace:read'])
 })
 
-test('id, profile, floor, no editor, no hook, and not Swarm Graph\'s key', () => {
+test('id, profile, floor, one editor, no hook, and not Swarm Graph\'s key', () => {
   assert.equal(m.id, 'craftar-graph')
   assert.equal(m.execution, 'trusted-worker')
   assert.equal(m.engines.orca, '>=1.4.312')
-  assert.equal(m.contributes.customEditors, undefined)
+  assert.equal(m.contributes.customEditors.length, 1)
   assert.equal(m.contributes.hooks, undefined)
   assert.equal(m.contributes.panels.length, 1)
   assert.equal(m.contributes.panels[0].ui, 'components')

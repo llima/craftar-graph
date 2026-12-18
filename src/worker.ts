@@ -14,6 +14,7 @@ import { existsSync } from 'node:fs'
 import type { Tree, RawWorktreeWithPR } from './types'
 import { buildTree } from './model'
 import { maskSecrets } from './console'
+import { installCanvasConsoles, type CanvasConsoles, type LogLine } from './canvas-console'
 import { findOrcaCli } from './orca-cli'
 import {
   makeCliRunner,
@@ -41,8 +42,17 @@ import { detectStuck, noteAction, stuckSettings, STUCK_DEFAULTS, type StuckSetti
 import { fileURLToPath } from 'node:url'
 import { newTodayMemory, noteStates, buildDigest, todayEntries, type TodayMemory, type Digest, type TodayEntry } from './today'
 import { t } from './i18n'
+import { readRepoIcons, readBots, readBotAvatar, fetchFavicon, newAvatarCache, newFaviconCache, httpsGet, type RepoRow, type BotRow, type AvatarCache, type FaviconCache, type HttpGet } from './canvas-extras'
 
 export const COLLAPSED_KEY = 'collapsed'
+
+/** The Canvas asks every 5 s; it counts as open until 20 s after its last request (a build choice). */
+export const CANVAS_WATCH_MS = 20_000
+
+/** Whether a Canvas asked within the last CANVAS_WATCH_MS. */
+export function isCanvasOpen(lastAt: number, now: number): boolean {
+  return lastAt > 0 && now - lastAt < CANVAS_WATCH_MS
+}
 
 export type Snapshot = {
   tree: Tree
@@ -54,6 +64,9 @@ export type Snapshot = {
   accounts: { list: Account[]; forecast: ForecastView | null; error: string | null }
   today?: { digest: Digest; entries: TodayEntry[] }
 }
+
+export type { CanvasSnapshot, CanvasExtras } from './canvas-types'
+import type { CanvasSnapshot, CanvasExtras } from './canvas-types'
 
 /** Clamps refresh interval: below 10 becomes 10, above 600 becomes 600, non-number becomes 20. */
 export function clampRefresh(v: unknown): number {
@@ -106,6 +119,19 @@ export function setHomeForTests(home: string | null): void {
   homeOverride = home
 }
 
+let canvasConsolesRef: CanvasConsoles | null = null
+export function canvasConsolesForTests(): CanvasConsoles | null { return canvasConsolesRef }
+
+let pollDueRef: number | null = null
+/** For tests: when the periodic refresh is due, or null when none is armed. */
+export function pollDueForTests(): number | null { return pollDueRef }
+
+let faviconGetterOverride: HttpGet | null = null
+/** For tests: replace the favicon getter. */
+export function setFaviconGetterForTests(g: HttpGet | null): void {
+  faviconGetterOverride = g
+}
+
 export default function activate(orca: OrcaWorkerApi): void {
   let disposed = false
   const disposables: Disposable[] = []
@@ -128,6 +154,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   let refreshing: Promise<void> | null = null
   let pendingRefresh = false
   let lastWatch = 0
+  let lastCanvasWatch = 0
   let refreshSeconds = 20
   let craftarRuns = true
   let craftarRunsDir = '~/.local/share/craftar/orchestration/runs'
@@ -165,6 +192,14 @@ export default function activate(orca: OrcaWorkerApi): void {
   const trails = new Map<string, { steps: TrailStep[]; last: string | null }>()
   /** Today memory: finished agents, in memory only. */
   let todayMem: TodayMemory | null = null
+
+  // Canvas extras state: repo icons, bots, favicons, avatars
+  const faviconCache: FaviconCache = newFaviconCache()
+  const avatarCache: AvatarCache = newAvatarCache()
+  let lastExtrasAt = 0
+  let lastRepoRows: RepoRow[] = []
+  let lastBotRows: BotRow[] = []
+  let lastAgentTokens: Record<string, number> = {}
 
   // Timers
   let eventTimer: ReturnType<typeof setTimeout> | null = null
@@ -261,6 +296,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       // Update Today memory: note state changes (working/waiting to done is a finish)
       if (!todayMem) todayMem = newTodayMemory(now)
       noteStates(todayMem, tree, now)
+      consoles.observe(tree, now)
       worktreesCache = worktrees as RawWorktreeWithPR[]
       treeAt = now
       treeError = null
@@ -279,6 +315,7 @@ export default function activate(orca: OrcaWorkerApi): void {
           agentTokens[agentId] = session.totalTokens
         }
       }
+      lastAgentTokens = agentTokens
 
       cost = costView({
         tree: tree ?? { projects: [], agents: {} },
@@ -330,19 +367,36 @@ export default function activate(orca: OrcaWorkerApi): void {
     return refreshing
   }
 
-  const isWatching = (): boolean => Date.now() - lastWatch < 2 * refreshSeconds * 1000
+  const isCanvasWatching = (): boolean => isCanvasOpen(lastCanvasWatch, Date.now())
+
+  const isWatching = (): boolean => (Date.now() - lastWatch < 2 * refreshSeconds * 1000) || isCanvasWatching()
+
+  const consoles = installCanvasConsoles({ run, tree: () => tree, watching: isCanvasWatching })
+  canvasConsolesRef = consoles
 
   function schedulePoll(): void {
     if (disposed || !isWatching()) return
     if (pollTimer) clearTimeout(pollTimer)
+    pollDueRef = Date.now() + refreshSeconds * 1000
     pollTimer = setTimeout(async () => {
       pollTimer = null
+      pollDueRef = null
       if (!disposed && isWatching()) {
         await refresh()
         schedulePoll()
       }
     }, refreshSeconds * 1000)
     ;(pollTimer as { unref?: () => void }).unref?.()
+  }
+
+  /** Builds the Today section from memory, used by both graph.snapshot and graph.canvas. */
+  function buildTodaySection(): { digest: Digest; entries: TodayEntry[] } | undefined {
+    if (!todayMem || !tree) return undefined
+    const now = Date.now()
+    return {
+      digest: buildDigest({ tree, tokensToday, accounts: accountList, since: todayMem.since }),
+      entries: todayEntries({ tree, mem: todayMem, cleanup: cleanupRows, accounts: accountList, now }),
+    }
   }
 
   // Panel handlers
@@ -359,11 +413,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       }
 
       // Build Today section from memory, never stored
-      const now = Date.now()
-      const today = todayMem && tree ? {
-        digest: buildDigest({ tree, tokensToday, accounts: accountList, since: todayMem.since }),
-        entries: todayEntries({ tree, mem: todayMem, cleanup: cleanupRows, accounts: accountList, now }),
-      } : undefined
+      const today = buildTodaySection()
 
       return {
         tree: tree ?? { projects: [], agents: {} },
@@ -379,6 +429,89 @@ export default function activate(orca: OrcaWorkerApi): void {
         },
         today,
       } as Snapshot
+    })
+  )
+
+  disposables.push(
+    orca.panels.handle('graph.canvas', async (input) => {
+      const inp = (input ?? {}) as { fresh?: boolean }
+      lastCanvasWatch = Date.now()
+      // The Canvas asks every 5 s: arm the periodic refresh only when none is pending, never push it back
+      if (!pollTimer) schedulePoll()
+      if (inp.fresh || !tree) await refresh()
+      consoles.wake()
+      const tr = tree ?? { projects: [], agents: {} }
+      const now = Date.now()
+
+      // Read repo list and bot list once per refreshSeconds, only while the Canvas is open
+      if (now - lastExtrasAt >= refreshSeconds * 1000) {
+        lastExtrasAt = now
+        // Read repo list (a failure keeps the previous rows)
+        try {
+          // Spec 64 §5.2: only a row matched to a drawn project is kept, even in memory
+          const shown = new Set((tree?.projects ?? []).map((p) => p.name))
+          lastRepoRows = (await readRepoIcons(run)).filter((r) => shown.has(maskSecrets(r.displayName)))
+        } catch {
+          // Keep previous rows
+        }
+        // Read bot list (a failure keeps the previous rows)
+        try {
+          lastBotRows = await readBots(run)
+        } catch {
+          // Keep previous rows
+        }
+        // Start favicon downloads for each repo whose repoIcon.source is 'favicon' (do not await)
+        const getter = faviconGetterOverride ?? httpsGet
+        const drawn = new Set((tree?.projects ?? []).map((p) => p.name))
+        for (const row of lastRepoRows) {
+          if (!drawn.has(maskSecrets(row.displayName))) continue // spec 64 §5.2: only a matched frame's icon
+          if (row.repoIcon && row.repoIcon.source === 'favicon') {
+            void fetchFavicon(row.repoIcon.src, getter, faviconCache)
+          }
+        }
+      }
+
+      // Build extras
+      const bots: CanvasExtras['bots'] = lastBotRows.map((b) => ({
+        id: b.id,
+        name: maskSecrets(b.name),
+        agent: b.agent,
+        paused: b.paused,
+        chats: b.chats,
+        avatar: readBotAvatar(getHome(), b.name, avatarCache),
+      }))
+
+      const projects: CanvasExtras['projects'] = {}
+      const drawnNames = new Set(tr.projects.map((p) => p.name))
+      for (const row of lastRepoRows) {
+        const name = maskSecrets(row.displayName)
+        if (!drawnNames.has(name)) continue // only the matched frame keeps the fields (spec 64 §5.2)
+        let icon: string | null = null
+        if (row.repoIcon) {
+          if (row.repoIcon.source === 'favicon') {
+            // Get from cache (may be null if not yet downloaded or failed)
+            icon = faviconCache.get(row.repoIcon.src) ?? null
+          } else if (row.repoIcon.src.startsWith('data:image/')) {
+            // A data: image that is not a favicon
+            icon = row.repoIcon.src
+          }
+        }
+        projects[name] = { color: row.badgeColor, icon }
+      }
+
+      const extras: CanvasExtras = { bots, projects, tokens: lastAgentTokens }
+
+      // Build Today section from memory, using the same helper as graph.snapshot
+      const today = buildTodaySection() ?? null
+
+      return {
+        tree: tr, at: treeAt, error: treeError, tokensToday,
+        accounts: { list: accountList, forecast: accountList.length > 0 ? forecastView(sampleStore, accountList, Date.now()) : null, error: accountError },
+        cost,
+        logs: consoles.logs(tr),
+        extras,
+        today,
+      } as CanvasSnapshot
     })
   )
 
@@ -534,6 +667,8 @@ export default function activate(orca: OrcaWorkerApi): void {
     disposed = true
     if (eventTimer) clearTimeout(eventTimer)
     if (pollTimer) clearTimeout(pollTimer)
+    consoles.dispose()
+    canvasConsolesRef = null
     for (const d of disposables) d.dispose()
   })
 }
