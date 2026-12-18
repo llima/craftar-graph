@@ -81,13 +81,12 @@ export const STRINGS: Record<string, string> = {
   'cg.view.in': 'in {worktree}',
 
   // Today section
-  'cg.today.since': 'since {time}: {parts}',
   'cg.today.working': '{n} working',
   'cg.today.waiting': '{n} waiting',
-  'cg.today.done': '{n} done',
   'cg.today.stuck': '{n} stuck',
-  'cg.today.tokens': '{tokens} tokens',
-  'cg.today.tokensPartial': '{tokens} tokens (partial)',
+  'cg.today.doneSince': '{n} done since the plugin started at {time}',
+  'cg.today.tokensToday': '{tokens} tokens today',
+  'cg.today.tokensTodayPartial': '{tokens} tokens today (partial)',
   'cg.today.tightest': 'tightest {label} {pct}%',
   'cg.today.waitingForYou': 'waiting for you',
   'cg.today.finished': 'finished',
@@ -111,6 +110,8 @@ export const STRINGS: Record<string, string> = {
   // Cost section
   'cg.cost.unavailable': 'Session history is not available',
   'cg.cost.tokensFormat': '{n} tokens',
+  'cg.cost.todaySince': 'Today, since {time}',
+  'cg.cost.allTime': 'All time, every session the plugin reads',
 
   // Account section
   'cg.account.active': 'active',
@@ -137,6 +138,13 @@ export const STRINGS: Record<string, string> = {
 
   // Antigravity
   'cg.agy.unread': 'An Antigravity conversation could not be read',
+
+  // Callout titles
+  'cg.callout.direction': 'Plan not shown',
+  'cg.callout.cost': 'Cost not available',
+  'cg.callout.account': 'Accounts not available',
+  'cg.callout.cleanup': 'Cleanup not available',
+  'cg.callout.snapshot': 'Orca not readable',
 
   // CLI error messages
   'cg.cli.notFound': 'Orca CLI not found',

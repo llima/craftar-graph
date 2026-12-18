@@ -232,7 +232,7 @@ function DirectionSection(props: { direction: Direction; collapsed: Record<strin
         onChange={(open: boolean) => onToggle('section:direction', open)}
       >
         <Stack gap="sm">
-          <Callout tone="warning">{direction.error}</Callout>
+          <Callout tone="warning" title={t('cg.callout.direction')}>{direction.error}</Callout>
         </Stack>
       </Collapsible>
     )
@@ -295,37 +295,35 @@ function CostSection(props: { cost: CostView; tokensToday: { total: number | nul
         onChange={(open: boolean) => onToggle('section:cost', open)}
       >
         <Stack gap="sm">
-          <Callout tone="warning">{cost.error}</Callout>
+          <Callout tone="warning" title={t('cg.callout.cost')}>{cost.error}</Callout>
         </Stack>
       </Collapsible>
     )
   }
 
-  const items: Array<{ label: string; value: string }> = []
-
-  // Today's total
+  // Today row
+  const todayItems: Array<{ label: string; value: string }> = []
   if (tokensToday.total !== null) {
     const value = cost.price
       ? t('cg.cost.tokensFormat', { n: formatTokens(tokensToday.total) })
       : formatTokens(tokensToday.total)
-    items.push({ label: t('cg.section.today'), value })
+    todayItems.push({ label: t('cg.section.today'), value })
   }
 
-  // Workspaces
+  // All time rows: workspaces and tasks
+  const allTimeItems: Array<{ label: string; value: string }> = []
   for (const ws of cost.workspaces.slice(0, 10)) {
     const money = cost.money[ws.id]
     const value = money ? `${formatTokens(ws.tokens)} (${money})` : formatTokens(ws.tokens)
-    items.push({ label: ws.label, value })
+    allTimeItems.push({ label: ws.label, value })
   }
-
-  // Tasks
   for (const task of cost.tasks.slice(0, 10)) {
     const money = cost.money[task.id]
     const value = money ? `${formatTokens(task.tokens)} (${money})` : formatTokens(task.tokens)
-    items.push({ label: task.label, value })
+    allTimeItems.push({ label: task.label, value })
   }
 
-  if (items.length === 0 && !cost.note) {
+  if (todayItems.length === 0 && allTimeItems.length === 0 && !cost.note) {
     return (
       <Collapsible
         title={t('cg.section.cost')}
@@ -339,6 +337,17 @@ function CostSection(props: { cost: CostView; tokensToday: { total: number | nul
     )
   }
 
+  // Today since time
+  const todaySince = (() => {
+    if (tokensToday.since !== null) {
+      const d = new Date(tokensToday.since)
+      const hh = String(d.getHours()).padStart(2, '0')
+      const mm = String(d.getMinutes()).padStart(2, '0')
+      return `${hh}:${mm}`
+    }
+    return '00:00'
+  })()
+
   return (
     <Collapsible
       title={t('cg.section.cost')}
@@ -346,7 +355,10 @@ function CostSection(props: { cost: CostView; tokensToday: { total: number | nul
       onChange={(open: boolean) => onToggle('section:cost', open)}
     >
       <Stack gap="sm">
-        {items.length > 0 && <KeyValue items={items} />}
+        {todayItems.length > 0 && <Text muted>{t('cg.cost.todaySince', { time: todaySince })}</Text>}
+        {todayItems.length > 0 && <KeyValue items={todayItems} />}
+        {allTimeItems.length > 0 && <Text muted>{t('cg.cost.allTime')}</Text>}
+        {allTimeItems.length > 0 && <KeyValue items={allTimeItems} />}
         {cost.note && <Text muted>{cost.note}</Text>}
       </Stack>
     </Collapsible>
@@ -382,7 +394,7 @@ function AccountSection(props: {
         onChange={(open: boolean) => onToggle('section:account', open)}
       >
         <Stack gap="sm">
-          <Callout tone="warning">{accounts.error}</Callout>
+          <Callout tone="warning" title={t('cg.callout.account')}>{accounts.error}</Callout>
         </Stack>
       </Collapsible>
     )
@@ -501,7 +513,7 @@ function CleanupSection(props: {
         onChange={handleChange}
       >
         <Stack gap="sm">
-          <Callout tone="warning">{cleanup.error}</Callout>
+          <Callout tone="warning" title={t('cg.callout.cleanup')}>{cleanup.error}</Callout>
         </Stack>
       </Collapsible>
     )
@@ -588,7 +600,7 @@ export default function Panel() {
   if (snapshot?.error) {
     return (
       <Stack gap="md">
-        <Callout tone="warning">{snapshot.error}</Callout>
+        <Callout tone="warning" title={t('cg.callout.snapshot')}>{snapshot.error}</Callout>
       </Stack>
     )
   }

@@ -43,7 +43,7 @@ test('Today: waiting, stuck, finished since start, cleanup and tight limits, new
   assert.deepEqual(d.workers, { working: 0, waiting: 1, done: 1 })
   assert.deepEqual(d.tightest, { label: 'Claude 8a1b2c, max_5x Week', used: 82 })
   assert.deepEqual(d.tokens, { spent: 12_345, partial: false })
-  assert.match(digestLine(d), /^since \d\d:\d\d: /)
+  assert.match(digestLine(d), /^0 working, 1 waiting, 1 done since the plugin started at \d\d:\d\d, 12\.3k tokens today, tightest Claude 8a1b2c, max_5x Week 82%$/)
   assert.doesNotMatch(digestLine(d), /[\u2013\u2014]/)
 })
 

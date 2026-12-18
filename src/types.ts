@@ -28,7 +28,7 @@ export type RawAgent = {
   prompt?: string | null
   taskTitle?: string | null
   displayName?: string | null
-  conversationName?: string | null
+  conversationName?: string | null // The conversation name Orca records; may equal the workspace name for structured sessions
   lastAssistantMessage?: string | null
   toolName?: string | null
   toolInput?: string | null
