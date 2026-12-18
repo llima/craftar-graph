@@ -1,0 +1,277 @@
+// Craftar Graph's Canvas extras (spec 64 G17, G19): repo icons, bots, bot avatars and favicons, all in memory only.
+
+import { lstatSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { get } from 'node:https'
+import type { CliRunner } from './sources'
+
+export type RepoIcon = { type: string; src: string; source: string; label: string }
+
+export type RepoRow = {
+  displayName: string
+  badgeColor: string | null
+  repoIcon: RepoIcon | null
+}
+
+export type BotRow = {
+  id: string
+  name: string
+  agent: string
+  paused: boolean
+  chats: number
+}
+
+/**
+ * Reads repo list and returns only displayName, badgeColor and repoIcon.
+ */
+export async function readRepoIcons(run: CliRunner): Promise<RepoRow[]> {
+  const result = await run(['repo', 'list'], 10_000) as { repos?: unknown[] }
+  const rows: RepoRow[] = []
+  for (const r of result.repos ?? []) {
+    if (!r || typeof r !== 'object') continue
+    const raw = r as Record<string, unknown>
+    const displayName = typeof raw.displayName === 'string' ? raw.displayName : ''
+    const badgeColor = typeof raw.badgeColor === 'string' ? raw.badgeColor : null
+    let repoIcon: RepoIcon | null = null
+    if (raw.repoIcon && typeof raw.repoIcon === 'object') {
+      const ri = raw.repoIcon as Record<string, unknown>
+      if (typeof ri.type === 'string' && typeof ri.src === 'string' && typeof ri.source === 'string' && typeof ri.label === 'string') {
+        repoIcon = { type: ri.type, src: ri.src, source: ri.source, label: ri.label }
+      }
+    }
+    rows.push({ displayName, badgeColor, repoIcon })
+  }
+  return rows
+}
+
+/**
+ * Reads bot list and returns only id, name, agent, paused and chats count.
+ */
+export async function readBots(run: CliRunner): Promise<BotRow[]> {
+  const result = await run(['bot', 'list'], 10_000) as { bots?: unknown[] }
+  const rows: BotRow[] = []
+  for (const b of result.bots ?? []) {
+    if (!b || typeof b !== 'object') continue
+    const raw = b as Record<string, unknown>
+    const id = typeof raw.id === 'string' ? raw.id : ''
+    const name = typeof raw.name === 'string' ? raw.name : ''
+    const agent = typeof raw.agent === 'string' ? raw.agent : ''
+    const paused = raw.paused === true
+    let chats = 0
+    if (raw.chats && typeof raw.chats === 'object') {
+      const c = raw.chats as Record<string, unknown>
+      if (typeof c.count === 'number') chats = c.count
+    }
+    rows.push({ id, name, agent, paused, chats })
+  }
+  return rows
+}
+
+/**
+ * Converts a bot name to its folder slug.
+ * Lower case, accents dropped, runs of non-alphanumeric become -, trimmed of -.
+ * Returns null when empty or when it holds . or /.
+ */
+export function slugOf(name: string): string | null {
+  // Normalize and drop combining marks
+  let s = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  // Replace runs of non a-z 0-9 with -
+  s = s.replace(/[^a-z0-9]+/g, '-')
+  // Trim leading and trailing -
+  s = s.replace(/^-+|-+$/g, '')
+  if (!s) return null
+  // Guard against . or / in the result
+  if (s.includes('.') || s.includes('/')) return null
+  return s
+}
+
+export type AvatarCache = Map<string, { mtimeMs: number; data: string | null }>
+
+export function newAvatarCache(): AvatarCache {
+  return new Map()
+}
+
+/**
+ * Reads a bot's avatar from ~/.orca/bots/<slug>/avatar.png.
+ * Returns a data:image/png;base64,... URI or null on any failure.
+ * Caches by path and mtimeMs, re-reads only when mtime changes.
+ */
+export function readBotAvatar(home: string, name: string, cache: AvatarCache): string | null {
+  const slug = slugOf(name)
+  if (!slug) return null
+
+  const orcaDir = join(home, '.orca')
+  const botsDir = join(orcaDir, 'bots')
+  const botDir = join(botsDir, slug)
+  const file = join(botDir, 'avatar.png')
+
+  try {
+    // Check each folder in the chain is a directory, not a link
+    const orcaStat = lstatSync(orcaDir)
+    if (!orcaStat.isDirectory() || orcaStat.isSymbolicLink()) return null
+
+    const botsStat = lstatSync(botsDir)
+    if (!botsStat.isDirectory() || botsStat.isSymbolicLink()) return null
+
+    const botStat = lstatSync(botDir)
+    if (!botStat.isDirectory() || botStat.isSymbolicLink()) return null
+
+    // Check the file is a regular file, not a link, at most 262144 bytes
+    const fileStat = lstatSync(file)
+    if (!fileStat.isFile() || fileStat.isSymbolicLink()) return null
+    if (fileStat.size > 262144) return null
+
+    // Check cache
+    const cached = cache.get(file)
+    if (cached && Math.round(cached.mtimeMs) === Math.round(fileStat.mtimeMs)) {
+      return cached.data
+    }
+
+    // Read and encode
+    const buf = readFileSync(file)
+    const data = `data:image/png;base64,${buf.toString('base64')}`
+    cache.set(file, { mtimeMs: fileStat.mtimeMs, data })
+    return data
+  } catch {
+    return null
+  }
+}
+
+export type HttpGet = (url: string, opts: { timeoutMs: number; maxBytes: number }) => Promise<{ status: number; location: string | null; contentType: string | null; body: Buffer }>
+
+export type FaviconCache = Map<string, string | null>
+
+export function newFaviconCache(): FaviconCache {
+  return new Map()
+}
+
+/**
+ * Fetches a favicon from a URL.
+ * Returns a data:<content-type>;base64,... URI or null on any failure.
+ * Caches by URL for the cache's life (success or failure cached, failure never retried).
+ */
+export async function fetchFavicon(url: string, get: HttpGet, cache: FaviconCache): Promise<string | null> {
+  // Check cache first (includes failures)
+  if (cache.has(url)) {
+    return cache.get(url) ?? null
+  }
+
+  // Only https: URLs
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    cache.set(url, null)
+    return null
+  }
+  if (parsed.protocol !== 'https:') {
+    cache.set(url, null)
+    return null
+  }
+
+  try {
+    const result = await fetchOnce(url, get)
+    cache.set(url, result)
+    return result
+  } catch {
+    cache.set(url, null)
+    return null
+  }
+}
+
+async function fetchOnce(url: string, getter: HttpGet): Promise<string | null> {
+  const resp = await getter(url, { timeoutMs: 5000, maxBytes: 65536 })
+
+  // Handle redirects (301, 302, 303, 307, 308)
+  if ([301, 302, 303, 307, 308].includes(resp.status)) {
+    if (!resp.location) return null
+    // Resolve location relative to the original URL
+    let redirectUrl: URL
+    try {
+      redirectUrl = new URL(resp.location, url)
+    } catch {
+      return null
+    }
+    // Only follow if https:
+    if (redirectUrl.protocol !== 'https:') return null
+    // Follow once
+    const resp2 = await getter(redirectUrl.href, { timeoutMs: 5000, maxBytes: 65536 })
+    // Any further redirect gives null
+    if ([301, 302, 303, 307, 308].includes(resp2.status)) return null
+    return processResponse(resp2)
+  }
+
+  return processResponse(resp)
+}
+
+function processResponse(resp: { status: number; contentType: string | null; body: Buffer }): string | null {
+  // Must be 200
+  if (resp.status !== 200) return null
+  // Body over 65536 gives null
+  if (resp.body.length > 65536) return null
+  // Content type must start with image/
+  if (!resp.contentType || !resp.contentType.startsWith('image/')) return null
+  // Extract content type without parameters
+  const ct = resp.contentType.split(';')[0].trim()
+  return `data:${ct};base64,${resp.body.toString('base64')}`
+}
+
+/**
+ * The real HTTP getter using node:https.
+ * Sends no headers option and no agent.
+ * Destroys the request on timeout and when more than maxBytes arrive.
+ * Never follows redirects itself (returns the status and location).
+ */
+export const httpsGet: HttpGet = (url, opts) => {
+  return new Promise((resolve, reject) => {
+    let destroyed = false
+    let totalBytes = 0
+    const chunks: Buffer[] = []
+
+    const req = get(url, { timeout: opts.timeoutMs }, (res) => {
+      const status = res.statusCode ?? 0
+      const location = res.headers.location ?? null
+      const contentType = res.headers['content-type'] ?? null
+
+      res.on('data', (chunk: Buffer) => {
+        totalBytes += chunk.length
+        if (totalBytes > opts.maxBytes) {
+          if (!destroyed) {
+            destroyed = true
+            req.destroy()
+          }
+          return
+        }
+        chunks.push(chunk)
+      })
+
+      res.on('end', () => {
+        if (destroyed) {
+          reject(new Error('exceeded max bytes'))
+          return
+        }
+        resolve({ status, location, contentType, body: Buffer.concat(chunks) })
+      })
+
+      res.on('error', (err) => {
+        if (!destroyed) {
+          destroyed = true
+          req.destroy()
+        }
+        reject(err)
+      })
+    })
+
+    req.on('timeout', () => {
+      if (!destroyed) {
+        destroyed = true
+        req.destroy()
+      }
+      reject(new Error('timeout'))
+    })
+
+    req.on('error', (err) => {
+      reject(err)
+    })
+  })
+}

@@ -48,7 +48,10 @@ test('no child through a shell, and no network module or call, in the plugin cod
     const r = relative(ROOT, f)
     assert.doesNotMatch(t, /shell\s*:\s*true/, r)
     assert.doesNotMatch(t, /\bexecSync\b|\bexec\(|spawnSync\(|from 'node:child_process'.*\bexec\b[,}]/, r)
-    assert.doesNotMatch(t, /from '(node:)?(http|https|net|tls|dgram|http2)'/, r)
+    // Skip https module assertion for canvas-extras.ts (spec 64 G19, the only network request)
+    if (r !== 'src/canvas-extras.ts') {
+      assert.doesNotMatch(t, /from '(node:)?(http|https|net|tls|dgram|http2)'/, r)
+    }
     assert.doesNotMatch(t, /\bfetch\(|XMLHttpRequest|WebSocket/, r)
   }
 })
