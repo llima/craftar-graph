@@ -4,7 +4,7 @@ import type { Tree, TreeAgent } from '../types'
 import type { Digest, TodayEntry } from '../today'
 import { lookOf, type Look } from './model'
 import { icon } from './icons'
-import { esc, shortAge, LABEL } from './render'
+import { esc, shortAge, short, LABEL } from './render'
 import { maskSecrets } from '../console'
 import { stuckText } from '../stuck'
 
@@ -195,12 +195,6 @@ function formatTime(ms: number): string {
   return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
 }
 
-function formatTokens(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`
-  return String(n)
-}
-
 /**
  * Renders the Feed view as the mockup's layout.
  * digest may be null (then no Digest section).
@@ -248,7 +242,7 @@ export function feedHtml(cards: FeedCard[], digest: Digest | null, entries: Toda
 <div><h5>Workers</h5><ul><li>${digest.workers.working} working</li><li>${digest.workers.done} finished</li></ul></div>
 <div><h5>Waiting for you</h5><ul>${waitingList}</ul></div>
 <div><h5>Broken or stuck</h5><ul>${stuckList}</ul></div>
-<div><h5>Tokens and limits</h5><ul>${digest.tokens.spent !== null ? `<li>${formatTokens(digest.tokens.spent)} today</li>` : ''}${digest.tightest ? `<li>tightest ${esc(digest.tightest.label)} ${digest.tightest.used}%</li>` : ''}</ul></div>
+<div><h5>Tokens and limits</h5><ul>${digest.tokens.spent !== null ? `<li>${short(digest.tokens.spent)} today</li>` : ''}${digest.tightest ? `<li>tightest ${esc(digest.tightest.label)} ${digest.tightest.used}%</li>` : ''}</ul></div>
 </div>
 </article>`)
   }
