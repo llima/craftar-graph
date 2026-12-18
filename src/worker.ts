@@ -49,6 +49,11 @@ export const COLLAPSED_KEY = 'collapsed'
 /** The Canvas asks every 5 s; it counts as open until 20 s after its last request (spec 64 §7.4). */
 export const CANVAS_WATCH_MS = 20_000
 
+/** Whether a Canvas asked within the last CANVAS_WATCH_MS. */
+export function isCanvasOpen(lastAt: number, now: number): boolean {
+  return lastAt > 0 && now - lastAt < CANVAS_WATCH_MS
+}
+
 export type Snapshot = {
   tree: Tree
   at: number | null
@@ -358,7 +363,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     return refreshing
   }
 
-  const isCanvasWatching = (): boolean => Date.now() - lastCanvasWatch < CANVAS_WATCH_MS
+  const isCanvasWatching = (): boolean => isCanvasOpen(lastCanvasWatch, Date.now())
 
   const isWatching = (): boolean => (Date.now() - lastWatch < 2 * refreshSeconds * 1000) || isCanvasWatching()
 
@@ -448,7 +453,9 @@ export default function activate(orca: OrcaWorkerApi): void {
         }
         // Start favicon downloads for each repo whose repoIcon.source is 'favicon' (do not await)
         const getter = faviconGetterOverride ?? httpsGet
+        const drawn = new Set((tree?.projects ?? []).map((p) => p.name))
         for (const row of lastRepoRows) {
+          if (!drawn.has(maskSecrets(row.displayName))) continue // spec 64 §5.2: only a matched frame's icon
           if (row.repoIcon && row.repoIcon.source === 'favicon') {
             void fetchFavicon(row.repoIcon.src, getter, faviconCache)
           }
@@ -466,7 +473,10 @@ export default function activate(orca: OrcaWorkerApi): void {
       }))
 
       const projects: CanvasExtras['projects'] = {}
+      const drawnNames = new Set(tr.projects.map((p) => p.name))
       for (const row of lastRepoRows) {
+        const name = maskSecrets(row.displayName)
+        if (!drawnNames.has(name)) continue // only the matched frame keeps the fields (spec 64 §5.2)
         let icon: string | null = null
         if (row.repoIcon) {
           if (row.repoIcon.source === 'favicon') {
@@ -477,7 +487,7 @@ export default function activate(orca: OrcaWorkerApi): void {
             icon = row.repoIcon.src
           }
         }
-        projects[row.displayName] = { color: row.badgeColor, icon }
+        projects[name] = { color: row.badgeColor, icon }
       }
 
       const extras: CanvasExtras = { bots, projects, tokens: lastAgentTokens }
