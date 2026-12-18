@@ -35,7 +35,8 @@ function runBlocks(text: string): string[] {
   return blocks
 }
 
-const usesPinned = (text: string) => code(text).filter((l) => /^\s+- uses: /.test(l)).every((l) => /@[0-9a-f]{40} # v\d/.test(l))
+// Every `uses:` line, whether it opens a step or follows its name.
+const usesPinned = (text: string) => code(text).filter((l) => /^\s+(- )?uses: /.test(l)).every((l) => /@[0-9a-f]{40} # v\d/.test(l))
 
 test('ci.yml: read-only, never cancelled on main, actions pinned by SHA, the Orca pin in the form release.yml reads', () => {
   const ci = read('ci.yml')
@@ -75,6 +76,10 @@ test('release.yml: after ci on a push to main, no permission at the top, never c
     assert.ok(lines.includes(l), l)
   }
   assert.ok(job(rel, 'check').includes("    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'"))
+  // Exactly two jobs: a third could write with no environment.
+  const start = lines.indexOf('jobs:')
+  const jobs = lines.slice(start + 1).filter((l) => /^  [a-z][\w-]*:$/.test(l))
+  assert.deepEqual(jobs, ['  check:', '  publish:'])
 })
 
 test('release.yml: check reads only; publish waits for the orca-release environment and writes contents only', () => {
@@ -93,7 +98,7 @@ test('release.yml: the tested commit is checked out and tagged; github.token is 
   const rel = read('release.yml')
   const lines = code(rel)
   assert.ok(usesPinned(rel))
-  const checkouts = lines.map((l, i) => (/^\s+- uses: actions\/checkout@/.test(l) ? i : -1)).filter((i) => i >= 0)
+  const checkouts = lines.map((l, i) => (/^\s+(- )?uses: actions\/checkout@/.test(l) ? i : -1)).filter((i) => i >= 0)
   assert.ok(checkouts.length >= 1)
   for (const i of checkouts) {
     const next = lines.slice(i + 1, i + 4)
@@ -108,14 +113,15 @@ test('release.yml: the tested commit is checked out and tagged; github.token is 
   assert.ok(guard >= 0 && create > guard, 'the guard comes before gh release create')
   const end = lines.findIndex((l, i) => i > guard && l.trim() === 'fi')
   assert.ok(end > guard && end < create && lines.slice(guard + 1, end).some((l) => l.trim() === 'exit 1'), 'the guard exits 1')
-  assert.ok(lines.includes('          GH_TOKEN: ${{ github.token }}'))
+  const tokens = lines.filter((l) => /^\s+GH_TOKEN:/.test(l))
+  assert.ok(tokens.length >= 1 && tokens.every((l) => l === '          GH_TOKEN: ${{ github.token }}'), 'every GH_TOKEN is github.token')
   assert.ok(!/secrets\.|id-token|NODE_AUTH_TOKEN|GITHUB_TOKEN/.test(rel))
   assert.ok(runBlocks(rel).every((b) => !b.includes('${{')))
 })
 
 test('release.yml: check refuses a release unless orca-release exists and requires a reviewer', () => {
-  // A job naming an environment the repository lacks gets one created with no protection: on 2026-11-09 v0.2.1 was tagged that
-  // way, with no approval. The check job, which publish needs, reads the environment first and refuses without a reviewer.
+  // A job naming an environment the repository lacks gets one created with no protection: on 2026-11-09 craftar-orca's v0.2.1 was tagged
+  // that way, with no approval. The check job, which publish needs, reads the environment first and refuses without a reviewer.
   const rel = read('release.yml')
   const check = job(rel, 'check')
   const start = check.indexOf('      - name: orca-release requires a reviewer')
