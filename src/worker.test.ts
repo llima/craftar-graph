@@ -5,6 +5,9 @@ import * as main from './worker'
 import { removeTempDirs, tempDir } from '../test-support/tmp'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 
+// A test never reads the person's own ~/.gemini.
+main.setAntigravityForTests({ open: null })
+
 const calls: string[][] = []
 let answers: Record<string, unknown> = {}
 main.setCliRunnerForTests(async (args) => {

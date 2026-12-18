@@ -4,6 +4,9 @@ import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 import { buildTree } from './model'
 import { costView } from './cost'
 
+// A test never reads the person's own ~/.gemini.
+main.setAntigravityForTests({ open: null })
+
 const SEL = 'identity:wt2:local:0000aaaa-1111-2222-3333-444455556666'
 const WT_ID = 'repo-acme::/home/acme/acme-portal'
 

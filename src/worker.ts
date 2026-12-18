@@ -36,6 +36,7 @@ import { collectAccounts, type Account } from './accounts'
 import { recordSamples, forecastView, type SampleStore, type ForecastView } from './forecast'
 import { scanLocal, cachedSize, clampDays, type CleanupRow, type ScanDeps } from './cleanup'
 import { realGit } from './git'
+import { agyDirs, nodeSqliteOpener, readAntigravity, type AgyCache, type OpenAgyDb } from './agy'
 import { detectStuck, noteAction, stuckSettings, STUCK_DEFAULTS, type StuckSettings, type TrailStep } from './stuck'
 import { fileURLToPath } from 'node:url'
 
@@ -86,6 +87,11 @@ export function setRunFsForTests(fs: RunFs | null): void {
 }
 
 let homeOverride: string | null = null
+let agyOverride: { open: OpenAgyDb | null } | null = null
+/** For tests: replace the sqlite opener of Antigravity's conversations. */
+export function setAntigravityForTests(v: { open: OpenAgyDb | null } | null): void {
+  agyOverride = v
+}
 /** For tests: replace the home directory. */
 export function setHomeForTests(home: string | null): void {
   homeOverride = home
@@ -142,6 +148,9 @@ export default function activate(orca: OrcaWorkerApi): void {
   const CLEANUP_CACHE_MS = 5 * 60_000
   let cleanupScanning = false
   let stuck: StuckSettings = STUCK_DEFAULTS
+  /** Antigravity: counts from its own conversation databases, in memory only. */
+  const agyCache: AgyCache = new Map()
+  let agyOpen: OpenAgyDb | null | undefined
   /** Each agent's recent actions, in memory only, for the going in circles signal. */
   const trails = new Map<string, { steps: TrailStep[]; last: string | null }>()
 
@@ -193,6 +202,9 @@ export default function activate(orca: OrcaWorkerApi): void {
       try {
         const result = (await orca.host.call('agent.listSessions', { limit: 200 })) as { sessions?: RawSession[] }
         sessions = result.sessions ?? []
+        // Antigravity does not write its tokens to Orca's history: add the counts from its own databases.
+        if (agyOpen === undefined) agyOpen = agyOverride ? agyOverride.open : await nodeSqliteOpener()
+        if (agyOpen) sessions = [...sessions, ...readAntigravity(agyDirs(getHome()), agyOpen, agyCache, now).sessions]
         historyCache = sessions
         historyCacheAt = now
       } catch (e) {

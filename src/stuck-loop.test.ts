@@ -4,6 +4,9 @@ import { actionSig, detectStuck, stuckSettings, stuckText, trailLoop, STUCK_DEFA
 import { buildTree } from './model'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 
+// A test never reads the person's own ~/.gemini.
+main.setAntigravityForTests({ open: null })
+
 const now = 1_800_000_000_000
 const step = (tool: string, input: string, at: number): TrailStep => ({ ...actionSig({ tool, toolInput: input })!, at })
 

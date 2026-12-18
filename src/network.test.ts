@@ -3,6 +3,9 @@ import * as net from 'node:net'
 import * as main from './worker'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 
+// A test never reads the person's own ~/.gemini.
+main.setAntigravityForTests({ open: null })
+
 test('criterion 13: the worker makes no network request of its own', async () => {
   const tripped: string[] = []
   const realFetch = globalThis.fetch
