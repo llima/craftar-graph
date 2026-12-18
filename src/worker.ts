@@ -680,14 +680,36 @@ export default function activate(orca: OrcaWorkerApi): void {
 
       sendingTo.add(id)
       try {
-        if (isChat) {
-          await sendToChat(run, handle, text as string)
-        } else {
-          await sendToTerminal(run, handle, text as string)
+        if (!isChat) {
+          // Typed text with --enter reaches a shell if the agent has left its terminal since the last refresh: read
+          // worktree ps again just before, and send only while the same agent is still there and recognized
+          let fresh: Awaited<ReturnType<typeof readWorktrees>>
+          try {
+            fresh = await readWorktrees(run)
+          } catch {
+            return { ok: false, message: t('cg.chat.checkFailed') }
+          }
+          const now = fresh.flatMap((w) => w.agents ?? []).find((a) => a.paneKey === id)
+          if (
+            !now ||
+            now.hasLivePty === false ||
+            now.address !== handle ||
+            (now.orcaSessionId ?? null) !== (agent.orcaSessionId ?? null) ||
+            isUnknownEngine(now.agentType)
+          ) {
+            return { ok: false, message: t('cg.chat.agentGone') }
+          }
         }
-        return { ok: true }
-      } catch {
-        return { ok: false, message: t('cg.chat.notConfirmed') }
+        try {
+          if (isChat) {
+            await sendToChat(run, handle, text as string)
+          } else {
+            await sendToTerminal(run, handle, text as string)
+          }
+          return { ok: true }
+        } catch {
+          return { ok: false, message: t('cg.chat.notConfirmed') }
+        }
       } finally {
         sendingTo.delete(id)
       }

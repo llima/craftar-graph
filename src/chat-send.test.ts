@@ -47,7 +47,8 @@ test('criterion 23: a terminal agent gets terminal send with --enter, once, and 
   const before = JSON.stringify(w.host.data().storage)
   const r = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT, shown: 'term_a', shownSession: null })) as { ok: boolean }
   assert.equal(r.ok, true)
-  assert.deepEqual(calls, [['terminal', 'send', '--terminal', 'term_a', '--text', TEXT, '--enter']])
+  // worktree ps is read again just before a terminal send (G14: the agent must still be there)
+  assert.deepEqual(calls, [['worktree', 'ps', '--limit', '500'], ['terminal', 'send', '--terminal', 'term_a', '--text', TEXT, '--enter']])
   assert.equal(JSON.stringify(w.host.data().storage), before)
   assert.ok(!JSON.stringify(w.host.data().storage).includes(TEXT))
   assert.ok(!JSON.stringify(w.host.calls).includes(TEXT), 'the text is in no host call (log, storage, post)')
