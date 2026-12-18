@@ -334,7 +334,7 @@ export function startApp(orca: OrcaFrameApi): void {
           const agent = snapshot.tree.agents[id]
           if (agent) {
             // A bot's card (its worktree's first agent) opens the same drawer, with no Open in Orca
-            drawer.open({ ...cardOf(snapshot.tree, agent), handle: agent.handle ?? null, ...(drag.node.classList.contains('z-bot') ? { bot: true } : {}) })
+            drawer.open({ ...cardOf(snapshot.tree, agent), handle: agent.handle ?? null, session: agent.orcaSessionId ?? null, ...(drag.node.classList.contains('z-bot') ? { bot: true } : {}) })
           }
         }
       }

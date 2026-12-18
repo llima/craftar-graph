@@ -96,7 +96,8 @@ export function createDrawerController(deps: Deps): {
     },
 
     update(): void {
-      if (!state.open || !state.card) return
+      // A moved drawer reads nothing more: the card's conversation now belongs to another session
+      if (!state.open || !state.card || state.moved) return
       doRead(state.card.id)
     },
 
@@ -110,8 +111,16 @@ export function createDrawerController(deps: Deps): {
       if (card.id !== state.card.id) return
       // The drawer stays on the session it was opened on: another session under the same card is said, never adopted
       const opened = state.card.handle
-      const moved = opened !== undefined && card.handle !== undefined && card.handle !== opened
-      state.card = { ...card, ...(state.card.bot ? { bot: true } : {}), ...(opened !== undefined ? { handle: opened } : {}) }
+      const openedSession = state.card.session
+      const moved =
+        (opened !== undefined && card.handle !== undefined && card.handle !== opened) ||
+        (openedSession !== undefined && card.session !== undefined && card.session !== openedSession)
+      state.card = {
+        ...card,
+        ...(state.card.bot ? { bot: true } : {}),
+        ...(opened !== undefined ? { handle: opened } : {}),
+        ...(openedSession !== undefined ? { session: openedSession } : {}),
+      }
       if (moved) {
         state.moved = true
         state.error = t('cg.chat.moved')

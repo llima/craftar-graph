@@ -16,7 +16,7 @@ import type { CanvasSnapshot } from '../canvas-types'
 declare const orca: { plugin: { request: <T>(name: string, input: unknown) => Promise<T> } }
 
 /** A card the drawer opens: a Canvas card, marked when it is a bot's. */
-export type DrawerCard = CanvasCard & { bot?: boolean; handle?: string | null }
+export type DrawerCard = CanvasCard & { bot?: boolean; handle?: string | null; session?: string | null }
 
 export type Drawer = {
   open(card: DrawerCard): void
@@ -247,7 +247,7 @@ export function createDrawer(
       const open = controller.state().card
       if (!open) return
       const agent = snapshot.tree.agents[open.id]
-      controller.sync(agent ? { ...cardOf(snapshot.tree, agent), handle: agent.handle ?? null } : null)
+      controller.sync(agent ? { ...cardOf(snapshot.tree, agent), handle: agent.handle ?? null, session: agent.orcaSessionId ?? null } : null)
       controller.update()
     },
     close(): void {

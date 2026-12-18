@@ -78,3 +78,26 @@ test("G14: when the card's agent moves to another session the drawer keeps the o
   await tick()
   assert.deepEqual(sendsOf(requests), [])
 })
+
+test('G14: a moved drawer reads nothing more, so it never shows the other session under the one it kept', async () => {
+  const { c, requests } = rig()
+  c.open(term)
+  await tick()
+  c.sync({ ...term, handle: 'term_other' })
+  c.update()
+  await tick()
+  assert.deepEqual(requests.map((r) => r[0]), ['graph.chat.read'])
+})
+
+test('G14: a new agent session under the same terminal marks the drawer moved', async () => {
+  const { c, requests, last } = rig()
+  c.open({ ...term, session: 's1' })
+  await tick()
+  c.sync({ ...term, session: 's2' })
+  assert.equal(last()?.moved, true)
+  c.input('Hello acme')
+  c.send()
+  c.update()
+  await tick()
+  assert.deepEqual(requests.map((r) => r[0]), ['graph.chat.read'])
+})

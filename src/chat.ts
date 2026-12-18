@@ -21,6 +21,8 @@ export type ChatCard = {
   bot?: boolean
   /** The address the card's agent is reached at (term_ or orca_session_id:); null when Orca gives none. */
   handle?: string | null
+  /** The agent's Orca session id, whose conversation the drawer shows; null when Orca gives none. */
+  session?: string | null
 }
 
 /** An agent type Orca gave no name for: empty, or unknown in any case. */
