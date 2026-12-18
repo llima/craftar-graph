@@ -14,6 +14,7 @@ import { existsSync } from 'node:fs'
 import type { Tree, RawWorktreeWithPR } from './types'
 import { buildTree } from './model'
 import { maskSecrets } from './console'
+import { orcaJson } from './json-answer'
 import { installCanvasConsoles, type CanvasConsoles, type LogLine } from './canvas-console'
 import { findOrcaCli } from './orca-cli'
 import {
@@ -62,7 +63,7 @@ export type Snapshot = {
   cost: CostView
   tokensToday: { total: number | null; since: number | null }
   accounts: { list: Account[]; forecast: ForecastView | null; error: string | null }
-  today?: { digest: Digest; entries: TodayEntry[] }
+  today?: { digest: Digest; entries: TodayEntry[] } | null
 }
 
 export type { CanvasSnapshot, CanvasExtras } from './canvas-types'
@@ -412,10 +413,10 @@ export default function activate(orca: OrcaWorkerApi): void {
         await refresh()
       }
 
-      // Build Today section from memory, never stored
-      const today = buildTodaySection()
+      // Build Today section from memory, never stored; null when there is none (undefined is not JSON to Orca)
+      const today = buildTodaySection() ?? null
 
-      return {
+      return orcaJson({
         tree: tree ?? { projects: [], agents: {} },
         at: treeAt,
         error: treeError,
@@ -428,7 +429,7 @@ export default function activate(orca: OrcaWorkerApi): void {
           error: accountError,
         },
         today,
-      } as Snapshot
+      } as Snapshot, orca.log, 'graph.snapshot')
     })
   )
 
@@ -504,14 +505,14 @@ export default function activate(orca: OrcaWorkerApi): void {
       // Build Today section from memory, using the same helper as graph.snapshot
       const today = buildTodaySection() ?? null
 
-      return {
+      return orcaJson({
         tree: tr, at: treeAt, error: treeError, tokensToday,
         accounts: { list: accountList, forecast: accountList.length > 0 ? forecastView(sampleStore, accountList, Date.now()) : null, error: accountError },
         cost,
         logs: consoles.logs(tr),
         extras,
         today,
-      } as CanvasSnapshot
+      } as CanvasSnapshot, orca.log, 'graph.canvas')
     })
   )
 

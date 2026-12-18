@@ -39,7 +39,7 @@ type Snapshot = {
   cost?: CostView
   tokensToday?: { total: number | null; since: number | null }
   accounts?: { list: Account[]; forecast: ForecastView | null; error: string | null }
-  today?: { digest: Digest; entries: TodayEntry[] }
+  today?: { digest: Digest; entries: TodayEntry[] } | null
 }
 
 type CleanupScan = { rows: CleanupRow[]; at: number | null; error: string | null }
