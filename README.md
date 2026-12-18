@@ -6,7 +6,7 @@ What is ported: the Orca CLI runner and its allow list, the tree model, the mask
 
 What is left out: canvas, cards, feed of agent cards, bots, tasks, renaming, model summary, other machines, every write.
 
-**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` on a click, `plugin open` of its own panel). Outside Orca it reads only the craftar run handles, Antigravity's token counts, the plan file or folder of `planPath` and the folder size walk of each Cleanup candidate.
+**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` from the Open session button or Enter, `plugin open` of its own panel). Outside Orca it reads only the craftar run handles, Antigravity's token counts, the plan file or folder of `planPath` and the folder size walk of each Cleanup candidate.
 
 ## Capabilities
 

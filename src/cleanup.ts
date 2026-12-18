@@ -19,6 +19,7 @@ export type CleanupMerge = 'merged' | 'pr-merged' | 'pr-closed' | 'ahead' | null
 
 export type CleanupRow = {
   id: string
+  worktreeId: string | null
   project: string
   name: string
   branch: string | null
@@ -198,6 +199,7 @@ function baseRow(wt: CleanupWorktree): CleanupRow {
   const rawName = String(wt.displayName ?? '').trim() || shortBranch(wt.branch) || basename(String(wt.path ?? '')) || ''
   return {
     id: SELECTOR_RE.test(wt.address?.worktree ?? '') ? (wt.address?.worktree as string) : String(wt.worktreeId ?? wt.path ?? ''),
+    worktreeId: wt.worktreeId ?? null,
     project: String(wt.repo ?? '') || '',
     name: maskSecrets(rawName),
     branch: shortBranch(wt.branch),
