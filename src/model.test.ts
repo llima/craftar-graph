@@ -172,6 +172,7 @@ test('a dispatched worker linked by parentPaneKey is marked Orca orchestration a
   for (const id of ['tW:l1', 'tR:l1']) {
     assert.equal(t.agents[id].parentId, 'tC:l1')
     assert.equal(sourceLabel(t.agents[id].source), 'Orca orchestration')
+    assert.equal(t.agents[id].role, 'agent')
   }
   assert.equal(t.agents['tC:l1'].role, 'coordinator')
   assert.deepEqual([...t.agents['tC:l1'].children].sort(), ['tR:l1', 'tW:l1'])
