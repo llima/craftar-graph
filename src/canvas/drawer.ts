@@ -16,7 +16,7 @@ import type { CanvasSnapshot } from '../canvas-types'
 declare const orca: { plugin: { request: <T>(name: string, input: unknown) => Promise<T> } }
 
 /** A card the drawer opens: a Canvas card, marked when it is a bot's. */
-export type DrawerCard = CanvasCard & { bot?: boolean }
+export type DrawerCard = CanvasCard & { bot?: boolean; handle?: string | null }
 
 export type Drawer = {
   open(card: DrawerCard): void
@@ -137,7 +137,7 @@ export function createDrawer(
   })
 
   textarea.addEventListener('keydown', (e) => {
-    if (controller.key({ key: e.key, shiftKey: e.shiftKey })) {
+    if (controller.key({ key: e.key, shiftKey: e.shiftKey, isComposing: e.isComposing || e.keyCode === 229 })) {
       e.preventDefault()
     }
   })
@@ -247,7 +247,7 @@ export function createDrawer(
       const open = controller.state().card
       if (!open) return
       const agent = snapshot.tree.agents[open.id]
-      controller.sync(agent ? cardOf(snapshot.tree, agent) : null)
+      controller.sync(agent ? { ...cardOf(snapshot.tree, agent), handle: agent.handle ?? null } : null)
       controller.update()
     },
     close(): void {

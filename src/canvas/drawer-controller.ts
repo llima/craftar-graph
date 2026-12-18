@@ -3,6 +3,7 @@
 import { drawerActions, groupConversation, type ChatCard, type ChatItem, type ConvMessage } from '../chat'
 import { checkSendText } from '../send-text'
 import { t } from '../i18n'
+import { maskSecrets } from '../console'
 
 export type DrawerState = {
   open: boolean
@@ -26,7 +27,7 @@ export function createDrawerController(deps: Deps): {
   sync(card: ChatCard | null): void
   close(): void
   input(text: string): void
-  key(e: { key: string; shiftKey: boolean }): boolean
+  key(e: { key: string; shiftKey: boolean; isComposing?: boolean }): boolean
   send(): void
   openInOrca(): void
   state(): DrawerState
@@ -130,8 +131,9 @@ export function createDrawerController(deps: Deps): {
       emit()
     },
 
-    key(e: { key: string; shiftKey: boolean }): boolean {
-      if (e.key === 'Enter' && !e.shiftKey) {
+    key(e: { key: string; shiftKey: boolean; isComposing?: boolean }): boolean {
+      // An Enter that commits an input method's composition is not a send
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         this.send()
         return true
       }
@@ -142,7 +144,7 @@ export function createDrawerController(deps: Deps): {
       if (!state.open || !state.card) return
       if (state.inFlight) return
       if (!drawerActions(state.card).send) {
-        state.error = t('cg.chat.notRecognized')
+        state.error = t(state.card.handle === null ? 'cg.worker.agentNotFound' : 'cg.chat.notRecognized')
         emit()
         return
       }
@@ -162,11 +164,13 @@ export function createDrawerController(deps: Deps): {
       state.inFlight = true
       emit()
 
-      request('graph.chat.send', { id: cardId, text })
+      const shown = state.card.handle
+      request('graph.chat.send', { id: cardId, text, ...(typeof shown === 'string' ? { shown } : {}) })
         .then((r) => {
           const res = r as { ok: boolean; message?: string }
           if (res.ok) {
-            sentFrom.sent.push({ text, at: Date.now() })
+            // The echo is masked like every session text the Canvas shows
+            sentFrom.sent.push({ text: maskSecrets(text), at: Date.now() })
             if (sentFrom.text === text) sentFrom.text = ''
             sentFrom.error = null
           } else {

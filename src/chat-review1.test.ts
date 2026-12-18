@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { createDrawerController, type DrawerState } from './canvas/drawer-controller'
+import { drawerActions, type ChatCard } from './chat'
+
+const term: ChatCard = { id: 'tA:l', name: 'AGENT 3', engine: 'claude', state: 'waiting', project: 'acme-portal', branch: 'main', kind: 'terminal', handle: 'term_a' }
+
+function rig() {
+  const requests: [string, unknown][] = []
+  let last: DrawerState | null = null
+  const c = createDrawerController({
+    request: async (name, input) => {
+      requests.push([name, input])
+      if (name === 'graph.chat.read') return { ok: true, at: 1, messages: [] }
+      return { ok: true }
+    },
+    render: (s) => { last = s },
+  })
+  return { c, requests, last: () => last as DrawerState | null }
+}
+const tick = () => new Promise((r) => setTimeout(r, 0))
+const sendsOf = (r: [string, unknown][]) => r.filter((x) => x[0] === 'graph.chat.send')
+
+test('G14 §9: the echo of a sent message is masked; the request carries what was typed', async () => {
+  const { c, requests, last } = rig()
+  c.open(term)
+  await tick()
+  c.input('Use token=abcd1234efgh5678ijkl and mail ops@acme.example')
+  c.send()
+  await tick()
+  const shown = JSON.stringify(last()?.sent)
+  assert.ok(!shown.includes('abcd1234efgh5678ijkl'), 'the token is masked')
+  assert.ok(!shown.includes('ops@acme.example'), 'the address is masked')
+  assert.equal((sendsOf(requests)[0][1] as { text: string }).text, 'Use token=abcd1234efgh5678ijkl and mail ops@acme.example')
+})
+
+test('G14: Enter while an input method composes sends nothing', async () => {
+  const { c, requests } = rig()
+  c.open(term)
+  await tick()
+  c.input('Hello acme')
+  assert.equal(c.key({ key: 'Enter', shiftKey: false, isComposing: true }), false)
+  await tick()
+  assert.deepEqual(sendsOf(requests), [])
+})
+
+test('G14: a send names the session the drawer shows', async () => {
+  const { c, requests } = rig()
+  c.open(term)
+  await tick()
+  c.input('Hello acme')
+  c.send()
+  await tick()
+  assert.deepEqual(sendsOf(requests), [['graph.chat.send', { id: 'tA:l', text: 'Hello acme', shown: 'term_a' }]])
+})
+
+test('G14: a card with no session to send to offers no Send', async () => {
+  assert.deepEqual(drawerActions({ ...term, kind: 'chat', handle: null }), { send: false, openInOrca: false })
+  assert.deepEqual(drawerActions({ ...term, engine: '' }), { send: false, openInOrca: true })
+  const { c, requests } = rig()
+  c.open({ ...term, kind: 'chat', handle: null })
+  await tick()
+  c.input('Hello acme')
+  c.send()
+  await tick()
+  assert.deepEqual(sendsOf(requests), [])
+})
