@@ -113,6 +113,15 @@
         "maximum": 600
       },
       {
+        "key": "stuckLoopRepeats",
+        "title": "Stuck: repeats before going in circles",
+        "description": "The same action this many times in the last refreshes, as Orca lists it. Read from Orca's workspace list only.",
+        "type": "integer",
+        "default": 4,
+        "minimum": 3,
+        "maximum": 20
+      },
+      {
         "key": "planPath",
         "title": "Plan file or folder",
         "description": "Path to a plan Markdown file or a folder of them.",

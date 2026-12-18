@@ -12,8 +12,8 @@ function one(raw: Parameters<typeof agent>[0]) {
 }
 
 test('stuck: idle and permission only, from worktree ps, with SG defaults and clamps', () => {
-  assert.deepEqual(STUCK_DEFAULTS, { idleMin: 30, permissionMin: 10 })
-  assert.deepEqual(stuckSettings({ stuckIdleMinutes: 1, stuckPermissionMinutes: 9999 }), { idleMin: 5, permissionMin: 600 })
+  assert.deepEqual(STUCK_DEFAULTS, { idleMin: 30, permissionMin: 10, loopRepeats: 4 })
+  assert.deepEqual(stuckSettings({ stuckIdleMinutes: 1, stuckPermissionMinutes: 9999 }), { idleMin: 5, permissionMin: 600, loopRepeats: 4 })
   assert.deepEqual(detectStuck(one({ state: 'working', updatedAt: now - 45 * MIN }), now, STUCK_DEFAULTS), { kind: 'idle', minutes: 45 })
   assert.equal(detectStuck(one({ state: 'working', updatedAt: now - 5 * MIN }), now, STUCK_DEFAULTS), null)
   assert.equal(detectStuck(one({ state: 'working', workingMode: 'monitoring', updatedAt: now - 90 * MIN }), now, STUCK_DEFAULTS), null)

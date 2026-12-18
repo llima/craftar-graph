@@ -36,7 +36,7 @@ import { collectAccounts, type Account } from './accounts'
 import { recordSamples, forecastView, type SampleStore, type ForecastView } from './forecast'
 import { scanLocal, cachedSize, clampDays, type CleanupRow, type ScanDeps } from './cleanup'
 import { realGit } from './git'
-import { detectStuck, stuckSettings, STUCK_DEFAULTS, type StuckSettings } from './stuck'
+import { detectStuck, noteAction, stuckSettings, STUCK_DEFAULTS, type StuckSettings, type TrailStep } from './stuck'
 import { fileURLToPath } from 'node:url'
 
 export const COLLAPSED_KEY = 'collapsed'
@@ -142,6 +142,8 @@ export default function activate(orca: OrcaWorkerApi): void {
   const CLEANUP_CACHE_MS = 5 * 60_000
   let cleanupScanning = false
   let stuck: StuckSettings = STUCK_DEFAULTS
+  /** Each agent's recent actions, in memory only, for the going in circles signal. */
+  const trails = new Map<string, { steps: TrailStep[]; last: string | null }>()
 
   // Timers
   let eventTimer: ReturnType<typeof setTimeout> | null = null
@@ -223,7 +225,8 @@ export default function activate(orca: OrcaWorkerApi): void {
       }
 
       tree = buildTree({ worktrees, terminals, dispatches, runs })
-      for (const a of Object.values(tree.agents)) a.stuck = detectStuck(a, now, stuck)
+      for (const a of Object.values(tree.agents)) a.stuck = detectStuck(a, now, stuck, noteAction(trails, a, now))
+      for (const id of [...trails.keys()]) if (!tree.agents[id]) trails.delete(id)
       worktreesCache = worktrees as RawWorktreeWithPR[]
       treeAt = now
       treeError = null
