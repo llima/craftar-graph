@@ -26,6 +26,22 @@
         "ui": "components"
       }
     ],
+    "customEditors": [
+      {
+        "id": "canvas",
+        "title": "Craftar Graph Canvas",
+        "extensions": [".cgcanvas"],
+        "entry": "src/canvas/main.ts",
+        "frame": "isolated"
+      }
+    ],
+    "newFiles": [
+      {
+        "id": "canvas",
+        "title": "Craftar Graph Canvas",
+        "extension": ".cgcanvas"
+      }
+    ],
     "commands": [
       {
         "id": "craftar-graph.open",

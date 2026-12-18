@@ -56,7 +56,7 @@ export type Snapshot = {
   today?: { digest: Digest; entries: TodayEntry[] }
 }
 
-export type CanvasSnapshot = { tree: Tree; at: number | null; error: string | null; tokensToday: Snapshot['tokensToday']; accounts: Snapshot['accounts']; logs: Record<string, LogLine[]> }
+export type CanvasSnapshot = { tree: Tree; at: number | null; error: string | null; tokensToday: Snapshot['tokensToday']; accounts: Snapshot['accounts']; cost: CostView; logs: Record<string, LogLine[]> }
 
 /** Clamps refresh interval: below 10 becomes 10, above 600 becomes 600, non-number becomes 20. */
 export function clampRefresh(v: unknown): number {
@@ -406,8 +406,20 @@ export default function activate(orca: OrcaWorkerApi): void {
       return {
         tree: tr, at: treeAt, error: treeError, tokensToday,
         accounts: { list: accountList, forecast: accountList.length > 0 ? forecastView(sampleStore, accountList, Date.now()) : null, error: accountError },
+        cost,
         logs: consoles.logs(tr),
       } as CanvasSnapshot
+    })
+  )
+
+  disposables.push(
+    orca.panels.handle('graph.panel', async () => {
+      try {
+        await openPanel(run, getOwnPluginKey())
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, message: shortError(e) }
+      }
     })
   )
 
