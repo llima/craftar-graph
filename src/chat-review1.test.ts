@@ -114,3 +114,48 @@ test('G14: the drawer names the session it was opened on in each read and send',
     ['graph.chat.send', { id: 'tA:l', text: 'Hello acme', shown: 'term_a', shownSession: 'sa' }],
   ])
 })
+
+test('G14: a read answered after the drawer was closed and opened again paints nothing', async () => {
+  const requests: string[] = []
+  const answers: ((v: unknown) => void)[] = []
+  let last: DrawerState | null = null
+  const c = createDrawerController({
+    request: (name) => { requests.push(name); return new Promise((r) => { answers.push(r) }) },
+    render: (s) => { last = s },
+  })
+  c.open(term)
+  c.close()
+  c.open(term)
+  answers[0]({ ok: true, at: 1, messages: [{ role: 'assistant', text: 'Answer of the first acme open' }] })
+  await tick()
+  assert.deepEqual((last as DrawerState | null)?.items, [])
+  answers[1]({ ok: true, at: 2, messages: [{ role: 'assistant', text: 'Answer of the second acme open' }] })
+  await tick()
+  assert.equal((last as DrawerState | null)?.items.length, 1)
+})
+
+test('G14: a successful read clears an earlier read error', async () => {
+  let fail = true
+  let last: DrawerState | null = null
+  const c = createDrawerController({
+    request: async () => (fail ? { ok: false, message: 'Acme read failed' } : { ok: true, at: 1, messages: [] }),
+    render: (s) => { last = s },
+  })
+  c.open(term)
+  await tick()
+  assert.equal((last as DrawerState | null)?.error, 'Acme read failed')
+  fail = false
+  c.update()
+  await tick()
+  assert.equal((last as DrawerState | null)?.error, null)
+})
+
+test('G14: a moved drawer does not focus the terminal of the new session', async () => {
+  const { c, requests } = rig()
+  c.open(term)
+  await tick()
+  c.sync({ ...term, handle: 'term_other' })
+  c.openInOrca()
+  await tick()
+  assert.deepEqual(requests.map((r) => r[0]), ['graph.chat.read'])
+})

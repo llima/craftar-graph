@@ -47,36 +47,42 @@ export function createDrawerController(deps: Deps): {
     sent: [],
   }
 
-  // Track which card the current read is for
-  let readingCardId: string | null = null
+  // The error a read put up, which the next successful read takes down (a send's error stays)
+  let readError: string | null = null
 
   function emit(): void {
     render({ ...state, items: [...state.items], sent: [...state.sent] })
   }
 
   function doRead(cardId: string): void {
-    readingCardId = cardId
+    // The answer belongs to this drawer state only: after a close or another open it paints nothing
+    const readFrom = state
     const session = state.card?.id === cardId ? state.card.session : undefined
+    const fail = (message: string): void => {
+      readFrom.error = message
+      readError = message
+      if (state === readFrom) emit()
+    }
     request('graph.chat.read', { id: cardId, ...(session !== undefined ? { session } : {}) })
       .then((r) => {
         const res = r as { ok: boolean; at?: number | null; messages?: ConvMessage[]; message?: string }
-        // Ignore if the card changed while reading
-        if (state.card?.id !== cardId) return
+        if (state !== readFrom || state.card?.id !== cardId) return
         if (res.ok) {
           state.items = groupConversation(res.messages ?? [])
           state.at = res.at ?? null
           // A sent message the batch read after it already holds leaves the local list
           const readAt = state.at
           if (readAt !== null) state.sent = state.sent.filter((s) => s.at > readAt)
+          if (readError !== null && state.error === readError) state.error = null
+          readError = null
+          emit()
         } else {
-          state.error = res.message ?? 'Unknown error'
+          fail(res.message ?? 'Unknown error')
         }
-        emit()
       })
       .catch((e) => {
-        if (state.card?.id !== cardId) return
-        state.error = e instanceof Error ? e.message : String(e)
-        emit()
+        if (state !== readFrom || state.card?.id !== cardId) return
+        fail(e instanceof Error ? e.message : String(e))
       })
   }
 
@@ -92,6 +98,7 @@ export function createDrawerController(deps: Deps): {
         error: null,
         sent: [],
       }
+      readError = null
       emit()
       doRead(card.id)
     },
@@ -140,7 +147,7 @@ export function createDrawerController(deps: Deps): {
         error: null,
         sent: [],
       }
-      readingCardId = null
+      readError = null
       emit()
     },
 
@@ -218,7 +225,8 @@ export function createDrawerController(deps: Deps): {
 
     openInOrca(): void {
       if (!state.open || !state.card) return
-      if (!drawerActions(state.card).openInOrca) return
+      // A moved drawer's card now leads to another session's terminal: nothing to focus from here
+      if (state.moved || !drawerActions(state.card).openInOrca) return
       request('graph.open', { id: state.card.id }).catch(() => {
         // Open in Orca is a focus change only; a failure leaves the drawer as it is
       })
