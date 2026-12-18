@@ -25,7 +25,7 @@ import type { CostView, CostItem } from './cost'
 import type { Account } from './accounts'
 import type { ForecastView, ForecastRow, WindowForecast } from './forecast'
 import type { CleanupRow, CleanupKeep, CleanupMerge } from './cleanup'
-import type { Digest, TodayEntry } from './today'
+import type { Digest, TodayEntry, CleanupRowSummary } from './today'
 import { digestLine } from './today'
 import { viewItems, openTarget, details, formatResetTime, type ViewFilter } from './view'
 import { maskSecrets } from './console'
@@ -54,6 +54,8 @@ const treeSeededAtom = atom<boolean>(false)
 // Track known keys to add new ones as expanded
 const knownKeysAtom = atom<Set<string>>(new Set())
 const selectedAtom = atom<string | null>(null)
+// Row summary from a Today cleanup entry, set when selecting that entry
+const selectedRowAtom = atom<CleanupRowSummary | null>(null)
 const cleanupAtom = atom<CleanupScan | null>(null)
 const cleanupLoadingAtom = atom<boolean>(false)
 const filterAtom = atom<ViewFilter>('all')
@@ -181,7 +183,7 @@ function TodaySection(props: {
   collapsed: Record<string, boolean>
   onToggle: (key: string, open: boolean) => void
   onSelect: (agentId: string) => void
-  onSelectWorktree: (key: string) => void
+  onSelectWorktree: (key: string, entry: TodayEntry) => void
 }) {
   const { today, collapsed, onToggle, onSelect, onSelectWorktree } = props
   // Today section is open by default
@@ -191,7 +193,7 @@ function TodaySection(props: {
     if (entry.agentId) {
       onSelect(entry.agentId)
     } else if (entry.worktreeKey) {
-      onSelectWorktree(entry.worktreeKey)
+      onSelectWorktree(entry.worktreeKey, entry)
     }
   }
 
@@ -580,6 +582,7 @@ export default function Panel() {
   const sectionCollapsed = read(sectionCollapsedAtom)
   const treeExpanded = read(treeExpandedAtom)
   const selected = read(selectedAtom)
+  const selectedRow = read(selectedRowAtom)
   const cleanup = read(cleanupAtom)
   const cleanupLoading = read(cleanupLoadingAtom)
   const filter = read(filterAtom)
@@ -654,21 +657,32 @@ export default function Panel() {
     // Check if this is a cleanup worktree key (from Today section): wt:<id> that is NOT a tree worktree
     const isCleanupKey = selected.startsWith('wt:') && !snapshot.tree.projects.some((p) => p.worktrees.some((w) => `wt:${w.id}` === selected))
     if (isCleanupKey) {
-      // Cleanup row details: show from the cached scan
+      // Cleanup row details: show from the entry's row (set when selecting a Today entry), else from the scan
       const cleanupId = selected.slice('wt:'.length)
-      const row = cleanup?.rows?.find((r) => (r.worktreeId ?? r.id) === cleanupId)
-      if (row) {
-        const now = Date.now()
-        const days = row.lastActive ? Math.floor((now - row.lastActive) / 86400_000) : null
+      const scanRow = cleanup?.rows?.find((r) => (r.worktreeId ?? r.id) === cleanupId)
+      if (selectedRow) {
         detailItems = [
-          { label: t('cg.cleanup.detail.workspace'), value: row.name },
+          { label: t('cg.cleanup.detail.workspace'), value: selectedRow.name },
+          { label: t('cg.cleanup.detail.idle'), value: selectedRow.idleDays !== null ? t('cg.cleanup.detail.days', { n: selectedRow.idleDays }) : t('ab.unknown') },
+        ]
+        if (selectedRow.merge) {
+          detailItems.push({ label: t('cg.cleanup.detail.merge'), value: t(`cg.cleanup.merge.${selectedRow.merge}`) })
+        }
+        if (selectedRow.outcome) {
+          detailItems.push({ label: t('cg.cleanup.detail.outcome'), value: selectedRow.outcome })
+        }
+      } else if (scanRow) {
+        const now = Date.now()
+        const days = scanRow.lastActive ? Math.floor((now - scanRow.lastActive) / 86400_000) : null
+        detailItems = [
+          { label: t('cg.cleanup.detail.workspace'), value: scanRow.name },
           { label: t('cg.cleanup.detail.idle'), value: days !== null ? t('cg.cleanup.detail.days', { n: days }) : t('ab.unknown') },
         ]
-        if (row.merge) {
-          detailItems.push({ label: t('cg.cleanup.detail.merge'), value: t(`cg.cleanup.merge.${row.merge}`) })
+        if (scanRow.merge) {
+          detailItems.push({ label: t('cg.cleanup.detail.merge'), value: t(`cg.cleanup.merge.${scanRow.merge}`) })
         }
-        if (row.outcome) {
-          detailItems.push({ label: t('cg.cleanup.detail.outcome'), value: maskSecrets(row.outcome) })
+        if (scanRow.outcome) {
+          detailItems.push({ label: t('cg.cleanup.detail.outcome'), value: maskSecrets(scanRow.outcome) })
         }
       }
     } else {
@@ -703,12 +717,10 @@ export default function Panel() {
     set(selectedAtom, agentId)
   }
 
-  const handleTodaySelectWorktree = (key: string) => {
+  const handleTodaySelectWorktree = (key: string, entry: TodayEntry) => {
     set(selectedAtom, key)
-    // Load cleanup when it has not been loaded yet, so the row is available for details
-    if (!read(cleanupAtom) && !read(cleanupLoadingAtom)) {
-      void loadCleanup()
-    }
+    // The entry carries its row: no scan needed
+    set(selectedRowAtom, entry.row ?? null)
   }
 
   return (

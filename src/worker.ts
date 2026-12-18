@@ -452,7 +452,8 @@ export default function activate(orca: OrcaWorkerApi): void {
     })
   )
 
-  // Cleanup scan handler: runs only when the section is opened, at most once per 5 min
+  // Cleanup scan handler: runs only when the Cleanup section is opened, at most once per 5 min.
+  // A Today cleanup entry carries its own row, so selecting it never scans.
   const sizeProbe = cachedSize()
   disposables.push(
     orca.panels.handle('graph.cleanup.scan', async () => {

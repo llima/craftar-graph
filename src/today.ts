@@ -25,7 +25,8 @@ const MAX_ENTRIES = 20
 const FINISHED_MS = 24 * 60 * 60 * 1000
 
 export type TodayKind = 'waiting' | 'stuck' | 'done' | 'cleanup' | 'limit'
-export type TodayEntry = { kind: TodayKind; id: string; at: number; title: string; line: string; agentId: string | null; worktreeKey?: string }
+export type CleanupRowSummary = { name: string; idleDays: number | null; merge: string | null; outcome: string | null }
+export type TodayEntry = { kind: TodayKind; id: string; at: number; title: string; line: string; agentId: string | null; worktreeKey?: string; row?: CleanupRowSummary }
 export type Digest = {
   since: number
   workers: { working: number; waiting: number; done: number }
@@ -127,8 +128,8 @@ export function digestLine(d: Digest): string {
   return t('cg.today.since', { time: `${hh}:${mm}`, parts: parts.join(', ') })
 }
 
-function entryOf(kind: TodayKind, id: string, at: number, title: string, line: string, agentId: string | null, worktreeKey?: string): TodayEntry {
-  return { kind, id, at, title: maskSecrets(title), line: maskSecrets(line), agentId, worktreeKey }
+function entryOf(kind: TodayKind, id: string, at: number, title: string, line: string, agentId: string | null, worktreeKey?: string, row?: CleanupRowSummary): TodayEntry {
+  return { kind, id, at, title: maskSecrets(title), line: maskSecrets(line), agentId, worktreeKey, row }
 }
 
 export function todayEntries(i: { tree: Tree; mem: TodayMemory; cleanup: CleanupRow[] | null; accounts: Account[]; now: number }): TodayEntry[] {
@@ -157,11 +158,19 @@ export function todayEntries(i: { tree: Tree; mem: TodayMemory; cleanup: Cleanup
   }
 
   // cleanup: per Cleanup row with keep === null (only when a scan is cached; never start a scan for it)
+  // The entry carries a row summary so the panel shows details without scanning.
   if (i.cleanup) {
     for (const row of i.cleanup) {
       if (row.keep === null) {
         const worktreeKey = row.worktreeId ? `wt:${row.worktreeId}` : (row.id ? `wt:${row.id}` : undefined)
-        entries.push(entryOf('cleanup', row.id, row.lastActive ?? i.now, row.name, t('cg.today.staleWorkspace'), null, worktreeKey))
+        const idleDays = row.lastActive !== null ? Math.floor((i.now - row.lastActive) / 86_400_000) : null
+        const summary: CleanupRowSummary = {
+          name: maskSecrets(row.name),
+          idleDays,
+          merge: row.merge ?? null,
+          outcome: row.outcome ? maskSecrets(row.outcome) : null,
+        }
+        entries.push(entryOf('cleanup', row.id, row.lastActive ?? i.now, row.name, t('cg.today.staleWorkspace'), null, worktreeKey, summary))
       }
     }
   }
