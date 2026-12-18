@@ -8,6 +8,23 @@ What is left out: canvas, cards, feed of agent cards, bots, tasks, renaming, mod
 
 **Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` from the Open session button or Enter, `plugin open` of its own panel). Outside Orca it reads only the craftar run handles, Antigravity's token counts, the plan file or folder of `planPath` and the folder size walk of each Cleanup candidate.
 
+## Install
+
+```
+orca-ide plugin install llima/craftar-graph
+```
+
+You need Orca 1.4.312 or later. On Windows and macOS the CLI is `orca`. Orca installs it as `llima.craftar-graph` and asks you to
+approve its access first. It installs from the repository's `v<version>` tags; while the repository has none, it takes the default
+branch.
+
+## Releases
+
+A `v<version>` tag is a release. `.github/workflows/release.yml` makes it after `ci` passes on `main` with a version not yet
+tagged, and only once the repository's owner approves the run in the `orca-release` environment, which the owner sets up with
+a required reviewer and `main` only; with no such environment, or one that requires no reviewer, it releases nothing. A tag by
+hand or a catalog entry is the owner's decision.
+
 ## Capabilities
 
 The manifest asks for exactly five capabilities:
@@ -46,7 +63,8 @@ The actions it can take:
 
 ## Status
 
-In development, coded, not run in Orca.
+0.1.0 was installed from `main` in the owner's Orca on 2026-12-18; later versions were not measured there. No version is tagged yet.
+Not yet run on a synthetic `acme` workspace in Orca.
 
 Not measured: whether a Kiro run started without a terminal tab appears in Orca's `worktree ps`.
 
