@@ -46,6 +46,9 @@ import { readRepoIcons, readBots, readBotAvatar, fetchFavicon, newAvatarCache, n
 
 export const COLLAPSED_KEY = 'collapsed'
 
+/** The Canvas asks every 5 s; it counts as open until 20 s after its last request (spec 64 §7.4). */
+export const CANVAS_WATCH_MS = 20_000
+
 export type Snapshot = {
   tree: Tree
   at: number | null
@@ -355,7 +358,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     return refreshing
   }
 
-  const isCanvasWatching = (): boolean => Date.now() - lastCanvasWatch < 2 * refreshSeconds * 1000
+  const isCanvasWatching = (): boolean => Date.now() - lastCanvasWatch < CANVAS_WATCH_MS
 
   const isWatching = (): boolean => (Date.now() - lastWatch < 2 * refreshSeconds * 1000) || isCanvasWatching()
 
