@@ -1,12 +1,13 @@
 // Craftar run handles adapter: reads only coordinator.handle and agent-<N>.handle from run directories.
 
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { RunHandles } from './types'
 
 export type RunFs = {
   readdir(dir: string): string[]
   isDir(path: string): boolean
+  isFile(path: string): boolean
   readFile(path: string): string
 }
 
@@ -14,7 +15,14 @@ export const nodeRunFs: RunFs = {
   readdir: (dir: string) => readdirSync(dir),
   isDir: (path: string) => {
     try {
-      return statSync(path).isDirectory()
+      return lstatSync(path).isDirectory()
+    } catch {
+      return false
+    }
+  },
+  isFile: (path: string) => {
+    try {
+      return lstatSync(path).isFile()
     } catch {
       return false
     }
@@ -84,6 +92,8 @@ export function readRunHandles(runsDir: string, fs: RunFs = nodeRunFs): RunHandl
 
     for (const file of toRead) {
       const filePath = join(entryPath, file)
+      // Skip if not a plain file (e.g., link, FIFO, folder)
+      if (!fs.isFile(filePath)) continue
       let content: string
       try {
         content = fs.readFile(filePath).trim()
