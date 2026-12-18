@@ -31,6 +31,7 @@ import {
   checkSendText,
   sendToChat,
   sendToTerminal,
+  sendAdmitted,
   type CliRunner,
 } from './sources'
 import { readRunHandles, expandHome, nodeRunFs, type RunFs } from './runs'
@@ -676,6 +677,11 @@ export default function activate(orca: OrcaWorkerApi): void {
       // One send in flight per agent id
       if (sendingTo.has(id)) {
         return { ok: false, message: t('cg.chat.busy') }
+      }
+
+      // A form the allow list would refuse is said before anything runs, not after as "Not confirmed"
+      if (!sendAdmitted(isChat ? 'chat' : 'terminal', handle, text as string)) {
+        return { ok: false, message: t('cg.chat.notAdmitted') }
       }
 
       sendingTo.add(id)

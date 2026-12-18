@@ -347,12 +347,29 @@ export async function openPanel(run: CliRunner, key: string): Promise<void> {
   await run(['plugin', 'open', key, '--panel', 'tree'], 5_000)
 }
 
+/** The argument array of the drawer's send: agent send for a chat, terminal send with --enter for a terminal agent. */
+export function sendArgs(kind: 'chat' | 'terminal', target: string, text: string): string[] {
+  return kind === 'chat'
+    ? ['agent', 'send', '--id', target, '--text', text]
+    : ['terminal', 'send', '--terminal', target, '--text', text, '--enter']
+}
+
+/** True when the allow list admits that send, checked before anything runs. Never throws, never names the text. */
+export function sendAdmitted(kind: 'chat' | 'terminal', target: string, text: string): boolean {
+  try {
+    assertAllowed(sendArgs(kind, target, text))
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Send a message to a chat session. One call, no retry. */
 export async function sendToChat(run: CliRunner, sessionId: string, text: string): Promise<void> {
-  await run(['agent', 'send', '--id', sessionId, '--text', text], 15_000)
+  await run(sendArgs('chat', sessionId, text), 15_000)
 }
 
 /** Send a message to a terminal agent. One call, no retry. */
 export async function sendToTerminal(run: CliRunner, handle: string, text: string): Promise<void> {
-  await run(['terminal', 'send', '--terminal', handle, '--text', text, '--enter'], 15_000)
+  await run(sendArgs('terminal', handle, text), 15_000)
 }
