@@ -40,7 +40,7 @@ Capabilities not asked for: `workspace:write`, `agent:launch`, `secrets:own`, an
 
 ## Orca CLI commands
 
-The plugin runs these commands through Orca's CLI (read only):
+The plugin runs these read only commands through Orca's CLI (the one write, the drawer's send, is below):
 
 - `worktree ps`: lists workspaces and their agents.
 - `terminal list`: lists open terminals.
