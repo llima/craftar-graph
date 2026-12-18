@@ -35,9 +35,9 @@ export function short(n: number): string {
 }
 
 /** Format age in short form: "9 min", "2 h", "1 d" */
-function shortAge(since: number | null): string {
+export function shortAge(since: number | null, now?: number): string {
   if (since === null) return ''
-  const ms = Date.now() - since
+  const ms = (now ?? Date.now()) - since
   if (ms < 60_000) return 'now'
   const min = Math.floor(ms / 60_000)
   if (min < 60) return `${min} min`
@@ -118,7 +118,7 @@ export function cardHtml(node: CanvasNode): string {
     if (foot.ws) footParts.push(`<span class="ws">${esc(foot.ws)}</span>`)
     footParts.push(`<span class="host">${esc(foot.host)}</span>`)
     if (foot.tok !== null) footParts.push(`<span class="tok">${esc(short(foot.tok))}</span>`)
-    if (foot.age !== null) footParts.push(`<span>${esc(shortAge(foot.age))}</span>`)
+    if (foot.age !== null) footParts.push(`<span>${esc(shortAge(foot.age, Date.now()))}</span>`)
     footHtml = `<div class="nmeta">${footParts.join('')}</div>`
   }
 

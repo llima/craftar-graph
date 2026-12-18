@@ -13,6 +13,7 @@ import { layoutCanvas, headerOf, cardOf, type Edge } from './model'
 import { esc, regionHtml, cardHtml, kpisHtml, mstripHtml } from './render'
 import { createDrawer, type Drawer } from './drawer'
 import { LEGEND_HTML, BAR } from './icons'
+import { taskRows, tasksHtml, feedCards, feedHtml } from './views'
 
 export function startApp(orca: OrcaFrameApi): void {
   const root = document.body
@@ -177,6 +178,16 @@ export function startApp(orca: OrcaFrameApi): void {
     // Update drawer
     drawer.update(s)
 
+    // Render Tasks view
+    const tasksEl = $('tasks')
+    tasksEl.innerHTML = tasksHtml(taskRows(s.tree), Date.now())
+
+    // Render Feed view
+    const feedEl = $('feed')
+    const feedDigest = s.today?.digest ?? null
+    const feedEntries = s.today?.entries ?? []
+    feedEl.innerHTML = `<div class="col" id="feedCol">${feedHtml(feedCards(s.tree), feedDigest, feedEntries)}</div>`
+
     // Fit on first render
     if (firstRender) {
       firstRender = false
@@ -204,7 +215,7 @@ export function startApp(orca: OrcaFrameApi): void {
 
   // Poll every 5 seconds
   window.setInterval(() => {
-    if (view === 'canvas') void refresh(false)
+    if (view === 'canvas' || view === 'tasks' || view === 'feed') void refresh(false)
   }, 5000)
 
   // Event handlers

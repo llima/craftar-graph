@@ -58,7 +58,7 @@ export type Snapshot = {
   today?: { digest: Digest; entries: TodayEntry[] }
 }
 
-export type CanvasSnapshot = { tree: Tree; at: number | null; error: string | null; tokensToday: Snapshot['tokensToday']; accounts: Snapshot['accounts']; cost: CostView; logs: Record<string, LogLine[]>; extras: CanvasExtras }
+export type CanvasSnapshot = { tree: Tree; at: number | null; error: string | null; tokensToday: Snapshot['tokensToday']; accounts: Snapshot['accounts']; cost: CostView; logs: Record<string, LogLine[]>; extras: CanvasExtras; today: { digest: Digest; entries: TodayEntry[] } | null }
 
 export { type CanvasExtras }
 
@@ -377,6 +377,16 @@ export default function activate(orca: OrcaWorkerApi): void {
     ;(pollTimer as { unref?: () => void }).unref?.()
   }
 
+  /** Builds the Today section from memory, used by both graph.snapshot and graph.canvas. */
+  function buildTodaySection(): { digest: Digest; entries: TodayEntry[] } | undefined {
+    if (!todayMem || !tree) return undefined
+    const now = Date.now()
+    return {
+      digest: buildDigest({ tree, tokensToday, accounts: accountList, since: todayMem.since }),
+      entries: todayEntries({ tree, mem: todayMem, cleanup: cleanupRows, accounts: accountList, now }),
+    }
+  }
+
   // Panel handlers
   disposables.push(
     orca.panels.handle('graph.snapshot', async (input) => {
@@ -391,11 +401,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       }
 
       // Build Today section from memory, never stored
-      const now = Date.now()
-      const today = todayMem && tree ? {
-        digest: buildDigest({ tree, tokensToday, accounts: accountList, since: todayMem.since }),
-        entries: todayEntries({ tree, mem: todayMem, cleanup: cleanupRows, accounts: accountList, now }),
-      } : undefined
+      const today = buildTodaySection()
 
       return {
         tree: tree ?? { projects: [], agents: {} },
@@ -475,12 +481,16 @@ export default function activate(orca: OrcaWorkerApi): void {
 
       const extras: CanvasExtras = { bots, projects, tokens: lastAgentTokens }
 
+      // Build Today section from memory, using the same helper as graph.snapshot
+      const today = buildTodaySection() ?? null
+
       return {
         tree: tr, at: treeAt, error: treeError, tokensToday,
         accounts: { list: accountList, forecast: accountList.length > 0 ? forecastView(sampleStore, accountList, Date.now()) : null, error: accountError },
         cost,
         logs: consoles.logs(tr),
         extras,
+        today,
       } as CanvasSnapshot
     })
   )

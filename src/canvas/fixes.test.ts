@@ -48,6 +48,7 @@ test('the header numbers come as two whole blocks, and the cost reaches them', (
     accounts: { list: [], forecast: null, error: null }, logs: {},
     cost: { workspaces: [{ id: 'w', kind: 'workspace', label: 'acme', project: 'acme-shop', tokens: 4_000_000, sessions: 1, workers: 0, workspaces: [], agentId: null }], tasks: [], price: { perMillion: 1, unit: 'USD' }, money: {}, note: null, error: null },
     extras: { bots: [], projects: {}, tokens: {} },
+    today: null,
   })
   assert.equal(h.totalTokens, 4_000_000)
   assert.equal(h.cost, '4.00 USD')
