@@ -6,6 +6,7 @@ import {
   read,
   set,
   plugin,
+  Button,
   Callout,
   Collapsible,
   EmptyState,
@@ -17,7 +18,7 @@ import {
   ListItem,
   type PanelContext,
 } from 'orca'
-import type { Tree as TreeModel } from './types'
+import type { Tree as TreeModel, TreeAgent } from './types'
 import type { Direction, PlanInfo } from './direction'
 import type { CostView, CostItem } from './cost'
 import type { Account } from './accounts'
@@ -530,6 +531,29 @@ export default function Panel() {
   // Build KeyValue items for selected key
   const detailItems = selected ? details(selected, snapshot.tree, Date.now()) : []
 
+  // Show "Open session" button for coordinator, agent, child agent or subagent (not chat, not project/worktree)
+  const canOpen = ((): boolean => {
+    if (!selected) return false
+    // Not for projects or worktrees
+    if (selected.startsWith('project:') || selected.startsWith('wt:')) return false
+    // Find the agent
+    const target = openTarget(selected, snapshot.tree)
+    if (!target) return false
+    const agent = snapshot.tree.agents[target]
+    if (!agent) return false
+    // Not for chat sessions (handle is orca_session_id:..., not term_...)
+    if (!agent.handle || !agent.handle.startsWith('term_')) return false
+    return true
+  })()
+
+  const handleOpenButton = () => {
+    if (!selected) return
+    const target = openTarget(selected, snapshot.tree)
+    if (target) {
+      void handleOpen(target)
+    }
+  }
+
   return (
     <Stack gap="md">
       <Tree
@@ -542,6 +566,7 @@ export default function Panel() {
         onAction={handleAction}
       />
       {detailItems.length > 0 && <KeyValue items={detailItems} />}
+      {canOpen && <Button onClick={handleOpenButton}>Open session</Button>}
       {snapshot.direction && (
         <DirectionSection
           direction={snapshot.direction}
