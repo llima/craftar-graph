@@ -15,8 +15,11 @@ main.setCliRunnerForTests(async (args) => {
   if (key === 'orchestration worker-list') return { workers: [] }
   if (key === 'account list') return { claude: { accounts: [], activeAccountId: null }, rateLimits: {} }
   if (key === 'agent read') return { entries: [{ kind: 'message', role: 'assistant', text: 'Shipped acme, password=acmeHunter2pass' }] }
+  if (key === 'repo list') return { repos: [] }
+  if (key === 'bot list') return { bots: [] }
   throw new Error(`unexpected ${key}`)
 })
+main.setFaviconGetterForTests(async () => { throw new Error('no network in tests') })
 afterEach(async () => { calls.length = 0; await removeTempDirs() })
 
 function host() {
@@ -25,6 +28,7 @@ function host() {
 const reads = () => calls.filter((a) => a[0] === 'agent' && a[1] === 'read')
 
 test('criterion 24: the panel alone never starts an agent read', async () => {
+  main.setHomeForTests(tempDir())
   const w = await mountWorker(main, { host: host() })
   await w.request('graph.snapshot', { fresh: true })
   await w.request('graph.snapshot', {})
@@ -36,6 +40,7 @@ test('criterion 24: the panel alone never starts an agent read', async () => {
 })
 
 test('G12: graph.canvas returns the tree, the header sources and masked console lines, and stores nothing', async () => {
+  main.setHomeForTests(tempDir())
   const w = await mountWorker(main, { host: host() })
   const before = JSON.stringify(w.host.data().storage)
   const first = (await w.request('graph.canvas', { fresh: true })) as main.CanvasSnapshot

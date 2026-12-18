@@ -58,9 +58,12 @@ test('G17: the avatar is read only from ~/.orca/bots/<slug>/avatar.png, a regula
   mkdirSync(dir, { recursive: true })
   const file = join(dir, 'avatar.png')
   writeFileSync(file, PNG)
+  writeFileSync(join(dir, 'bot.json'), JSON.stringify({ id: 'x1', members: [] }))
   const cache = newAvatarCache()
   const a = readBotAvatar(home, 'Acme Desk', cache)
   assert.equal(a, `data:image/png;base64,${PNG.toString('base64')}`)
+  // Only avatar.png is read (members never appears in returned data)
+  assert.ok(!/members/.test(a ?? ''), 'avatar data does not contain bot.json content')
   // same mtime: the cached value, even though the bytes changed
   const m = statSync(file).mtime
   writeFileSync(file, Buffer.concat([PNG, PNG]))

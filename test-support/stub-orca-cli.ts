@@ -23,6 +23,8 @@ const defaultTerminals = { id: 'x', ok: true, result: { terminals: [] } }
 const defaultWorkers = { id: 'x', ok: true, result: { workers: [] } }
 const defaultSwitch = { id: 'x', ok: true, result: {} }
 const defaultReads = { id: 'x', ok: true, result: { entries: [] } }
+const defaultBotList = { bots: [] }
+const defaultRepoList = { repos: [] }
 
 export function stubOrcaCli(opts: StubOptions = {}): OrcaCliStub {
   const dir = tempDir('craftar-graph-cli-')
@@ -36,6 +38,8 @@ export function stubOrcaCli(opts: StubOptions = {}): OrcaCliStub {
   writeFileSync(join(dir, 'wl.json'), JSON.stringify(workers))
   writeFileSync(join(dir, 'sw.json'), JSON.stringify(defaultSwitch))
   writeFileSync(join(dir, 'ar.json'), JSON.stringify(reads))
+  writeFileSync(join(dir, 'bl.json'), JSON.stringify(defaultBotList))
+  writeFileSync(join(dir, 'rl.json'), JSON.stringify(defaultRepoList))
 
   const q = (p: string) => `'${p.replace(/'/g, `'\\''`)}'`
   const script = [
@@ -47,6 +51,8 @@ export function stubOrcaCli(opts: StubOptions = {}): OrcaCliStub {
     `  "orchestration worker-list --full --limit 100 --json") /bin/cat ${q(join(dir, 'wl.json'))} ;;`,
     `  "terminal switch --terminal "*) /bin/cat ${q(join(dir, 'sw.json'))} ;;`,
     `  "agent read --id "*) /bin/cat ${q(join(dir, 'ar.json'))} ;;`,
+    `  "bot list --json") /bin/cat ${q(join(dir, 'bl.json'))} ;;`,
+    `  "repo list --json") /bin/cat ${q(join(dir, 'rl.json'))} ;;`,
     '  *) exit 2 ;;',
     'esac',
     '',
