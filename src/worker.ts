@@ -441,7 +441,9 @@ export default function activate(orca: OrcaWorkerApi): void {
         lastExtrasAt = now
         // Read repo list (a failure keeps the previous rows)
         try {
-          lastRepoRows = await readRepoIcons(run)
+          // Spec 64 §5.2: only a row matched to a drawn project is kept, even in memory
+          const shown = new Set((tree?.projects ?? []).map((p) => p.name))
+          lastRepoRows = (await readRepoIcons(run)).filter((r) => shown.has(maskSecrets(r.displayName)))
         } catch {
           // Keep previous rows
         }
