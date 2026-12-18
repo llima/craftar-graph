@@ -10,6 +10,9 @@
 import { execFile } from 'node:child_process'
 import type { RawWorktree, RawDispatch, RawTerminal } from './types'
 import { t } from './i18n'
+import { checkSendText, SEND_TEXT_MAX } from './send-text'
+
+export { SEND_TEXT_MAX, checkSendText } from './send-text'
 
 export type CliRunner = (args: string[], timeoutMs: number) => Promise<unknown>
 
@@ -46,25 +49,6 @@ const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/
 
 /** Session id pattern for agent send: orca_session_id: followed by alphanumerics, underscores and hyphens. */
 const SEND_SESSION_ID_RE = /^orca_session_id:[A-Za-z0-9_-]+$/
-
-/** Control characters that are not allowed in send text. */
-const CONTROL_CHAR_RE = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/
-
-/** Maximum length of a send text. */
-export const SEND_TEXT_MAX = 4000
-
-/**
- * Validates text for sending. Returns null if valid, else the strings.ts key of the reason.
- * Checked in order: not a string or empty after trim (cg.chat.empty), length > 4000 (cg.chat.tooLong),
- * control characters (cg.chat.control), starts with dash (cg.chat.dash).
- */
-export function checkSendText(text: unknown): string | null {
-  if (typeof text !== 'string' || text.trim() === '') return 'cg.chat.empty'
-  if (text.length > SEND_TEXT_MAX) return 'cg.chat.tooLong'
-  if (CONTROL_CHAR_RE.test(text)) return 'cg.chat.control'
-  if (text.charAt(0) === '-') return 'cg.chat.dash'
-  return null
-}
 
 /**
  * Validates that args match the read only allow list. Throws if not allowed.
