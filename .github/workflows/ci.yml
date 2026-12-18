@@ -16,6 +16,7 @@ concurrency:
 
 env:
   # The Orca version the gates run on, checked against the sha256 GitHub records for the .deb.
+  # release.yml reads these two lines from here, in this exact form; they move together.
   ORCA_VERSION: 1.4.312
   ORCA_DEB_SHA256: 4447e45146e18a6ff3ac30e7176e50d45110623ccc9de370208929946fbb1e77
 
