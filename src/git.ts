@@ -10,6 +10,7 @@
 import { execFile } from 'node:child_process'
 import { existsSync, statSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
+import { t } from './i18n'
 
 export type GitRunner = (cwd: string, args: string[]) => Promise<string>
 
@@ -64,18 +65,22 @@ export function gitExecOptions(): { timeout: number; env: Record<string, string 
   }
 }
 
-export const realGit: GitRunner = (cwd, args) =>
-  new Promise((resolve, reject) => {
+type ExecFn = typeof execFile
+
+export function realGit(cwd: string, args: string[], execFn: ExecFn = execFile): Promise<string> {
+  return new Promise((resolve, reject) => {
     assertGitAllowed(args)
     const gitPath = findGit(process.env.PATH ?? '')
     if (!gitPath) {
-      reject(new Error('git not found'))
+      reject(new Error(t('cg.git.notFound')))
       return
     }
-    execFile(
+    const opts = gitExecOptions()
+    execFn(
       gitPath,
       ['-c', 'core.fsmonitor=false', '-C', cwd, ...args],
-      { timeout: GIT_TIMEOUT, maxBuffer: GIT_MAX_BUFFER, windowsHide: true, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' } },
+      { ...opts, maxBuffer: GIT_MAX_BUFFER, windowsHide: true, env: { ...process.env, ...opts.env } },
       (err, stdout) => (err ? reject(err) : resolve(String(stdout)))
     )
   })
+}
