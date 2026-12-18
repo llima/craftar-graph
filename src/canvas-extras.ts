@@ -139,21 +139,32 @@ export function readBotAvatar(home: string, name: string, cache: AvatarCache): s
 
 export type HttpGet = (url: string, opts: { timeoutMs: number; maxBytes: number }) => Promise<{ status: number; location: string | null; contentType: string | null; body: Buffer }>
 
-export type FaviconCache = Map<string, string | null>
+export type FaviconCache = Map<string, string | null> & { pending?: Set<string> }
 
 export function newFaviconCache(): FaviconCache {
-  return new Map()
+  const cache: FaviconCache = new Map()
+  cache.pending = new Set()
+  return cache
 }
 
 /**
  * Fetches a favicon from a URL.
  * Returns a data:<content-type>;base64,... URI or null on any failure.
  * Caches by URL for the cache's life (success or failure cached, failure never retried).
+ * A download under way is never started again: a second call while pending returns null at once.
  */
 export async function fetchFavicon(url: string, get: HttpGet, cache: FaviconCache): Promise<string | null> {
+  // Ensure pending set exists
+  if (!cache.pending) cache.pending = new Set()
+
   // Check cache first (includes failures)
   if (cache.has(url)) {
     return cache.get(url) ?? null
+  }
+
+  // A download under way is never started again
+  if (cache.pending.has(url)) {
+    return null
   }
 
   // Only https: URLs
@@ -169,6 +180,9 @@ export async function fetchFavicon(url: string, get: HttpGet, cache: FaviconCach
     return null
   }
 
+  // Mark as pending before calling the getter
+  cache.pending.add(url)
+
   try {
     const result = await fetchOnce(url, get)
     cache.set(url, result)
@@ -176,6 +190,8 @@ export async function fetchFavicon(url: string, get: HttpGet, cache: FaviconCach
   } catch {
     cache.set(url, null)
     return null
+  } finally {
+    cache.pending.delete(url)
   }
 }
 
@@ -220,13 +236,26 @@ function processResponse(resp: { status: number; contentType: string | null; bod
  * The real HTTP getter using node:https.
  * Sends no headers option and no agent.
  * Destroys the request on timeout and when more than maxBytes arrive.
+ * Rejects immediately when maxBytes is exceeded (does not wait for end).
+ * Rejects on response aborted or close before end, so its promise always settles.
  * Never follows redirects itself (returns the status and location).
  */
 export const httpsGet: HttpGet = (url, opts) => {
   return new Promise((resolve, reject) => {
     let destroyed = false
+    let settled = false
     let totalBytes = 0
     const chunks: Buffer[] = []
+
+    const doReject = (err: Error): void => {
+      if (settled) return
+      settled = true
+      if (!destroyed) {
+        destroyed = true
+        req.destroy()
+      }
+      reject(err)
+    }
 
     const req = get(url, { timeout: opts.timeoutMs }, (res) => {
       const status = res.statusCode ?? 0
@@ -234,44 +263,43 @@ export const httpsGet: HttpGet = (url, opts) => {
       const contentType = res.headers['content-type'] ?? null
 
       res.on('data', (chunk: Buffer) => {
+        if (settled) return
         totalBytes += chunk.length
         if (totalBytes > opts.maxBytes) {
-          if (!destroyed) {
-            destroyed = true
-            req.destroy()
-          }
+          doReject(new Error('exceeded max bytes'))
           return
         }
         chunks.push(chunk)
       })
 
       res.on('end', () => {
-        if (destroyed) {
-          reject(new Error('exceeded max bytes'))
-          return
-        }
+        if (settled) return
+        settled = true
         resolve({ status, location, contentType, body: Buffer.concat(chunks) })
       })
 
       res.on('error', (err) => {
-        if (!destroyed) {
-          destroyed = true
-          req.destroy()
+        doReject(err)
+      })
+
+      res.on('aborted', () => {
+        doReject(new Error('response aborted'))
+      })
+
+      res.on('close', () => {
+        // close after end is fine, but close before settle means incomplete
+        if (!settled) {
+          doReject(new Error('response closed before end'))
         }
-        reject(err)
       })
     })
 
     req.on('timeout', () => {
-      if (!destroyed) {
-        destroyed = true
-        req.destroy()
-      }
-      reject(new Error('timeout'))
+      doReject(new Error('timeout'))
     })
 
     req.on('error', (err) => {
-      reject(err)
+      doReject(err)
     })
   })
 }
