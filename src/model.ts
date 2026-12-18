@@ -78,8 +78,13 @@ export function cleanText(text: string | null | undefined, limit = TEXT_LIMIT): 
 /** Keys, tokens and e-mail addresses never reach a card. */
 const masked = (text: string | null | undefined): string | null => (text ? maskSecrets(String(text)) : null)
 
-/** Caps text at 2000 characters after masking. */
-const cappedMessage = (text: string | null): string | null => (text && text.length > 2000 ? text.slice(0, 2000) : text)
+/** Caps text at 2000 characters after masking, keeping head and tail. */
+const cappedMessage = (text: string | null): string | null => {
+  if (!text) return text
+  if (text.length <= 2000) return text
+  // Keep first 1000, then ellipsis, then last 997 (2000 total)
+  return text.slice(0, 1000) + '\n\u2026\n' + text.slice(-997)
+}
 
 const GENERIC_BRANCHES = new Set(['main', 'master', 'head', 'trunk', 'develop'])
 
@@ -508,7 +513,7 @@ export function buildTree(input: {
       wt = {
         id: b.worktreeId,
         label: masked(b.worktreeLabel) ?? b.worktreeLabel,
-        branch: b.branch,
+        branch: masked(b.branch),
         path: b.path,
         isMain: b.isMain,
         worktreeSelector: b.worktreeSelector,
