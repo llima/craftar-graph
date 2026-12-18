@@ -254,7 +254,7 @@ export function startApp(orca: OrcaFrameApi): void {
     legendBtn.setAttribute('aria-expanded', String(on))
   }
 
-  // Nav buttons: inert in the Canvas (spec 64 §7.3); their sections are in the panel
+  // Nav buttons: inert, as in the mockup (plugin open runs only from the open command, spec 64 §7.3); their sections are in the panel
   const navDirection = $('navDirection') as HTMLButtonElement
   const navAccounts = $('navAccounts') as HTMLButtonElement
   const navCleanup = $('navCleanup') as HTMLButtonElement
