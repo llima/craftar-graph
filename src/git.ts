@@ -8,6 +8,8 @@
 // Read only git for Cleanup only: status, log, rev-list, rev-parse.
 
 import { execFile } from 'node:child_process'
+import { existsSync, statSync } from 'node:fs'
+import { isAbsolute, join } from 'node:path'
 
 export type GitRunner = (cwd: string, args: string[]) => Promise<string>
 
@@ -32,13 +34,48 @@ export function assertGitAllowed(args: string[]): void {
   }
 }
 
+/** Find git only from absolute PATH entries, like findOrcaCli. */
+function findGit(pathEnv: string): string | null {
+  const sep = process.platform === 'win32' ? ';' : ':'
+  const name = process.platform === 'win32' ? 'git.exe' : 'git'
+  const entries = pathEnv.split(sep)
+  for (const entry of entries) {
+    if (!isAbsolute(entry)) continue
+    const candidate = join(entry, name)
+    try {
+      if (existsSync(candidate) && statSync(candidate).isFile()) {
+        return candidate
+      }
+    } catch {
+      // Skip entries we cannot stat.
+    }
+  }
+  return null
+}
+
+const GIT_TIMEOUT = 8_000
+const GIT_MAX_BUFFER = 8 * 1024 * 1024
+
+/** Returns the git execution options the test verifies. */
+export function gitExecOptions(): { timeout: number; env: Record<string, string | undefined> } {
+  return {
+    timeout: GIT_TIMEOUT,
+    env: { GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' },
+  }
+}
+
 export const realGit: GitRunner = (cwd, args) =>
   new Promise((resolve, reject) => {
     assertGitAllowed(args)
+    const gitPath = findGit(process.env.PATH ?? '')
+    if (!gitPath) {
+      reject(new Error('git not found'))
+      return
+    }
     execFile(
-      'git',
-      ['-C', cwd, ...args],
-      { timeout: 8_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' } },
+      gitPath,
+      ['-c', 'core.fsmonitor=false', '-C', cwd, ...args],
+      { timeout: GIT_TIMEOUT, maxBuffer: GIT_MAX_BUFFER, windowsHide: true, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' } },
       (err, stdout) => (err ? reject(err) : resolve(String(stdout)))
     )
   })
