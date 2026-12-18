@@ -211,7 +211,8 @@ export async function fetchFavicon(url: string, get: HttpGet, cache: FaviconCach
     cache.set(url, null)
     return null
   }
-  if (parsed.protocol !== 'https:') {
+  // https only, and never a URL carrying a user name or password (Node would send it as a header)
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
     cache.set(url, null)
     return null
   }
@@ -246,7 +247,7 @@ async function fetchOnce(url: string, getter: HttpGet, budget: number): Promise<
       return null
     }
     // Only follow if https:
-    if (redirectUrl.protocol !== 'https:') return null
+    if (redirectUrl.protocol !== 'https:' || redirectUrl.username || redirectUrl.password) return null
     // Calculate remaining budget (at least 1)
     const elapsed = Date.now() - t0
     const remaining = Math.max(1, budget - elapsed)
