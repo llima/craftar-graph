@@ -332,6 +332,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
     return nonBotWorktrees.length > 0
   })
 
+  let projectIndex = 0
   for (const project of projectsToRender) {
     // Build tiles for each worktree that has agents (excluding bot worktrees)
     const tiles: TileInfo[] = []
@@ -401,8 +402,10 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       return b.mostRecentUpdatedAt - a.mostRecentUpdatedAt
     })
 
-    // Layout tiles left to right, wrapping
-    const inner = P_INNER
+    // Layout tiles left to right, wrapping.
+    // The first project wraps at P_INNER (1700); every other project wraps at its widest tile.
+    const widestTile = tiles.length > 0 ? Math.max(...tiles.map((t) => tileOf(t).w)) : 368
+    const inner = projectIndex === 0 ? P_INNER : widestTile
     let cx = 0, cy = 0, rowH = 0, maxW = 0
 
     // Get project icon from extras
@@ -577,6 +580,10 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
 
     cy += rowH + TILE_GAP
 
+    // A frame's width is maxW + 2 * P_PAD where maxW is the right edge of its widest row of tiles;
+    // when it has no live tile, maxW is 368.
+    const frameMaxW = tiles.length > 0 ? maxW : 368
+
     // Idle row
     if (idleItems.length > 0) {
       regions.push({
@@ -585,7 +592,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
         project: project.name,
         x: px + P_PAD,
         y: projectsStartY + P_HEAD + cy,
-        w: Math.max(maxW, inner),
+        w: frameMaxW,
         h: 52,
         items: idleItems,
       })
@@ -593,7 +600,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
     }
 
     // Update project region size
-    projectRegion.w = Math.max(maxW, inner) + 2 * P_PAD
+    projectRegion.w = frameMaxW + 2 * P_PAD
     projectRegion.h = P_HEAD + cy
 
     // Meta text - store raw data, not HTML
@@ -605,6 +612,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       : `${project.worktrees.filter((w) => !w.bot).length} worktrees \u00b7 ${nAgents} agents`
 
     px += projectRegion.w + 80
+    projectIndex++
   }
 
   // Compute final width and height covering both Bots region and project frames
