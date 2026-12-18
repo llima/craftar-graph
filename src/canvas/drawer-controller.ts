@@ -14,6 +14,8 @@ export type DrawerState = {
   inFlight: boolean
   error: string | null
   sent: { text: string; at: number }[]
+  /** The card's agent is now on another session than the one this drawer was opened on. */
+  moved?: boolean
 }
 
 type Deps = {
@@ -106,7 +108,14 @@ export function createDrawerController(deps: Deps): {
         return
       }
       if (card.id !== state.card.id) return
-      state.card = { ...card, ...(state.card.bot ? { bot: true } : {}) }
+      // The drawer stays on the session it was opened on: another session under the same card is said, never adopted
+      const opened = state.card.handle
+      const moved = opened !== undefined && card.handle !== undefined && card.handle !== opened
+      state.card = { ...card, ...(state.card.bot ? { bot: true } : {}), ...(opened !== undefined ? { handle: opened } : {}) }
+      if (moved) {
+        state.moved = true
+        state.error = t('cg.chat.moved')
+      }
       emit()
     },
 
@@ -143,6 +152,11 @@ export function createDrawerController(deps: Deps): {
     send(): void {
       if (!state.open || !state.card) return
       if (state.inFlight) return
+      if (state.moved) {
+        state.error = t('cg.chat.moved')
+        emit()
+        return
+      }
       if (!drawerActions(state.card).send) {
         state.error = t(state.card.handle === null ? 'cg.worker.agentNotFound' : 'cg.chat.notRecognized')
         emit()

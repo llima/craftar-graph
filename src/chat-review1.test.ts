@@ -65,3 +65,16 @@ test('G14: a card with no session to send to offers no Send', async () => {
   await tick()
   assert.deepEqual(sendsOf(requests), [])
 })
+
+test("G14: when the card's agent moves to another session the drawer keeps the one it opened and sends nothing", async () => {
+  const { c, requests, last } = rig()
+  c.open(term)
+  await tick()
+  c.input('Draft for the first acme session')
+  c.sync({ ...term, handle: 'term_other' })
+  assert.equal(last()?.card?.handle, 'term_a', 'the handle opened is kept')
+  assert.match(last()?.error ?? '', /another session/)
+  c.send()
+  await tick()
+  assert.deepEqual(sendsOf(requests), [])
+})
