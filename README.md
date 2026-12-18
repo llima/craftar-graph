@@ -1,0 +1,53 @@
+# Craftar Graph
+
+Craftar Graph is based on [Swarm Graph](https://github.com/purp1le/orca-swarm-graph) by purp1le (MIT).
+
+What is ported: the Orca CLI runner and its allow list, the tree model, the masking of secrets and addresses, the token counts and cost, the plan reader, the price formatter, the direction reader, the account and limit reading, the cleanup scan, the Antigravity token counts, the stuck mark (no activity, permission waiting, going in circles), the Today section and its digest (in memory only), the dictionary (i18n.ts, strings.ts), English only.
+
+What is left out: canvas, cards, feed of agent cards, bots, tasks, renaming, model summary, other machines, every write.
+
+**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` from the Open session button or Enter, `plugin open` of its own panel). Outside Orca it reads only the craftar run handles, Antigravity's token counts, the plan file or folder of `planPath` and the folder size walk of each Cleanup candidate.
+
+## Capabilities
+
+The manifest asks for exactly five capabilities:
+
+- `workspace:read`: lists the workspaces and their paths.
+- `agent:read`: reads the agent states in each workspace.
+- `history:read`: reads the token counts of past sessions.
+- `storage:own`: stores which sections are collapsed, nothing else.
+- `settings:own`: reads its own settings.
+
+Capabilities not asked for: `workspace:write`, `agent:launch`, `terminal:send`, `secrets:own`, any hook.
+
+## Orca CLI commands
+
+The plugin runs these commands through Orca's CLI (read only):
+
+- `worktree ps`: lists workspaces and their agents.
+- `terminal list`: lists open terminals.
+- `orchestration worker-list`: lists orchestration workers.
+- `account list`: reads account limits.
+- `workspace cleanup preview`: previews workspaces to clean up.
+
+Read-only git, for Cleanup only: `git status`, `git log`, `git rev-list`, `git rev-parse`, in each workspace's own folder; any other git command is refused.
+
+Files it reads outside Orca, read only:
+
+- `coordinator.handle` and `agent-<N>.handle` of each craftar run (setting `craftarRunsDir`).
+- Antigravity's conversation files, `<id>.db` under `~/.gemini/antigravity/conversations` and `~/.gemini/antigravity-cli/conversations`: only the token counts and step times, never the conversation text; no link is followed and nothing is stored.
+- The plan file or folder of `planPath` (the Direction section).
+- The folder size walk of each Cleanup candidate (no content read, only sizes).
+
+The actions it can take:
+
+- `terminal switch`: brings a terminal forward from the Open session button or Enter.
+- `plugin open <its own key> --panel tree`: opens the panel, run by the status bar item and the keybinding.
+
+## Status
+
+In development, coded, not run in Orca.
+
+Not measured: whether a Kiro run started without a terminal tab appears in Orca's `worktree ps`.
+
+Whether a dispatch made with `orchestration dispatch` to an open tab is listed with `coordinatedFrom` was not measured; craftar runs are linked by their handle files either way.

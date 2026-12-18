@@ -1,0 +1,84 @@
+// Ported from Swarm Graph 0.4.0 by purp1le (https://github.com/purp1le/orca-swarm-graph), src/console.ts, MIT:
+// Copyright (c) 2026 purp1le
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+// documentation files (the "Software"), to deal in the Software without restriction, subject to the conditions of the
+// MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
+// portions of the Software. Full text in LICENSE.
+
+// Secret masking and path shortening for display text. Ported from Swarm Graph, cut to what Craftar Graph needs.
+
+const DOTS = '•••'
+
+/** Names after which a value is a secret: `API_KEY=…`, `--token …`, `"password": "…"`. */
+const SECRET_NAME = String.raw`[\w.-]*(?:api[_-]?key|access[_-]?key|private[_-]?key|secret|token(?!s)|passwd|password|passphrase|pwd|credential|auth[_-]?key|bearer|cookie|session[_-]?id|pairing[_-]?code|пароль|токен(?!ов|ы)|ключ(?!ев|и))[\w.-]*`
+
+const MASKS: [RegExp, string][] = [
+  // PEM blocks, whole or cut.
+  [/-----BEGIN [A-Z ]+-----[\s\S]*?(?:-----END [A-Z ]+-----|$)/g, DOTS],
+  // user:password@ in an address; the sign-in part of a URL goes away whole.
+  [/([a-z][a-z0-9+.-]*:\/\/)[^\s/@'"]+@/gi, `$1${DOTS}@`],
+  // HTTP sign-in headers.
+  [/\b(authorization|x-api-key|api-key|cookie|set-cookie)(["']?\s*[:=]\s*["']?)[^"'\n]+/gi, `$1$2${DOTS}`],
+  [/\b(bearer|basic|token)\s+[A-Za-z0-9._~+/=-]{8,}/gi, `$1 ${DOTS}`],
+  // curl -u user:password, --user …
+  [/(\s(?:-u|--user|--proxy-user)[\s=]+)(["']?)[^\s"']+:[^\s"']*\2/g, `$1${DOTS}`],
+  // sshpass -p …, mysql -p…
+  [/(\bsshpass\s+-p\s*)(["']?)[^\s"']+\2/g, `$1${DOTS}`],
+  // NAME=value, "name": "value", --name value, --name=value.
+  [new RegExp(String.raw`((?:^|[\s;&|("'{,\[?])(?:--?)?${SECRET_NAME}["']?\s*[=:]\s*)("[^"]*"?|'[^']*'?|[^\s;&|"',}]+)`, 'gi'), `$1${DOTS}`],
+  [new RegExp(String.raw`(\s--?${SECRET_NAME}\s+)("[^"]*"?|'[^']*'?|[^\s;&|"'-][^\s;&|"']*)`, 'gi'), `$1${DOTS}`],
+  [/(\s--?(?:key|pass|auth)[\s=]+)("[^"]*"?|'[^']*'?|[^\s;&|]+)/gi, `$1${DOTS}`],
+  // Known key shapes, whole or cut at the end of the line.
+  [/\b(?:sk|pk|rk|ghp|gho|ghu|ghs|ghr|glpat|xox[abprs]|npm|hf|figd|dckr_pat|sntrys|shpat|lin_api|whsec)[-_](?=[\w-]*\d)[\w.-]{12,}/g, DOTS],
+  [/\b(?:sk|ghp|gho|ghu|ghs|ghr|glpat|xox[abprs]|hf|shpat|whsec)[-_][\w.-]*…?$/g, DOTS],
+  [/\b(?:AIza|AKIA|ASIA|ya29)[\w.-]{6,}/g, DOTS],
+  [/\bgithub_pat_\w+/g, DOTS],
+  [/\borca:\/\/\S+/g, DOTS],
+  // JWT.
+  [/\beyJ[\w-]{6,}(?:\.[\w-]*){0,2}/g, DOTS],
+  // E-mail addresses.
+  [/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu, DOTS]
+]
+
+/** A long run that looks random: hex from 32 characters, or a mix of cases and digits from 24. Paths and words stay. */
+function maskRuns(s: string): string {
+  return s.replace(/[A-Za-z0-9+_=-]{24,}/g, (run) => {
+    if (/^[0-9a-f]{32,}$/i.test(run.replace(/-/g, ''))) return DOTS
+    if (/_|-/.test(run) && run.split(/[-_]/).every((w) => /^(?:[a-z]+|[A-Z][a-z]*|[A-Z]+|\d{1,8})?$/.test(w))) return run
+    const classes = [/[a-z]/, /[A-Z]/, /\d/].filter((r) => r.test(run)).length
+    return classes === 3 || /=$/.test(run) ? DOTS : run
+  })
+}
+
+/** Everything that looks like a key, a token, a password or an e-mail address becomes dots. */
+export function maskSecrets(text: string): string {
+  let s = text
+  for (const [re, to] of MASKS) s = s.replace(re, to)
+  return maskRuns(s)
+}
+
+/** Home folders go to `~`, so no user name is on the card. */
+export function shortPath(s: string): string {
+  return s.replace(/^…\/[^/\s]+\/(?=\.)/, '~/').replace(/(?:\/home\/|\/Users\/|[A-Za-z]:[\\/]Users[\\/])[^\\/\s"'`:;]+/g, '~').replace(/\$HOME\b|\$\{HOME\}/g, '~')
+}
+
+const squash = (s: string): string => s.replace(/\s+/g, ' ').trim()
+
+/** A command without its wrapping: directory changes, variable set up, time limits; the home folder becomes `~`. */
+export function shortCommand(raw: string): string {
+  let s = squash(raw)
+  for (let i = 0; i < 8; i++) {
+    const next = s
+      .replace(/^(?:export\s+)?[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\$\([^)]*\)|[^\s;&"']*)(?:\s*(?:;|&&)\s*|\s+)/, '')
+      // Orca joins the lines of a command with spaces, so the separator may be gone.
+      .replace(/^(?:cd|pushd)\s+(?:"[^"]*"|'[^']*'|[^\s;&]+)(?:\s*(?:;|&&)\s*|\s+(?![|>]))/, '')
+      .replace(/^exec\s*<\s*\/dev\/null\s*;?\s*/, '')
+      .replace(/^set\s+[-+][\w ]+?\s*(?:;|&&)\s*/, '')
+      .replace(/^(?:\/usr\/bin\/)?timeout\s+(?:-\S+\s+)*\d+[smh]?\s+/, '')
+    if (next === s) break
+    s = next
+  }
+  // Nothing but the wrapping fitted into what Orca gives.
+  if (/^(?:(?:export\s+)?[A-Za-z_]\w*=\S*|(?:cd|pushd)\s+\S*)$/.test(s)) return ''
+  return shortPath(s)
+}

@@ -1,0 +1,166 @@
+{
+  "manifestVersion": 2,
+  "id": "craftar-graph",
+  "name": "Craftar Graph",
+  "version": "0.1.0",
+  "description": "A tree view of Orca workspaces, agents and orchestration workers with token counts and cost.",
+  "author": {
+    "name": "Luiz Lima"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/llima/craftar-graph",
+  "homepage": "https://github.com/llima/craftar-graph",
+  "engines": {
+    "orca": ">=1.4.312"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "tree",
+        "title": "Craftar Graph",
+        "icon": "activity",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "commands": [
+      {
+        "id": "craftar-graph.open",
+        "title": "Craftar Graph: open the panel"
+      },
+      {
+        "id": "craftar-graph.refresh",
+        "title": "Craftar Graph: refresh now"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "craftar-graph.open",
+        "key": "Mod+Alt+G"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "graph",
+        "text": "Craftar Graph",
+        "icon": "activity",
+        "tone": "neutral",
+        "tooltip": "Open the Craftar Graph panel",
+        "command": "craftar-graph.open"
+      }
+    ],
+    "events": [
+      {
+        "on": "agent.status.changed"
+      },
+      {
+        "on": "workspace.created"
+      },
+      {
+        "on": "workspace.removed"
+      }
+    ],
+    "settings": [
+      {
+        "key": "orcaCli",
+        "title": "Path to the orca CLI",
+        "description": "Empty to find it automatically.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "craftarRuns",
+        "title": "Show Craftar orchestration runs",
+        "description": "Include Craftar orchestration runs in the tree.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "craftarRunsDir",
+        "title": "Craftar runs directory",
+        "description": "Where Craftar writes orchestration run folders.",
+        "type": "string",
+        "default": "~/.local/share/craftar/orchestration/runs"
+      },
+      {
+        "key": "refreshSeconds",
+        "title": "Refresh interval (seconds)",
+        "description": "How often to re-read data while the panel is open.",
+        "type": "integer",
+        "default": 20,
+        "minimum": 10,
+        "maximum": 600
+      },
+      {
+        "key": "stuckIdleMinutes",
+        "title": "Stuck: no activity (minutes)",
+        "description": "A session listed as working that has not moved for longer gets a quiet stuck mark. Nothing is written to agents.",
+        "type": "integer",
+        "default": 30,
+        "minimum": 5,
+        "maximum": 600
+      },
+      {
+        "key": "stuckPermissionMinutes",
+        "title": "Stuck: waiting on a permission request (minutes)",
+        "description": "A permission request waits for you longer than this: the mark gets the reason.",
+        "type": "integer",
+        "default": 10,
+        "minimum": 1,
+        "maximum": 600
+      },
+      {
+        "key": "stuckLoopRepeats",
+        "title": "Stuck: repeats before going in circles",
+        "description": "The same action this many times in the last refreshes, as Orca lists it. Read from Orca's workspace list only.",
+        "type": "integer",
+        "default": 4,
+        "minimum": 3,
+        "maximum": 20
+      },
+      {
+        "key": "planPath",
+        "title": "Plan file or folder",
+        "description": "Path to a plan Markdown file or a folder of them.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "cleanupIdleDays",
+        "title": "Cleanup: days without activity",
+        "description": "Workspaces idle longer than this appear in cleanup preview.",
+        "type": "integer",
+        "default": 7,
+        "minimum": 1,
+        "maximum": 365
+      },
+      {
+        "key": "pricePerMillion",
+        "title": "Cost: price per million tokens",
+        "description": "Empty to show tokens only. For example \"3 $\" to show an estimate.",
+        "type": "string",
+        "default": ""
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "history:read"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "settings:own"
+    }
+  ]
+}

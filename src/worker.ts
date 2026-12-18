@@ -1,0 +1,545 @@
+// Ported from Swarm Graph 0.4.0 by purp1le (https://github.com/purp1le/orca-swarm-graph), src/worker.ts, MIT:
+// Copyright (c) 2026 purp1le
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+// documentation files (the "Software"), to deal in the Software without restriction, subject to the conditions of the
+// MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
+// portions of the Software. Full text in LICENSE.
+
+// Craftar Graph worker: builds a snapshot of the tree by reading from Orca and serves it to the side panel.
+// It sends nothing except `terminal switch` on a click. Ported from Swarm Graph, cut to what Craftar Graph needs.
+
+import type { OrcaWorkerApi, Disposable } from 'orca/worker'
+import { homedir } from 'node:os'
+import { existsSync } from 'node:fs'
+import type { Tree, RawWorktreeWithPR } from './types'
+import { buildTree } from './model'
+import { maskSecrets } from './console'
+import { findOrcaCli } from './orca-cli'
+import {
+  makeCliRunner,
+  readWorktrees,
+  readTerminals,
+  readDispatches,
+  switchTerminal,
+  ownPluginKey,
+  setOwnPluginKey,
+  getOwnPluginKey,
+  openPanel,
+  type CliRunner,
+} from './sources'
+import { readRunHandles, expandHome, nodeRunFs, type RunFs } from './runs'
+import { readDirection, type Direction } from './direction'
+import { costView, type CostView, type CostSession } from './cost'
+import { parsePrice } from './price'
+import { matchSessions, updateDay, todayTotal, type RawSession, type TokenDay } from './tokens'
+import { collectAccounts, type Account } from './accounts'
+import { recordSamples, forecastView, type SampleStore, type ForecastView } from './forecast'
+import { scanLocal, cachedSize, clampDays, type CleanupRow, type ScanDeps } from './cleanup'
+import { realGit } from './git'
+import { agyDirs, nodeSqliteOpener, readAntigravity, type AgyCache, type OpenAgyDb } from './agy'
+import { detectStuck, noteAction, stuckSettings, STUCK_DEFAULTS, type StuckSettings, type TrailStep } from './stuck'
+import { fileURLToPath } from 'node:url'
+import { newTodayMemory, noteStates, buildDigest, todayEntries, type TodayMemory, type Digest, type TodayEntry } from './today'
+import { t } from './i18n'
+
+export const COLLAPSED_KEY = 'collapsed'
+
+export type Snapshot = {
+  tree: Tree
+  at: number | null
+  error: string | null
+  direction: Direction
+  cost: CostView
+  tokensToday: { total: number | null; since: number | null }
+  accounts: { list: Account[]; forecast: ForecastView | null; error: string | null }
+  today?: { digest: Digest; entries: TodayEntry[] }
+}
+
+/** Clamps refresh interval: below 10 becomes 10, above 600 becomes 600, non-number becomes 20. */
+export function clampRefresh(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return 20
+  const rounded = Math.round(v)
+  if (rounded < 10) return 10
+  if (rounded > 600) return 600
+  return rounded
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((r) => {
+    const t = setTimeout(r, ms)
+    ;(t as { unref?: () => void }).unref?.()
+  })
+}
+
+/** Error message shortened, whitespace collapsed, and secrets masked. */
+export function shortError(e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e)
+  return maskSecrets(m.replace(/\s+/g, ' ').slice(0, 200))
+}
+
+let runnerOverride: CliRunner | null = null
+/** For tests: replace the CLI runner. */
+export function setCliRunnerForTests(r: CliRunner | null): void {
+  runnerOverride = r
+}
+
+let currentRefreshForTests = 20
+/** For tests: returns the value the worker last read through clampRefresh. */
+export function currentRefreshSecondsForTests(): number {
+  return currentRefreshForTests
+}
+
+let runFsOverride: RunFs | null = null
+/** For tests: replace the filesystem for run handles. */
+export function setRunFsForTests(fs: RunFs | null): void {
+  runFsOverride = fs
+}
+
+let homeOverride: string | null = null
+let agyOverride: { open: OpenAgyDb | null } | null = null
+/** For tests: replace the sqlite opener of Antigravity's conversations. */
+export function setAntigravityForTests(v: { open: OpenAgyDb | null } | null): void {
+  agyOverride = v
+}
+/** For tests: replace the home directory. */
+export function setHomeForTests(home: string | null): void {
+  homeOverride = home
+}
+
+export default function activate(orca: OrcaWorkerApi): void {
+  let disposed = false
+  const disposables: Disposable[] = []
+
+  // Set the plugin key from the worker path
+  try {
+    setOwnPluginKey(ownPluginKey(fileURLToPath(import.meta.url)))
+  } catch {
+    // Keep the default on error
+  }
+
+  // State
+  let tree: Tree | null = null
+  let treeAt: number | null = null
+  let treeError: string | null = null
+  let worktreesCache: RawWorktreeWithPR[] = []
+  let direction: Direction = { path: '', plans: [], error: t('cg.direction.notSet') }
+  let cost: CostView = { workspaces: [], tasks: [], price: null, money: {}, note: null, error: null }
+  let tokensToday: { total: number | null; since: number | null } = { total: null, since: null }
+  let refreshing: Promise<void> | null = null
+  let pendingRefresh = false
+  let lastWatch = 0
+  let refreshSeconds = 20
+  let craftarRuns = true
+  let craftarRunsDir = '~/.local/share/craftar/orchestration/runs'
+  let planPath = ''
+  let pricePerMillion = ''
+  let cliPath: string | null = null
+  let cleanupIdleDays = 7
+
+  // History cache
+  let historyCache: RawSession[] | null = null
+  let historyCacheAt = 0
+  const HISTORY_CACHE_MS = 60_000
+  let tokenDay: TokenDay | null = null
+
+  // Account state: cached for 60s, raw never leaves the parsing function
+  let accountList: Account[] = []
+  let accountError: string | null = null
+  let accountCacheAt = 0
+  const ACCOUNT_CACHE_MS = 60_000
+  let sampleStore: SampleStore = {}
+
+  // Cleanup state: cached for 5 min
+  let cleanupRows: CleanupRow[] | null = null
+  let cleanupAt: number | null = null
+  let cleanupError: string | null = null
+  let cleanupCacheAt = 0
+  const CLEANUP_CACHE_MS = 5 * 60_000
+  let cleanupScanning = false
+  let stuck: StuckSettings = STUCK_DEFAULTS
+  /** Antigravity: counts from its own conversation databases, in memory only. */
+  const agyCache: AgyCache = new Map()
+  let agyOpen: OpenAgyDb | null | undefined
+  let agyError: string | null = null
+  /** Each agent's recent actions, in memory only, for the going in circles signal. */
+  const trails = new Map<string, { steps: TrailStep[]; last: string | null }>()
+  /** Today memory: finished agents, in memory only. */
+  let todayMem: TodayMemory | null = null
+
+  // Timers
+  let eventTimer: ReturnType<typeof setTimeout> | null = null
+  let pollTimer: ReturnType<typeof setTimeout> | null = null
+
+  const getHome = (): string => homeOverride ?? homedir()
+
+  async function loadSettings(): Promise<void> {
+    try {
+      const s = (await orca.settings.get()) as Record<string, unknown>
+      refreshSeconds = clampRefresh(s.refreshSeconds)
+      currentRefreshForTests = refreshSeconds
+      craftarRuns = s.craftarRuns !== false
+      if (typeof s.craftarRunsDir === 'string' && s.craftarRunsDir.trim()) {
+        craftarRunsDir = s.craftarRunsDir.trim()
+      }
+      planPath = typeof s.planPath === 'string' ? s.planPath.trim() : ''
+      pricePerMillion = typeof s.pricePerMillion === 'string' ? s.pricePerMillion.trim() : ''
+      cliPath = findOrcaCli(typeof s.orcaCli === 'string' ? s.orcaCli : '', process.env.PATH ?? '')
+      cleanupIdleDays = clampDays(s.cleanupIdleDays)
+      stuck = stuckSettings(s)
+    } catch {
+      // Settings unavailable: defaults stand.
+    }
+  }
+
+  const run: CliRunner = async (args, t) => {
+    if (runnerOverride) return runnerOverride(args, t)
+    return makeCliRunner(() => cliPath)(args, t)
+  }
+
+  async function doRefresh(): Promise<void> {
+    await loadSettings()
+    const now = Date.now()
+
+    // Read direction (plan files)
+    if (planPath) {
+      direction = readDirection(expandHome(planPath, getHome()))
+    } else {
+      direction = { path: '', plans: [], error: t('cg.direction.notSet') }
+    }
+
+    // Read history (cached for 60s)
+    let sessions: RawSession[] | null = null
+    if (now - historyCacheAt < HISTORY_CACHE_MS && historyCache !== null) {
+      sessions = historyCache
+    } else {
+      try {
+        const result = (await orca.host.call('agent.listSessions', { limit: 200 })) as { sessions?: RawSession[] }
+        sessions = result.sessions ?? []
+        // Antigravity does not write its tokens to Orca's history: add the counts from its own databases.
+        if (agyOpen === undefined) agyOpen = agyOverride ? agyOverride.open : await nodeSqliteOpener()
+        if (agyOpen) {
+          const agy = readAntigravity(agyDirs(getHome()), agyOpen, agyCache, now)
+          sessions = [...sessions, ...agy.sessions]
+          agyError = agy.error
+        } else {
+          agyError = null
+        }
+        historyCache = sessions
+        historyCacheAt = now
+      } catch (e) {
+        orca.log('history: failed to read sessions')
+        sessions = null
+        historyCache = null
+      }
+    }
+
+    // Update token day baseline
+    if (sessions) {
+      const { day, changed } = updateDay(tokenDay, sessions, now)
+      if (changed) tokenDay = day
+      tokensToday = todayTotal(day, sessions)
+    } else {
+      tokensToday = { total: null, since: null }
+    }
+
+    try {
+      const [worktrees, terminals, dispatches] = await Promise.all([
+        readWorktrees(run),
+        readTerminals(run),
+        readDispatches(run).catch(() => []), // Failed dispatches count as none, not as failure
+      ])
+
+      let runs: Awaited<ReturnType<typeof readRunHandles>> = []
+      if (craftarRuns) {
+        const dir = expandHome(craftarRunsDir, getHome())
+        runs = readRunHandles(dir, runFsOverride ?? nodeRunFs)
+      }
+
+      tree = buildTree({ worktrees, terminals, dispatches, runs })
+      for (const a of Object.values(tree.agents)) a.stuck = detectStuck(a, now, stuck, noteAction(trails, a, now))
+      for (const id of [...trails.keys()]) if (!tree.agents[id]) trails.delete(id)
+      // Update Today memory: note state changes (working/waiting to done is a finish)
+      if (!todayMem) todayMem = newTodayMemory(now)
+      noteStates(todayMem, tree, now)
+      worktreesCache = worktrees as RawWorktreeWithPR[]
+      treeAt = now
+      treeError = null
+
+      // Build cost view
+      const price = parsePrice(pricePerMillion)
+      const costSessions: CostSession[] | null = sessions
+        ? sessions.map((s) => ({ sessionId: s.sessionId, workspaceId: s.workspaceId, totalTokens: s.totalTokens }))
+        : null
+
+      // Build agent tokens from matched sessions
+      const agentTokens: Record<string, number> = {}
+      if (sessions && tree) {
+        const matched = matchSessions(Object.values(tree.agents), sessions)
+        for (const [agentId, session] of matched) {
+          agentTokens[agentId] = session.totalTokens
+        }
+      }
+
+      cost = costView({
+        tree: tree ?? { projects: [], agents: {} },
+        worktrees: worktreesCache,
+        sessions: costSessions,
+        agentTokens,
+        price,
+        note: agyError,
+      })
+    } catch (e) {
+      // Keep last tree on error, set error message
+      treeError = maskSecrets(shortError(e))
+    }
+
+    // Read accounts (cached for 60s), raw answer never leaves the parsing function
+    if (now - accountCacheAt >= ACCOUNT_CACHE_MS) {
+      try {
+        const raw = await run(['account', 'list'], 10_000)
+        // Parse immediately, raw is not stored or logged
+        accountList = collectAccounts(raw)
+        accountError = null
+        accountCacheAt = now
+        // Update samples for forecast
+        const { store, changed } = recordSamples(sampleStore, accountList, now)
+        if (changed) sampleStore = store
+      } catch (e) {
+        accountError = maskSecrets(shortError(e))
+      }
+    }
+
+    orca.panels.post('graph.changed', {})
+  }
+
+  /** One read at a time: concurrent calls share the in-flight promise, with one more pending at most. */
+  function refresh(): Promise<void> {
+    if (refreshing) {
+      pendingRefresh = true
+      return refreshing
+    }
+
+    refreshing = doRefresh().finally(() => {
+      refreshing = null
+      if (pendingRefresh && !disposed) {
+        pendingRefresh = false
+        void refresh()
+      }
+    })
+
+    return refreshing
+  }
+
+  const isWatching = (): boolean => Date.now() - lastWatch < 2 * refreshSeconds * 1000
+
+  function schedulePoll(): void {
+    if (disposed || !isWatching()) return
+    if (pollTimer) clearTimeout(pollTimer)
+    pollTimer = setTimeout(async () => {
+      pollTimer = null
+      if (!disposed && isWatching()) {
+        await refresh()
+        schedulePoll()
+      }
+    }, refreshSeconds * 1000)
+    ;(pollTimer as { unref?: () => void }).unref?.()
+  }
+
+  // Panel handlers
+  disposables.push(
+    orca.panels.handle('graph.snapshot', async (input) => {
+      const inp = (input ?? {}) as { fresh?: boolean; watching?: boolean }
+      if (inp.watching !== false) {
+        lastWatch = Date.now()
+        schedulePoll()
+      }
+
+      if (inp.fresh || !tree) {
+        await refresh()
+      }
+
+      // Build Today section from memory, never stored
+      const now = Date.now()
+      const today = todayMem && tree ? {
+        digest: buildDigest({ tree, tokensToday, accounts: accountList, since: todayMem.since }),
+        entries: todayEntries({ tree, mem: todayMem, cleanup: cleanupRows, accounts: accountList, now }),
+      } : undefined
+
+      return {
+        tree: tree ?? { projects: [], agents: {} },
+        at: treeAt,
+        error: treeError,
+        direction,
+        cost,
+        tokensToday,
+        accounts: {
+          list: accountList,
+          forecast: accountList.length > 0 ? forecastView(sampleStore, accountList, Date.now()) : null,
+          error: accountError,
+        },
+        today,
+      } as Snapshot
+    })
+  )
+
+  disposables.push(
+    orca.panels.handle('graph.open', async (input) => {
+      const inp = input as { id: string } | undefined
+      // Find the agent in current tree; never refresh, never re-read tree
+      if (!tree) {
+        return { ok: false, message: t('cg.worker.noTree') }
+      }
+
+      if (!inp || typeof inp.id !== 'string') {
+        return { ok: false, message: t('cg.worker.invalidInput') }
+      }
+
+      const agent = tree.agents[inp.id]
+      if (!agent) {
+        return { ok: false, message: t('cg.worker.agentNotFound') }
+      }
+
+      if (!agent.handle) {
+        return { ok: false, message: t('cg.worker.noHandle') }
+      }
+
+      // A chat session without a terminal tab: its handle is orca_session_id:..., not term_...
+      if (!agent.handle.startsWith('term_')) {
+        return { ok: false, message: t('cg.worker.chatSession') }
+      }
+
+      try {
+        await switchTerminal(run, agent.handle)
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, message: shortError(e) }
+      }
+    })
+  )
+
+  disposables.push(
+    orca.panels.handle('graph.collapsed.get', async () => {
+      try {
+        const stored = await orca.storage.get(COLLAPSED_KEY)
+        if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+          return stored as Record<string, boolean>
+        }
+      } catch {
+        // Storage unavailable: return empty
+      }
+      return {}
+    })
+  )
+
+  disposables.push(
+    orca.panels.handle('graph.collapsed.set', async (input) => {
+      const inp = input as { sections?: Record<string, boolean> } | undefined
+      const sections = inp?.sections ?? {}
+      // Keep only section keys (section:<name>) with boolean values, at most 200 keys
+      const result: Record<string, boolean> = {}
+      let count = 0
+      for (const [key, value] of Object.entries(sections)) {
+        if (typeof key !== 'string' || key.length > 100) continue
+        if (typeof value !== 'boolean') continue
+        // Criterion 14: storage holds only section keys matching ^section:[a-z]+$
+        if (!/^section:[a-z]+$/.test(key)) continue
+        if (count >= 200) break
+        result[key] = value
+        count++
+      }
+      await orca.storage.set(COLLAPSED_KEY, result)
+      return result
+    })
+  )
+
+  // Cleanup scan handler: runs only when the Cleanup section is opened, at most once per 5 min.
+  // A Today cleanup entry carries its own row, so selecting it never scans.
+  const sizeProbe = cachedSize()
+  disposables.push(
+    orca.panels.handle('graph.cleanup.scan', async () => {
+      const now = Date.now()
+      // Return cached if fresh
+      if (cleanupRows !== null && now - cleanupCacheAt < CLEANUP_CACHE_MS) {
+        return { rows: cleanupRows, at: cleanupAt, error: cleanupError }
+      }
+      // Avoid concurrent scans
+      if (cleanupScanning) {
+        return { rows: cleanupRows ?? [], at: cleanupAt, error: cleanupError }
+      }
+      cleanupScanning = true
+      try {
+        await loadSettings()
+        const deps: ScanDeps = {
+          run,
+          git: realGit,
+          size: sizeProbe,
+          exists: existsSync,
+          now: () => Date.now(),
+        }
+        cleanupRows = await scanLocal(deps, cleanupIdleDays)
+        cleanupAt = Date.now()
+        cleanupError = null
+        cleanupCacheAt = Date.now()
+      } catch (e) {
+        cleanupError = maskSecrets(shortError(e))
+      } finally {
+        cleanupScanning = false
+      }
+      return { rows: cleanupRows ?? [], at: cleanupAt, error: cleanupError }
+    })
+  )
+
+  // Event handlers
+  function onEvent(): void {
+    if (disposed) return
+    if (eventTimer) clearTimeout(eventTimer)
+    eventTimer = setTimeout(() => {
+      eventTimer = null
+      void refresh()
+    }, 500)
+    ;(eventTimer as { unref?: () => void }).unref?.()
+  }
+
+  disposables.push(orca.events.on('agent.status.changed', onEvent))
+  disposables.push(orca.events.on('workspace.created', onEvent))
+  disposables.push(orca.events.on('workspace.removed', onEvent))
+
+  // Load settings at startup (for the clamped refresh interval to be known early)
+  // This is synchronous from mountWorker's perspective since we schedule it immediately.
+  loadSettings().catch(() => { /* ignore */ })
+
+  // Commands
+  disposables.push(
+    orca.commands.register('craftar-graph.refresh', async () => {
+      await refresh()
+      const count = tree ? Object.keys(tree.agents).length : 0
+      return t('cg.worker.refreshed', { n: count })
+    })
+  )
+
+  disposables.push(
+    orca.commands.register('craftar-graph.open', async () => {
+      try {
+        await openPanel(run, getOwnPluginKey())
+        return 'opened'
+      } catch {
+        orca.log('open: could not open the panel')
+        return undefined
+      }
+    })
+  )
+
+  // Dispose handler
+  disposeHandlers.push(() => {
+    disposed = true
+    if (eventTimer) clearTimeout(eventTimer)
+    if (pollTimer) clearTimeout(pollTimer)
+    for (const d of disposables) d.dispose()
+  })
+}
+
+const disposeHandlers: (() => void)[] = []
+
+export function deactivate(): void {
+  while (disposeHandlers.length) disposeHandlers.pop()?.()
+}
