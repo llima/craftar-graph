@@ -54,11 +54,9 @@ export function lineHtml(line: LogLine): string {
   const n = line.n ? `<i>\u00d7${line.n}</i>` : ''
 
   if (k === 'tool') {
-    // Shell tools get $, other tools get >
-    const isShell = isShellTool(line.t)
-    const sym = isShell ? '$' : '&gt;'
-    const detail = d ? ' ' + d : ''
-    return `<div class="ln tool"><b>${sym}</b><span>${isShell ? t : `<em>${t}</em>${detail}`}</span>${n}</div>`
+    // As the mockup: a shell tool shows its command after $, any other tool its name and detail after \u25b8
+    if (isShellTool(line.t)) return `<div class="ln tool run"><b>$</b><span>${d || t}</span>${n}</div>`
+    return `<div class="ln tool run"><b>\u25b8</b><span><em>${t}</em>${d ? ' ' + d : ''}</span>${n}</div>`
   }
   if (k === 'say') {
     return `<div class="ln say"><b>\u2022</b><span>${t}</span></div>`
