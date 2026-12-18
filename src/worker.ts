@@ -39,6 +39,7 @@ import { realGit } from './git'
 import { agyDirs, nodeSqliteOpener, readAntigravity, type AgyCache, type OpenAgyDb } from './agy'
 import { detectStuck, noteAction, stuckSettings, STUCK_DEFAULTS, type StuckSettings, type TrailStep } from './stuck'
 import { fileURLToPath } from 'node:url'
+import { newTodayMemory, noteStates, buildDigest, todayEntries, type TodayMemory, type Digest, type TodayEntry } from './today'
 
 export const COLLAPSED_KEY = 'collapsed'
 
@@ -50,6 +51,7 @@ export type Snapshot = {
   cost: CostView
   tokensToday: { total: number | null; since: number | null }
   accounts: { list: Account[]; forecast: ForecastView | null; error: string | null }
+  today?: { digest: Digest; entries: TodayEntry[] }
 }
 
 /** Clamps refresh interval: below 10 becomes 10, above 600 becomes 600, non-number becomes 20. */
@@ -153,6 +155,8 @@ export default function activate(orca: OrcaWorkerApi): void {
   let agyOpen: OpenAgyDb | null | undefined
   /** Each agent's recent actions, in memory only, for the going in circles signal. */
   const trails = new Map<string, { steps: TrailStep[]; last: string | null }>()
+  /** Today memory: finished agents, in memory only. */
+  let todayMem: TodayMemory | null = null
 
   // Timers
   let eventTimer: ReturnType<typeof setTimeout> | null = null
@@ -239,6 +243,9 @@ export default function activate(orca: OrcaWorkerApi): void {
       tree = buildTree({ worktrees, terminals, dispatches, runs })
       for (const a of Object.values(tree.agents)) a.stuck = detectStuck(a, now, stuck, noteAction(trails, a, now))
       for (const id of [...trails.keys()]) if (!tree.agents[id]) trails.delete(id)
+      // Update Today memory: note state changes (working/waiting to done is a finish)
+      if (!todayMem) todayMem = newTodayMemory(now)
+      noteStates(todayMem, tree, now)
       worktreesCache = worktrees as RawWorktreeWithPR[]
       treeAt = now
       treeError = null
@@ -335,6 +342,13 @@ export default function activate(orca: OrcaWorkerApi): void {
         await refresh()
       }
 
+      // Build Today section from memory, never stored
+      const now = Date.now()
+      const today = todayMem && tree ? {
+        digest: buildDigest({ tree, tokensToday: tokensToday.total, accounts: accountList, since: todayMem.since }),
+        entries: todayEntries({ tree, mem: todayMem, cleanup: cleanupRows, accounts: accountList, now }),
+      } : undefined
+
       return {
         tree: tree ?? { projects: [], agents: {} },
         at: treeAt,
@@ -347,6 +361,7 @@ export default function activate(orca: OrcaWorkerApi): void {
           forecast: accountList.length > 0 ? forecastView(sampleStore, accountList, Date.now()) : null,
           error: accountError,
         },
+        today,
       } as Snapshot
     })
   )

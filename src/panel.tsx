@@ -25,6 +25,8 @@ import type { CostView, CostItem } from './cost'
 import type { Account } from './accounts'
 import type { ForecastView, ForecastRow, WindowForecast } from './forecast'
 import type { CleanupRow, CleanupKeep, CleanupMerge } from './cleanup'
+import type { Digest, TodayEntry } from './today'
+import { digestLine } from './today'
 import { CLEANUP_KEEP_TEXT, CLEANUP_MERGE_TEXT } from './cleanup'
 import { viewItems, openTarget, details, type ViewFilter } from './view'
 
@@ -36,6 +38,7 @@ type Snapshot = {
   cost?: CostView
   tokensToday?: { total: number | null; since: number | null }
   accounts?: { list: Account[]; forecast: ForecastView | null; error: string | null }
+  today?: { digest: Digest; entries: TodayEntry[] }
 }
 
 type CleanupScan = { rows: CleanupRow[]; at: number | null; error: string | null }
@@ -123,6 +126,47 @@ function formatTokens(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`
   return String(n)
+}
+
+function TodaySection(props: {
+  today: { digest: Digest; entries: TodayEntry[] }
+  collapsed: Record<string, boolean>
+  onToggle: (key: string, open: boolean) => void
+  onSelect: (agentId: string) => void
+}) {
+  const { today, collapsed, onToggle, onSelect } = props
+  // Today section is open by default
+  const isOpen = collapsed['section:today'] !== true
+
+  const handleEntryPress = (entry: TodayEntry) => {
+    if (entry.agentId) {
+      onSelect(entry.agentId)
+    }
+  }
+
+  return (
+    <Collapsible
+      title="Today"
+      open={isOpen}
+      onChange={(open: boolean) => onToggle('section:today', open)}
+    >
+      <Stack gap="sm">
+        <Text>{digestLine(today.digest)}</Text>
+        {today.entries.length > 0 && (
+          <List>
+            {today.entries.map((entry) => (
+              <ListItem
+                key={entry.id}
+                title={entry.title}
+                description={entry.line}
+                onPress={entry.agentId ? () => handleEntryPress(entry) : undefined}
+              />
+            ))}
+          </List>
+        )}
+      </Stack>
+    </Collapsible>
+  )
 }
 
 function DirectionSection(props: { direction: Direction; collapsed: Record<string, boolean>; onToggle: (key: string, open: boolean) => void }) {
@@ -563,8 +607,20 @@ export default function Panel() {
     }
   }
 
+  const handleTodaySelect = (agentId: string) => {
+    set(selectedAtom, agentId)
+  }
+
   return (
     <Stack gap="md">
+      {snapshot.today && (
+        <TodaySection
+          today={snapshot.today}
+          collapsed={collapsed}
+          onToggle={handleSectionToggle}
+          onSelect={handleTodaySelect}
+        />
+      )}
       <Select
         label="Show"
         value={FILTER_OPTIONS.find((o) => FILTER_OF[o.value] === filter)?.value ?? 'All'}
