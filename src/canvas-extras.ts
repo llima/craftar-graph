@@ -85,7 +85,7 @@ export function slugOf(name: string): string | null {
   return s
 }
 
-export type AvatarCache = Map<string, { mtimeMs: number; data: string | null }>
+export type AvatarCache = Map<string, { mtimeMs: number; data: string | null; refused?: boolean }>
 
 export function newAvatarCache(): AvatarCache {
   return new Map()
@@ -96,6 +96,7 @@ export function newAvatarCache(): AvatarCache {
  * Returns a data:image/png;base64,... URI or null on any failure.
  * Caches by path and mtimeMs, re-reads only when mtime changes.
  * Reads at most 262145 bytes; returns null when more than 262144 were read.
+ * A refusal for size is cached by path and mtimeMs too, so an oversized file is not read again until it changes.
  */
 export function readBotAvatar(home: string, name: string, cache: AvatarCache): string | null {
   const slug = slugOf(name)
@@ -124,7 +125,8 @@ export function readBotAvatar(home: string, name: string, cache: AvatarCache): s
     // Check cache
     const cached = cache.get(file)
     if (cached && Math.round(cached.mtimeMs) === Math.round(fileStat.mtimeMs)) {
-      return cached.data
+      // Return null for a cached refusal, otherwise return the cached data
+      return cached.refused ? null : cached.data
     }
 
     // Read at most 262145 bytes; return null when more than 262144 were read
@@ -139,8 +141,11 @@ export function readBotAvatar(home: string, name: string, cache: AvatarCache): s
       if (fd !== null) closeSync(fd)
     }
 
-    // If more than 262144 bytes were read, return null
-    if (bytesRead > 262144) return null
+    // If more than 262144 bytes were read, cache the refusal and return null
+    if (bytesRead > 262144) {
+      cache.set(file, { mtimeMs: fileStat.mtimeMs, data: null, refused: true })
+      return null
+    }
 
     const data = `data:image/png;base64,${buf.subarray(0, bytesRead).toString('base64')}`
     cache.set(file, { mtimeMs: fileStat.mtimeMs, data })
@@ -197,7 +202,7 @@ export async function fetchFavicon(url: string, get: HttpGet, cache: FaviconCach
   cache.pending.add(url)
 
   try {
-    const result = await fetchOnce(url, get)
+    const result = await fetchOnce(url, get, 5000)
     cache.set(url, result)
     return result
   } catch {
@@ -208,8 +213,9 @@ export async function fetchFavicon(url: string, get: HttpGet, cache: FaviconCach
   }
 }
 
-async function fetchOnce(url: string, getter: HttpGet): Promise<string | null> {
-  const resp = await getter(url, { timeoutMs: 5000, maxBytes: 65536 })
+async function fetchOnce(url: string, getter: HttpGet, budget: number): Promise<string | null> {
+  const t0 = Date.now()
+  const resp = await getter(url, { timeoutMs: budget, maxBytes: 65536 })
 
   // Handle redirects (301, 302, 303, 307, 308)
   if ([301, 302, 303, 307, 308].includes(resp.status)) {
@@ -223,8 +229,11 @@ async function fetchOnce(url: string, getter: HttpGet): Promise<string | null> {
     }
     // Only follow if https:
     if (redirectUrl.protocol !== 'https:') return null
+    // Calculate remaining budget (at least 1)
+    const elapsed = Date.now() - t0
+    const remaining = Math.max(1, budget - elapsed)
     // Follow once
-    const resp2 = await getter(redirectUrl.href, { timeoutMs: 5000, maxBytes: 65536 })
+    const resp2 = await getter(redirectUrl.href, { timeoutMs: remaining, maxBytes: 65536 })
     // Any further redirect gives null
     if ([301, 302, 303, 307, 308].includes(resp2.status)) return null
     return processResponse(resp2)
@@ -246,6 +255,94 @@ function processResponse(resp: { status: number; contentType: string | null; bod
 }
 
 /**
+ * Creates an HTTP getter using the given `get` function.
+ * The only option sent is the timeout, nothing else.
+ */
+export function makeHttpsGet(getFn: typeof get): HttpGet {
+  return (url, opts) => {
+    return new Promise((resolve, reject) => {
+      let destroyed = false
+      let settled = false
+      let totalBytes = 0
+      const chunks: Buffer[] = []
+      let deadlineTimer: ReturnType<typeof setTimeout> | null = null
+
+      const doReject = (err: Error): void => {
+        if (settled) return
+        settled = true
+        if (deadlineTimer !== null) {
+          clearTimeout(deadlineTimer)
+          deadlineTimer = null
+        }
+        if (!destroyed) {
+          destroyed = true
+          req.destroy()
+        }
+        reject(err)
+      }
+
+      const doResolve = (result: { status: number; location: string | null; contentType: string | null; body: Buffer }): void => {
+        if (settled) return
+        settled = true
+        if (deadlineTimer !== null) {
+          clearTimeout(deadlineTimer)
+          deadlineTimer = null
+        }
+        resolve(result)
+      }
+
+      // Overall deadline timer
+      deadlineTimer = setTimeout(() => {
+        doReject(new Error('deadline exceeded'))
+      }, opts.timeoutMs)
+
+      const req = getFn(url, { timeout: opts.timeoutMs }, (res) => {
+        const status = res.statusCode ?? 0
+        const location = res.headers.location ?? null
+        const contentType = res.headers['content-type'] ?? null
+
+        res.on('data', (chunk: Buffer) => {
+          if (settled) return
+          totalBytes += chunk.length
+          if (totalBytes > opts.maxBytes) {
+            doReject(new Error('exceeded max bytes'))
+            return
+          }
+          chunks.push(chunk)
+        })
+
+        res.on('end', () => {
+          doResolve({ status, location, contentType, body: Buffer.concat(chunks) })
+        })
+
+        res.on('error', (err) => {
+          doReject(err)
+        })
+
+        res.on('aborted', () => {
+          doReject(new Error('response aborted'))
+        })
+
+        res.on('close', () => {
+          // close after end is fine, but close before settle means incomplete
+          if (!settled) {
+            doReject(new Error('response closed before end'))
+          }
+        })
+      })
+
+      req.on('timeout', () => {
+        doReject(new Error('timeout'))
+      })
+
+      req.on('error', (err) => {
+        doReject(err)
+      })
+    })
+  }
+}
+
+/**
  * The real HTTP getter using node:https.
  * Sends no headers option and no agent.
  * Destroys the request on timeout and when more than maxBytes arrive.
@@ -254,84 +351,4 @@ function processResponse(resp: { status: number; contentType: string | null; bod
  * Never follows redirects itself (returns the status and location).
  * Has an overall deadline timer that calls doReject when the timeoutMs elapses.
  */
-export const httpsGet: HttpGet = (url, opts) => {
-  return new Promise((resolve, reject) => {
-    let destroyed = false
-    let settled = false
-    let totalBytes = 0
-    const chunks: Buffer[] = []
-    let deadlineTimer: ReturnType<typeof setTimeout> | null = null
-
-    const doReject = (err: Error): void => {
-      if (settled) return
-      settled = true
-      if (deadlineTimer !== null) {
-        clearTimeout(deadlineTimer)
-        deadlineTimer = null
-      }
-      if (!destroyed) {
-        destroyed = true
-        req.destroy()
-      }
-      reject(err)
-    }
-
-    const doResolve = (result: { status: number; location: string | null; contentType: string | null; body: Buffer }): void => {
-      if (settled) return
-      settled = true
-      if (deadlineTimer !== null) {
-        clearTimeout(deadlineTimer)
-        deadlineTimer = null
-      }
-      resolve(result)
-    }
-
-    // Overall deadline timer
-    deadlineTimer = setTimeout(() => {
-      doReject(new Error('deadline exceeded'))
-    }, opts.timeoutMs)
-
-    const req = get(url, { timeout: opts.timeoutMs }, (res) => {
-      const status = res.statusCode ?? 0
-      const location = res.headers.location ?? null
-      const contentType = res.headers['content-type'] ?? null
-
-      res.on('data', (chunk: Buffer) => {
-        if (settled) return
-        totalBytes += chunk.length
-        if (totalBytes > opts.maxBytes) {
-          doReject(new Error('exceeded max bytes'))
-          return
-        }
-        chunks.push(chunk)
-      })
-
-      res.on('end', () => {
-        doResolve({ status, location, contentType, body: Buffer.concat(chunks) })
-      })
-
-      res.on('error', (err) => {
-        doReject(err)
-      })
-
-      res.on('aborted', () => {
-        doReject(new Error('response aborted'))
-      })
-
-      res.on('close', () => {
-        // close after end is fine, but close before settle means incomplete
-        if (!settled) {
-          doReject(new Error('response closed before end'))
-        }
-      })
-    })
-
-    req.on('timeout', () => {
-      doReject(new Error('timeout'))
-    })
-
-    req.on('error', (err) => {
-      doReject(err)
-    })
-  })
-}
+export const httpsGet: HttpGet = makeHttpsGet(get)
