@@ -120,7 +120,7 @@ export type FeedCard = {
   branch: string
   agent: string
   engine: string
-  at: number
+  at: number | null
   why: string | null
 }
 
@@ -155,7 +155,7 @@ export function feedCards(tree: Tree): FeedCard[] {
       }
       if (branch) break
     }
-    cards.push({ id: agent.id, type: 'waits for an answer', title, project, branch, agent: agent.title, engine: agent.agentType.toLowerCase(), at: agent.stateSince ?? 0, why: null })
+    cards.push({ id: agent.id, type: 'waits for an answer', title, project, branch, agent: agent.title, engine: agent.agentType.toLowerCase(), at: agent.stateSince ?? null, why: null })
   }
 
   // Stuck agents: stuck is set
@@ -184,7 +184,7 @@ export function feedCards(tree: Tree): FeedCard[] {
       }
       if (branch) break
     }
-    cards.push({ id: agent.id, type: 'needs a look', title, project, branch, agent: agent.title, engine: agent.agentType.toLowerCase(), at: agent.stateSince ?? 0, why: stuckText(agent.stuck) })
+    cards.push({ id: agent.id, type: 'needs a look', title, project, branch, agent: agent.title, engine: agent.agentType.toLowerCase(), at: agent.stateSince ?? null, why: stuckText(agent.stuck) })
   }
 
   return cards
@@ -213,7 +213,7 @@ export function feedHtml(cards: FeedCard[], digest: Digest | null, entries: Toda
     const fromChip = `<span class="c-from">${icon(card.engine)}<b>${esc(card.agent)}</b><span>this computer</span></span>`
     const whyHtml = card.why ? `<p class="c-note">${esc(card.why)}</p>` : ''
     parts.push(`<article class="card needs">
-<header class="c-top"><span class="c-type ${typeClass}">${esc(card.type)}</span><span>${esc(card.project)} \u00b7 ${esc(card.branch)}</span>${fromChip}<time class="c-at">${formatTime(card.at)}</time></header>
+<header class="c-top"><span class="c-type ${typeClass}">${esc(card.type)}</span><span>${esc(card.project)} \u00b7 ${esc(card.branch)}</span>${fromChip}${card.at === null ? '' : `<time class="c-at">${formatTime(card.at)}</time>`}</header>
 <h3 class="c-title">${esc(card.title)}</h3>${whyHtml}
 </article>`)
   }
