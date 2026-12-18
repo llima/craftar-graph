@@ -298,7 +298,16 @@ export function buildTree(input: {
   // Parent getter for cycle detection
   const getParent = (id: string): string | null => byPaneKey.get(id)?.parentId ?? null
 
-  // Phase 1: Resolve parentPaneKey (source: orca)
+  // Terminals that worker-list names as workers of a local dispatch (no coordinatedFrom). Such a dispatch
+  // reaches the tree through parentPaneKey: Orca fills coordinatedFrom only with a paired peer's home label.
+  const dispatchedHandles = new Set<string>()
+  for (const d of input.dispatches) {
+    if (d.coordinatedFrom) continue
+    if (d.agentTerminalHandle) dispatchedHandles.add(d.agentTerminalHandle)
+    if (d.resource?.terminalHandle) dispatchedHandles.add(d.resource.terminalHandle)
+  }
+
+  // Phase 1: Resolve parentPaneKey (source: orca; orchestration when worker-list names the child)
   for (const agent of agents) {
     if (!agent.parentPaneKey) continue
     if (agent.parentPaneKey.startsWith('peer:')) continue
@@ -306,8 +315,12 @@ export function buildTree(input: {
     if (!parent || parent === agent) continue
     if (createsCycle(agent.id, parent.id, getParent)) continue
     agent.parentId = parent.id
-    agent.source = 'orca'
-    agent.role = 'child'
+    if (agent.address && dispatchedHandles.has(agent.address)) {
+      agent.source = 'orchestration'
+    } else {
+      agent.source = 'orca'
+      agent.role = 'child'
+    }
   }
 
   // Phase 2: Resolve orchestration worker-list (source: orchestration)

@@ -97,7 +97,7 @@ export type TreeAgent = {
   id: string                 // the paneKey
   handle: string | null      // the address (term_...)
   orcaSessionId: string | null // the session id from Orca's history API
-  role: 'coordinator' | 'agent' | 'child'   // coordinator: has children by orchestration or craftar run; child: under its parent by parentPaneKey; else agent
+  role: 'coordinator' | 'agent' | 'child'   // coordinator: has children by orchestration or craftar run; child: under its parent by parentPaneKey, unless worker-list names it as a local dispatch's worker; else agent
   agentType: string
   shellLabel: string
   state: NodeState
