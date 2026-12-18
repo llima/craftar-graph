@@ -232,7 +232,7 @@ function DirectionSection(props: { direction: Direction; collapsed: Record<strin
         onChange={(open: boolean) => onToggle('section:direction', open)}
       >
         <Stack gap="sm">
-          <Callout tone="warning">{direction.error}</Callout>
+          <Callout tone="warning" title={t('cg.callout.direction')}>{direction.error}</Callout>
         </Stack>
       </Collapsible>
     )
@@ -394,7 +394,7 @@ function AccountSection(props: {
         onChange={(open: boolean) => onToggle('section:account', open)}
       >
         <Stack gap="sm">
-          <Callout tone="warning">{accounts.error}</Callout>
+          <Callout tone="warning" title={t('cg.callout.account')}>{accounts.error}</Callout>
         </Stack>
       </Collapsible>
     )
@@ -513,7 +513,7 @@ function CleanupSection(props: {
         onChange={handleChange}
       >
         <Stack gap="sm">
-          <Callout tone="warning">{cleanup.error}</Callout>
+          <Callout tone="warning" title={t('cg.callout.cleanup')}>{cleanup.error}</Callout>
         </Stack>
       </Collapsible>
     )
@@ -600,7 +600,7 @@ export default function Panel() {
   if (snapshot?.error) {
     return (
       <Stack gap="md">
-        <Callout tone="warning">{snapshot.error}</Callout>
+        <Callout tone="warning" title={t('cg.callout.snapshot')}>{snapshot.error}</Callout>
       </Stack>
     )
   }

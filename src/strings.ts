@@ -139,6 +139,13 @@ export const STRINGS: Record<string, string> = {
   // Antigravity
   'cg.agy.unread': 'An Antigravity conversation could not be read',
 
+  // Callout titles
+  'cg.callout.direction': 'Plan not shown',
+  'cg.callout.cost': 'Cost not available',
+  'cg.callout.account': 'Accounts not available',
+  'cg.callout.cleanup': 'Cleanup not available',
+  'cg.callout.snapshot': 'Orca not readable',
+
   // CLI error messages
   'cg.cli.notFound': 'Orca CLI not found',
   'cg.git.notFound': 'git not found',
