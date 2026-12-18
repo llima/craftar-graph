@@ -212,7 +212,7 @@ export function feedHtml(cards: FeedCard[], digest: Digest | null, entries: Toda
   const parts: string[] = []
 
   // Waiting for you section
-  parts.push(`<div class="sec">Waiting for you <span class="n">${cards.length}</span></div>`)
+  parts.push(`<div class="sec">Waiting for you <span class="n">${cards.filter((c) => c.type === 'waits for an answer').length}</span></div>`)
   for (const card of cards) {
     const typeClass = card.type === 'waits for an answer' ? 'attn' : 'attn'
     // Build the from chip: icon + agent name + "this computer"
