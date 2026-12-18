@@ -12,6 +12,9 @@ import {
   Tree,
   KeyValue,
   Stack,
+  Text,
+  List,
+  ListItem,
   type PanelContext,
 } from 'orca'
 import type { Tree as TreeModel } from './types'
@@ -145,13 +148,14 @@ function DirectionSection(props: { direction: Direction; collapsed: Record<strin
     )
   }
 
-  const items: Array<{ label: string; value: string }> = []
+  const kvItems: Array<{ label: string; value: string }> = []
+  const textLines: string[] = []
   for (const plan of direction.plans) {
     if (plan.goal) {
-      items.push({ label: plan.title || plan.file, value: plan.goal })
+      kvItems.push({ label: plan.title || plan.file, value: plan.goal })
     }
     for (const item of plan.items.slice(0, 10)) {
-      items.push({ label: '', value: item })
+      textLines.push(item)
     }
   }
 
@@ -162,7 +166,14 @@ function DirectionSection(props: { direction: Direction; collapsed: Record<strin
       onChange={(open: boolean) => onToggle('section:direction', open)}
     >
       <Stack gap="sm">
-        <KeyValue items={items} />
+        {kvItems.length > 0 && <KeyValue items={kvItems} />}
+        {textLines.length > 0 && (
+          <List>
+            {textLines.map((line, i) => (
+              <ListItem key={i} title={line} />
+            ))}
+          </List>
+        )}
       </Stack>
     </Collapsible>
   )
@@ -301,16 +312,17 @@ function AccountSection(props: {
     )
   }
 
-  const items: Array<{ label: string; value: string }> = []
+  const kvItems: Array<{ label: string; value: string }> = []
+  const textLines: string[] = []
   for (const a of accounts.list) {
     // Label with active status
     const activeText = a.active ? 'active' : 'inactive'
-    items.push({ label: a.label, value: activeText })
+    kvItems.push({ label: a.label, value: activeText })
     // Windows
     for (const w of a.windows) {
       const left = 100 - w.used
       const reset = formatResetTime(w.resetsAt, now)
-      items.push({ label: '', value: `${w.label}: ${left}% left${reset ? `, resets ${reset}` : ''}` })
+      textLines.push(`${w.label}: ${left}% left${reset ? `, resets ${reset}` : ''}`)
     }
     // Forecast if available
     if (accounts.forecast) {
@@ -318,7 +330,7 @@ function AccountSection(props: {
       if (row) {
         const wf = row.windows[row.main]
         const ft = forecastText(wf, now)
-        if (ft) items.push({ label: '', value: ft })
+        if (ft) textLines.push(ft)
       }
     }
   }
@@ -330,7 +342,10 @@ function AccountSection(props: {
       onChange={(open: boolean) => onToggle('section:account', open)}
     >
       <Stack gap="sm">
-        <KeyValue items={items} />
+        {kvItems.length > 0 && <KeyValue items={kvItems} />}
+        {textLines.map((line, i) => (
+          <Text key={i}>{line}</Text>
+        ))}
       </Stack>
     </Collapsible>
   )
@@ -433,8 +448,6 @@ function CleanupSection(props: {
     items.push({ label: r.name, value: reason })
   }
 
-  items.push({ label: '', value: 'Removes nothing: remove a workspace in Orca yourself.' })
-
   return (
     <Collapsible
       title="Cleanup"
@@ -442,7 +455,8 @@ function CleanupSection(props: {
       onChange={handleChange}
     >
       <Stack gap="sm">
-        <KeyValue items={items} />
+        {items.length > 0 && <KeyValue items={items} />}
+        <Text muted>Removes nothing: remove a workspace in Orca yourself.</Text>
       </Stack>
     </Collapsible>
   )

@@ -4,6 +4,9 @@
 import { defineCheck } from 'orca/testing'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 import { buildTree } from './model'
+import { collectAccounts } from './accounts'
+
+const T0 = Date.now()
 
 // Acme scenario: a craftar run coordinator with two agents, one waiting,
 // one child Kiro agent by parentPaneKey, one agent with two subagents,
@@ -55,16 +58,23 @@ const emptyTree = buildTree({
   runs: [],
 })
 
+// Acme accounts with two windows (session and week)
+const acmeAccounts = collectAccounts({
+  claude: { activeAccountId: 'acc-1', accounts: [{ id: 'acc-1', email: 'ops@acme.example', planType: 'max_5x' }] },
+  rateLimits: { claude: { provider: 'claude', session: { usedPercent: 36, windowMinutes: 300, resetsAt: T0 + 3 * 3600_000 }, weekly: { usedPercent: 11, windowMinutes: 10080, resetsAt: T0 + 5 * 86400_000 }, updatedAt: T0, error: null, status: 'ok', planType: 'max_5x' } },
+})
+
 export default defineCheck({
   acme: {
     requests: {
       'graph.snapshot': () => ({
         tree: acmeTree,
-        at: Date.now(),
+        at: T0,
         error: null,
-        direction: { path: '/home/acme/plan.md', plans: [{ file: 'plan.md', title: 'Ship acme', goal: 'Ship acme portal', items: ['Write tests', 'Fix bugs'], updatedAt: Date.now() }], error: null },
+        direction: { path: '/home/acme/plan.md', plans: [{ file: 'plan.md', title: 'Ship acme', goal: 'Ship acme portal', items: ['Write tests', 'Fix bugs'], updatedAt: T0 }], error: null },
         cost: { workspaces: [{ id: 'ws:wt1', kind: 'workspace', label: 'acme portal main', project: 'acme-portal', tokens: 500000, sessions: 2, workers: 0, workspaces: ['main'], agentId: null }], tasks: [], price: null, money: {}, error: null },
-        tokensToday: { total: 150000, since: Date.now() - 3600000 },
+        tokensToday: { total: 150000, since: T0 - 3600000 },
+        accounts: { list: acmeAccounts, forecast: null, error: null },
       }),
       'graph.collapsed.get': () => ({}),
       'graph.collapsed.set': () => ({ ok: true }),
@@ -72,7 +82,7 @@ export default defineCheck({
   },
   empty: {
     requests: {
-      'graph.snapshot': () => ({ tree: emptyTree, at: Date.now(), error: null }),
+      'graph.snapshot': () => ({ tree: emptyTree, at: T0, error: null }),
       'graph.collapsed.get': () => ({}),
       'graph.collapsed.set': () => ({ ok: true }),
     },
