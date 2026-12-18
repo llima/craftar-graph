@@ -1,0 +1,59 @@
+import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
+import * as main from './worker'
+import { removeTempDirs } from '../test-support/tmp'
+import { agent, terminal, worktree } from '../test-support/fixtures/acme'
+
+main.setAntigravityForTests({ open: null })
+
+const calls: string[][] = []
+main.setCliRunnerForTests(async (args) => {
+  calls.push(args)
+  const key = `${args[0]} ${args[1]}`
+  if (key === 'worktree ps') return { worktrees: [worktree({ agents: [
+    agent({ paneKey: 'tA:l', address: 'term_a', taskTitle: 'Build acme' }),
+    agent({ paneKey: 'tE:l', address: 'term_e', taskTitle: 'Empty type acme', agentType: '' }),
+    agent({ paneKey: 'tK:l', address: 'term_k', taskTitle: 'Capital type acme', agentType: 'Unknown' }),
+  ] })] }
+  if (key === 'terminal list') return { terminals: [terminal('term_a', 'tA', 'l'), terminal('term_e', 'tE', 'l'), terminal('term_k', 'tK', 'l')] }
+  if (key === 'orchestration worker-list') return { workers: [] }
+  if (key === 'account list') return { claude: { accounts: [], activeAccountId: null }, rateLimits: {} }
+  if (key === 'agent send' || key === 'terminal send') return { accepted: true }
+  throw new Error(`unexpected ${key}`)
+})
+afterEach(async () => { calls.length = 0; await removeTempDirs() })
+
+function host() {
+  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: '', refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } })
+}
+const sends = () => calls.filter((a) => a[1] === 'send')
+const TEXT = 'Keep the acme route one more release'
+
+async function ready() {
+  const w = await mountWorker(main, { host: host() })
+  await w.request('graph.snapshot', { fresh: true })
+  calls.length = 0
+  return w
+}
+
+test('G14: a terminal with an empty or differently written unknown type is not a recognized agent', async () => {
+  const w = await ready()
+  for (const id of ['tE:l', 'tK:l']) {
+    const r = (await w.request('graph.chat.send', { id, text: TEXT })) as { ok: boolean; message?: string }
+    assert.equal(r.ok, false, id)
+    assert.match(r.message ?? '', /Open in Orca/)
+  }
+  assert.deepEqual(sends(), [])
+  await w.deactivate()
+})
+
+test('G14: a send whose shown session is no longer the card\'s sends nothing; the same one sends to the tree\'s', async () => {
+  const w = await ready()
+  const moved = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT, shown: 'term_old' })) as { ok: boolean; message?: string }
+  assert.equal(moved.ok, false)
+  assert.ok(!(moved.message ?? '').includes(TEXT))
+  assert.deepEqual(sends(), [])
+  const same = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT, shown: 'term_a' })) as { ok: boolean }
+  assert.equal(same.ok, true)
+  assert.deepEqual(sends(), [['terminal', 'send', '--terminal', 'term_a', '--text', TEXT, '--enter']])
+  await w.deactivate()
+})

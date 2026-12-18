@@ -169,6 +169,7 @@ export const STRINGS: Record<string, string> = {
   'cg.chat.tooLong': 'The message is longer than 4000 characters.',
   'cg.chat.control': 'The message holds control characters. Remove them and send again.',
   'cg.chat.dash': 'A message cannot start with "-": Orca would read it as an option.',
+  'cg.chat.moved': 'This card now shows another session. Read it again before sending.',
   'cg.chat.notRecognized': 'Orca does not see a running agent in this terminal. Use Open in Orca.',
   'cg.chat.busy': 'A message to this session is still being sent.',
   'cg.chat.notConfirmed': 'Not confirmed. Check the session in Orca before sending again.',

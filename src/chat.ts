@@ -19,16 +19,22 @@ export type ChatCard = {
   kind: 'chat' | 'terminal'
   /** The card of a bot on the Canvas: the drawer sends as for any card, with no Open in Orca. */
   bot?: boolean
+  /** The address the card's agent is reached at (term_ or orca_session_id:); null when Orca gives none. */
+  handle?: string | null
 }
 
+/** An agent type Orca gave no name for: empty, or unknown in any case. */
+export const isUnknownEngine = (engine: string | null | undefined): boolean =>
+  !engine || engine.trim() === '' || engine.trim().toLowerCase() === 'unknown'
+
 /**
- * What a drawer offers for a card. Send: always, but a terminal Orca does not see as an agent (engine unknown), which
- * the worker refuses. Open in Orca: a terminal agent's card only, never a bot's.
+ * What a drawer offers for a card. Send: not for a card with no address, nor a terminal Orca does not see as an agent
+ * (engine empty or unknown), which the worker refuses too. Open in Orca: a terminal agent's card only, never a bot's.
  */
 export function drawerActions(card: ChatCard): { send: boolean; openInOrca: boolean } {
   const terminal = card.kind === 'terminal'
   return {
-    send: !(terminal && card.engine === 'unknown'),
+    send: card.handle !== null && !(terminal && isUnknownEngine(card.engine)),
     openInOrca: terminal && !card.bot,
   }
 }

@@ -48,7 +48,7 @@ import { fileURLToPath } from 'node:url'
 import { newTodayMemory, noteStates, buildDigest, todayEntries, type TodayMemory, type Digest, type TodayEntry } from './today'
 import { t } from './i18n'
 import { readRepoIcons, readBots, readBotAvatar, fetchFavicon, newAvatarCache, newFaviconCache, httpsGet, type RepoRow, type BotRow, type AvatarCache, type FaviconCache, type HttpGet } from './canvas-extras'
-import type { ConversationSource } from './chat'
+import { isUnknownEngine, type ConversationSource } from './chat'
 
 export const COLLAPSED_KEY = 'collapsed'
 
@@ -602,7 +602,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         role: m.role,
         text: maskSecrets(m.text),
         ...(m.name !== undefined ? { name: maskSecrets(m.name) } : {}),
-        ...(m.state !== undefined ? { state: m.state } : {}),
+        ...(m.state !== undefined ? { state: maskSecrets(String(m.state)) } : {}),
       }))
 
       return { ok: true, at: conv.at, messages }
@@ -651,9 +651,15 @@ export default function activate(orca: OrcaWorkerApi): void {
         return { ok: false, message: t('cg.worker.agentNotFound') }
       }
 
-      // A terminal agent whose agentType is 'unknown' is not recognized
-      if (isTerminal && agent.agentType === 'unknown') {
+      // A terminal agent whose agentType is empty or unknown is not recognized
+      if (isTerminal && isUnknownEngine(agent.agentType)) {
         return { ok: false, message: t('cg.chat.notRecognized') }
+      }
+
+      // The drawer names the session it shows; a card whose agent moved to another session sends nothing.
+      // The target is still the tree's, never the input's.
+      if (inp.shown !== undefined && inp.shown !== handle) {
+        return { ok: false, message: t('cg.chat.moved') }
       }
 
       // One send in flight per agent id
