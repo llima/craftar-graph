@@ -112,7 +112,7 @@ export function startApp(orca: OrcaFrameApi): void {
 
   function renderSnapshot(s: CanvasSnapshot): void {
     snapshot = s
-    const layout = layoutCanvas(s.tree, s.logs)
+    const layout = layoutCanvas(s.tree, s.logs, s.extras)
     worldW = layout.width
     worldH = layout.height
 
@@ -292,10 +292,12 @@ export function startApp(orca: OrcaFrameApi): void {
         drag.node.classList.add('sel')
         selectedId = id
 
-        // Open drawer
-        const agent = snapshot.tree.agents[id]
-        if (agent) {
-          drawer.open(cardOf(snapshot.tree, agent))
+        // Open drawer for agents, but not for bot: cards
+        if (!id.startsWith('bot:')) {
+          const agent = snapshot.tree.agents[id]
+          if (agent) {
+            drawer.open(cardOf(snapshot.tree, agent))
+          }
         }
       }
     }

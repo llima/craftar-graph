@@ -23,14 +23,28 @@ const LABEL: Record<string, string> = {
   needs: 'needs you',
   waits: 'waits for workers',
   done: 'finished',
+  paused: 'paused',
 }
 
 /** Format a number as short: 41.2M, 3.1B, etc. */
-function short(n: number): string {
+export function short(n: number): string {
   if (n >= 1e9) return (n / 1e9).toFixed(1) + 'B'
   if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M'
   if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K'
   return String(n)
+}
+
+/** Format age in short form: "9 min", "2 h", "1 d" */
+function shortAge(since: number | null): string {
+  if (since === null) return ''
+  const ms = Date.now() - since
+  if (ms < 60_000) return 'now'
+  const min = Math.floor(ms / 60_000)
+  if (min < 60) return `${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `${h} h`
+  const d = Math.floor(h / 24)
+  return `${d} d`
 }
 
 export function lineHtml(line: LogLine): string {
@@ -64,7 +78,7 @@ export function cardHtml(node: CanvasNode): string {
   const stateClass = look === 'needs' ? 's-needs' : look === 'waits' ? 's-waits' : look === 'done' ? 's-done' : 's-working'
   const needsClass = look === 'needs' ? ' needs' : ''
   const workerClass = node.size === 'worker' ? ` worker e-${esc(c.engine)}` : ''
-  const sizeClass = node.size === 'worker' ? ' z-worker' : ' z-agent'
+  const sizeClass = node.size === 'worker' ? ' z-worker' : node.size === 'bot' ? ' z-bot' : ' z-agent'
 
   const wof = node.workerOf
     ? `<div class="wof"><span>\u21b3 worker of ${esc(node.workerOf)}</span><span class="weng">${esc(engineName(c.engine))}</span></div>`
@@ -80,10 +94,39 @@ export function cardHtml(node: CanvasNode): string {
 
   const logHtml = node.log.map(lineHtml).join('')
 
+  // Icon: avatar for bots, or for bots without avatar a letter avatar, else engine icon
+  let iconHtml: string
+  if (node.avatar) {
+    iconHtml = `<img class="sicon bota" src="${esc(node.avatar)}" alt="" title="${esc(c.name)}">`
+  } else if (node.size === 'bot') {
+    // Letter avatar for bots without avatar
+    const letter = c.name.charAt(0).toUpperCase()
+    iconHtml = `<span class="sicon bota letters">${esc(letter)}</span>`
+  } else {
+    iconHtml = icon(c.engine)
+  }
+
+  // State label: show 'paused' for paused bots
+  const stateLabel = node.paused ? LABEL.paused : (LABEL[look] || look)
+
+  // Foot: left, ws, host, tok, age
+  const foot = node.foot
+  let footHtml = ''
+  if (foot) {
+    const footParts: string[] = []
+    if (foot.left) footParts.push(`<span>${esc(foot.left)}</span>`)
+    if (foot.ws) footParts.push(`<span class="ws">${esc(foot.ws)}</span>`)
+    footParts.push(`<span class="host">${esc(foot.host)}</span>`)
+    if (foot.tok !== null) footParts.push(`<span class="tok">${esc(short(foot.tok))}</span>`)
+    if (foot.age !== null) footParts.push(`<span>${esc(shortAge(foot.age))}</span>`)
+    footHtml = `<div class="nmeta">${footParts.join('')}</div>`
+  }
+
   return `<div class="node ${stateClass}${needsClass}${workerClass}${sizeClass}" data-id="${esc(c.id)}" style="left:${node.x}px;top:${node.y}px">
-${wof}<div class="ntop">${icon(c.engine)}<div class="ntitle" title="${esc(c.name)}">${esc(c.name)}</div></div>
-<div class="nsub"><span class="mark"></span><span class="state">${esc(LABEL[look] || look)}</span>${node.what ? `<span class="what" title="${esc(node.what)}">${esc(node.what)}</span>` : ''}</div>
+${wof}<div class="ntop">${iconHtml}<div class="ntitle" title="${esc(c.name)}">${esc(c.name)}</div></div>
+<div class="nsub"><span class="mark"></span><span class="state">${esc(stateLabel)}</span>${node.what ? `<span class="what" title="${esc(node.what)}">${esc(node.what)}</span>` : ''}</div>
 ${subsHtml}<div class="nlog">${logHtml}</div>
+${footHtml}
 </div>`
 }
 
@@ -97,14 +140,18 @@ function strip(agents: [string, Look][]): string {
   return `<span class="strip">${shown}${agents.length > 4 ? `<span class="more">+${agents.length - 4}</span>` : ''}</span>`
 }
 
-function projIcon(name: string): string {
-  // Use first two letters as the icon
-  const letters = name.slice(0, 2).toUpperCase()
-  // Pick a color based on the name hash
-  const hash = name.split('').reduce((h, c) => ((h << 5) - h + c.charCodeAt(0)) | 0, 0)
-  const colors = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4']
-  const color = colors[Math.abs(hash) % colors.length]
-  return `<span class="picon letters" style="background:${color}">${esc(letters)}</span>`
+function projIcon(name: string, icon?: { color: string | null; src: string | null } | null): string {
+  // If we have a src (image), show it
+  if (icon?.src) {
+    return `<span class="picon"><img src="${esc(icon.src)}" alt=""></span>`
+  }
+  // If we have a color but no image, show letters with that color
+  if (icon?.color) {
+    const letter = name.charAt(0).toUpperCase()
+    return `<span class="picon letters" style="background:${esc(icon.color)}">${esc(letter)}</span>`
+  }
+  // No icon or color: return empty (name only)
+  return ''
 }
 
 export function regionHtml(region: Region): string {
@@ -113,8 +160,9 @@ export function regionHtml(region: Region): string {
     let metaHtml = esc(region.meta ?? '')
     // If meta contains "N need you", wrap it in attn span
     metaHtml = metaHtml.replace(/(\d+) need you/, '<span class="attn">$1 need you</span>')
+    const iconHtml = projIcon(region.name ?? '', region.icon)
     return `<div class="region project" data-frame="${esc(region.id)}" style="left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px">
-<div class="rhead">${projIcon(region.name ?? '')}<span class="rname">${esc(region.name ?? '')}</span><span class="rmeta">${metaHtml}</span></div>
+<div class="rhead">${iconHtml}<span class="rname">${esc(region.name ?? '')}</span><span class="rmeta">${metaHtml}</span></div>
 </div>`
   }
 
@@ -133,6 +181,12 @@ export function regionHtml(region: Region): string {
     const itemsHtml = items.map((item) => `<span class="idlec" title="${esc(item.branch)}">${BELL}<b>${esc(item.branch)}</b></span>`).join('')
     return `<div class="idlerow" data-frame="${esc(region.id)}" style="left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px">
 <span class="idlel">No activity \u00b7 ${items.length}</span>${itemsHtml}
+</div>`
+  }
+
+  if (region.kind === 'bots') {
+    return `<div class="region bots" data-frame="${esc(region.id)}" style="left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px">
+<div class="rhead"><span class="rname">${esc(region.name ?? 'Bots')}</span><span class="rmeta">${esc(region.meta ?? '')}</span></div>
 </div>`
   }
 
