@@ -585,11 +585,14 @@ export default function activate(orca: OrcaWorkerApi): void {
         return { ok: false, message: t('cg.worker.agentNotFound') }
       }
 
+      // What the Canvas console already read, in memory (a test may put its own source in its place)
+      const source: ConversationSource = conversations ?? consoles
+
       // Prioritize the session once
-      conversations?.prioritize(agent.orcaSessionId)
+      source.prioritize(agent.orcaSessionId)
 
       // Get the conversation from memory
-      const conv = conversations?.conversationOf(agent.orcaSessionId)
+      const conv = source.conversationOf(agent.orcaSessionId)
       if (!conv) {
         return { ok: true, at: null, messages: [] }
       }
