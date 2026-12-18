@@ -434,12 +434,14 @@ export default function activate(orca: OrcaWorkerApi): void {
     orca.panels.handle('graph.collapsed.set', async (input) => {
       const inp = input as { sections?: Record<string, boolean> } | undefined
       const sections = inp?.sections ?? {}
-      // Keep only string keys of at most 100 chars with boolean values, at most 200 keys
+      // Keep only section keys (section:<name>) with boolean values, at most 200 keys
       const result: Record<string, boolean> = {}
       let count = 0
       for (const [key, value] of Object.entries(sections)) {
         if (typeof key !== 'string' || key.length > 100) continue
         if (typeof value !== 'boolean') continue
+        // Criterion 14: storage holds only section keys matching ^section:[a-z]+$
+        if (!/^section:[a-z]+$/.test(key)) continue
         if (count >= 200) break
         result[key] = value
         count++

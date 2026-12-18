@@ -85,11 +85,13 @@ test('criterion 14: storage holds only the collapsed sections after a full refre
   acme()
   const w = await mountWorker(main, { host: host() })
   await w.request('graph.snapshot', { fresh: true })
-  await w.request('graph.collapsed.set', { sections: { 'project:acme-portal': true, direction: false, bad: 'x' } as never })
+  // Storage keeps only section keys matching ^section:[a-z]+$
+  await w.request('graph.collapsed.set', { sections: { 'section:cost': true, 'section:direction': false, 'project:acme-portal': true, 'wt:/home/acme': false, 'tA:l': true, bad: 'x' } as never })
   await w.request('graph.snapshot', { fresh: true })
   assert.deepEqual(Object.keys(w.host.data().storage), [main.COLLAPSED_KEY])
-  assert.deepEqual(w.host.data().storage[main.COLLAPSED_KEY], { 'project:acme-portal': true, direction: false })
-  assert.deepEqual(await w.request('graph.collapsed.get', {}), { 'project:acme-portal': true, direction: false })
+  // Only section keys are stored; project, worktree and agent keys are dropped
+  assert.deepEqual(w.host.data().storage[main.COLLAPSED_KEY], { 'section:cost': true, 'section:direction': false })
+  assert.deepEqual(await w.request('graph.collapsed.get', {}), { 'section:cost': true, 'section:direction': false })
   await w.deactivate()
 })
 
