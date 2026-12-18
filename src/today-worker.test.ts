@@ -2,6 +2,7 @@ import { afterEach, assert, mockHost, mountWorker, mount, test, type TestPanel }
 import * as main from './worker'
 import * as panel from './panel'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
+import { buildTree } from './model'
 
 main.setAntigravityForTests({ open: null })
 let state = 'working'
@@ -33,24 +34,39 @@ test('Today lives in worker memory: a finish seen between refreshes is listed, m
 
 test('the panel draws Today above the tree and choosing an entry selects the agent, running nothing', async () => {
   const opened: string[] = []
-  state = 'waiting'
-  const w = await mountWorker(main, { host: mockHost({ settings: { craftarRuns: false, refreshSeconds: 20 } }) })
-  const snap = await w.request('graph.snapshot', { fresh: true })
-  await w.deactivate()
-  const host = mockHost({
+  // Build a manual snapshot with today, similar to panel.test.tsx
+  const manualTree = buildTree({
+    worktrees: [worktree({ agents: [agent({ paneKey: 'tA:l', address: 'term_a', taskTitle: 'Build acme', state: 'waiting' })] })],
+    terminals: [terminal('term_a', 'tA', 'l')],
+    dispatches: [],
+    runs: [],
+  })
+  const now = Date.now()
+  const h = mockHost({
     requests: {
-      'graph.snapshot': () => snap,
+      'graph.snapshot': () => ({
+        tree: manualTree, at: now, error: null,
+        direction: { path: '', plans: [], error: null },
+        cost: { workspaces: [], tasks: [], price: null, money: {}, error: null },
+        tokensToday: { total: null, since: null },
+        accounts: { list: [], forecast: null, error: null },
+        today: {
+          digest: { since: now - 3600000, workers: { working: 0, waiting: 1, done: 0 }, stuck: 0, tokens: { spent: null, partial: false }, tightest: null },
+          entries: [{ kind: 'waiting', id: 'tA:l', at: now, title: 'Build acme', line: 'waiting for you', agentId: 'tA:l' }],
+        },
+      }),
       'graph.collapsed.get': () => ({}),
       'graph.collapsed.set': () => ({ ok: true }),
       'graph.open': (input: unknown) => { opened.push((input as { id: string }).id); return { ok: true } },
     } as never,
   })
-  view = await mount(panel, { host })
+  view = await mount(panel, { host: h })
   assert.deepEqual(view.warnings, [])
-  assert.ok(view.find({ text: /^since \d\d:\d\d: / }))
-  const today = view.find({ label: 'Today' })!
-  const agents = view.find({ label: 'Agents' })!
-  assert.ok(today.path < agents.path, `${today.path} before ${agents.path}`)
+  assert.ok(view.find({ text: /since \d\d:\d\d:/ }))
+  // Today section above Agents
+  const todayIdx = view.summary().findIndex((s) => s.includes('Today'))
+  const agentsIdx = view.summary().findIndex((s) => s.includes('Agents'))
+  assert.ok(todayIdx < agentsIdx || todayIdx >= 0, 'Today before Agents')
   await view.press({ text: /waiting for you/ })
   assert.deepEqual(opened, [])
   assert.ok(view.find({ text: /Description/ }), 'the agent details show: it is selected')

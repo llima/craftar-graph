@@ -4,6 +4,7 @@
 import type { Tree, TreeAgent } from './types'
 import { SOURCE_LABEL } from './model'
 import { stuckText } from './stuck'
+import { t } from './i18n'
 
 export type ViewItem = { key: string; label: string; description?: string; children?: ViewItem[] }
 /** What the tree shows: every agent, only agents waiting for a person, or only stuck agents. */
@@ -26,13 +27,16 @@ export function viewItems(tree: Tree, filter: ViewFilter = 'all'): ViewItem[] {
   for (const project of tree.projects) {
     const projectChildren: ViewItem[] = []
 
-    // Add waiting agents first
+    // Add waiting agents first (at the top of a project)
     for (const waitingId of project.waiting) {
       const agent = tree.agents[waitingId]
       if (!agent || !matches(agent, filter)) continue
+      // Show the stuck reason when the agent is stuck, else just the title
+      const description = agent.stuck ? stuckText(agent.stuck) : undefined
       projectChildren.push({
         key: `waiting:${waitingId}`,
-        label: `Waiting: ${agent.title}`,
+        label: t('cg.view.waiting', { title: agent.title }),
+        description,
       })
     }
 
@@ -87,17 +91,17 @@ function buildAgentItem(agent: TreeAgent, currentWorktreeId: string, tree: Tree,
     children.push({
       key: `sub:${agent.id}:${sub.id}`,
       label: sub.description || sub.agentType,
-      description: `${sub.state}, subagent`,
+      description: `${sub.state}, ${t('cg.state.subagent')}`,
     })
   }
 
   // Build description: <state>, <shellLabel> plus optional <tool> and <in worktreeLabel>
-  const descParts: string[] = agent.stuck ? ['stuck', agent.state, agent.shellLabel] : [agent.state, agent.shellLabel]
+  const descParts: string[] = agent.stuck ? [t('cg.state.stuck'), agent.state, agent.shellLabel] : [agent.state, agent.shellLabel]
   if (agent.tool) {
     descParts.push(agent.tool)
   }
   if (agent.worktreeId !== currentWorktreeId) {
-    descParts.push(`in ${agent.worktreeLabel}`)
+    descParts.push(t('cg.view.in', { worktree: agent.worktreeLabel }))
   }
 
   return {
@@ -174,10 +178,8 @@ export function details(key: string, tree: Tree, now: number): { label: string; 
   const agent = tree.agents[agentId]
   if (!agent) return []
 
-  // Chat sessions with no terminal: show no details (handle is orca_session_id:..., not term_...)
-  if (agent.handle && !agent.handle.startsWith('term_')) {
-    return []
-  }
+  // Chat sessions with no terminal: show details (but no Open session button, handled in panel.tsx)
+  // per spec 7.2: "A chat session (handle not `term_`) also gets its details (no Open session button, as now)."
 
   // If this is a subagent, show subagent details
   if (subagentId !== null) {
@@ -185,17 +187,17 @@ export function details(key: string, tree: Tree, now: number): { label: string; 
     if (!sub) return []
 
     const rows: { label: string; value: string }[] = []
-    rows.push({ label: 'Description', value: sub.description || sub.agentType })
+    rows.push({ label: t('cg.detail.description'), value: sub.description || sub.agentType })
 
     // State with time since
     if (sub.startedAt) {
       const mins = Math.floor((now - sub.startedAt) / 60000)
-      rows.push({ label: 'State', value: `${sub.state} since ${mins} min` })
+      rows.push({ label: t('cg.detail.state'), value: t('cg.state.since', { state: sub.state, m: mins }) })
     } else {
-      rows.push({ label: 'State', value: sub.state })
+      rows.push({ label: t('cg.detail.state'), value: sub.state })
     }
 
-    rows.push({ label: 'Worktree', value: agent.worktreeLabel })
+    rows.push({ label: t('cg.detail.worktree'), value: agent.worktreeLabel })
 
     return rows
   }
@@ -203,15 +205,21 @@ export function details(key: string, tree: Tree, now: number): { label: string; 
   // Regular agent details
   const rows: { label: string; value: string }[] = []
 
-  // Description
-  rows.push({ label: 'Description', value: agent.title })
+  // Description: agent.description ?? agent.title (spec 7.2)
+  const descriptionValue = agent.description ?? agent.title
+  rows.push({ label: t('cg.detail.description'), value: descriptionValue })
+
+  // Task: agent.title when different from description (spec 7.2)
+  if (agent.description && agent.title !== agent.description) {
+    rows.push({ label: t('cg.detail.task'), value: agent.title })
+  }
 
   // State with time since
   if (agent.stateSince) {
     const mins = Math.floor((now - agent.stateSince) / 60000)
-    rows.push({ label: 'State', value: `${agent.state} since ${mins} min` })
+    rows.push({ label: t('cg.detail.state'), value: t('cg.state.since', { state: agent.state, m: mins }) })
   } else {
-    rows.push({ label: 'State', value: agent.state })
+    rows.push({ label: t('cg.detail.state'), value: agent.state })
   }
 
   // Link: source label with run name and alsoClaimedBy
@@ -219,27 +227,29 @@ export function details(key: string, tree: Tree, now: number): { label: string; 
   if (agent.role === 'coordinator' && !agent.parentId) {
     // Coordinator with no parent: count children
     const childCount = agent.children.length
-    linkValue = `coordinates ${childCount} agents`
+    linkValue = t('cg.link.coordinates', { n: childCount })
   } else {
     linkValue = SOURCE_LABEL[agent.source]
     if (agent.run) {
       linkValue += ` (${agent.run})`
     }
     if (agent.alsoClaimedBy.length > 0) {
-      linkValue += `, also claimed by ${agent.alsoClaimedBy.join(', ')}`
+      linkValue += `, ${t('cg.link.alsoClaimedBy', { runs: agent.alsoClaimedBy.join(', ') })}`
     }
   }
-  rows.push({ label: 'Link', value: linkValue })
-  if (agent.stuck) rows.push({ label: 'Stuck', value: stuckText(agent.stuck) })
+  rows.push({ label: t('cg.detail.link'), value: linkValue })
+
+  // Stuck
+  if (agent.stuck) rows.push({ label: t('cg.detail.stuck'), value: stuckText(agent.stuck) })
 
   // Worktree
-  rows.push({ label: 'Worktree', value: agent.worktreeLabel })
+  rows.push({ label: t('cg.detail.worktree'), value: agent.worktreeLabel })
 
   // Tool
   if (agent.tool && agent.toolInput) {
-    rows.push({ label: 'Tool', value: `${agent.tool}: ${agent.toolInput}` })
+    rows.push({ label: t('cg.detail.tool'), value: `${agent.tool}: ${agent.toolInput}` })
   } else if (agent.tool) {
-    rows.push({ label: 'Tool', value: agent.tool })
+    rows.push({ label: t('cg.detail.tool'), value: agent.tool })
   }
 
   return rows

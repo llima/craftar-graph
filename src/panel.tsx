@@ -27,9 +27,9 @@ import type { ForecastView, ForecastRow, WindowForecast } from './forecast'
 import type { CleanupRow, CleanupKeep, CleanupMerge } from './cleanup'
 import type { Digest, TodayEntry } from './today'
 import { digestLine } from './today'
-import { CLEANUP_KEEP_TEXT, CLEANUP_MERGE_TEXT } from './cleanup'
 import { viewItems, openTarget, details, type ViewFilter } from './view'
 import { maskSecrets } from './console'
+import { t } from './i18n'
 
 type Snapshot = {
   tree: TreeModel
@@ -45,15 +45,18 @@ type Snapshot = {
 type CleanupScan = { rows: CleanupRow[]; at: number | null; error: string | null }
 
 const snapshotAtom = atom<Snapshot | null>(null)
-const collapsedAtom = atom<Record<string, boolean>>({})
+// Section collapsed state: only section:* keys, persisted to storage
+const sectionCollapsedAtom = atom<Record<string, boolean>>({})
+// Tree expanded state: projects, worktrees, and agents; in panel memory only, never stored
+const treeExpandedAtom = atom<Set<string>>(new Set())
 const selectedAtom = atom<string | null>(null)
 const cleanupAtom = atom<CleanupScan | null>(null)
 const cleanupLoadingAtom = atom<boolean>(false)
 const filterAtom = atom<ViewFilter>('all')
 const FILTER_OPTIONS = [
-  { value: 'All', label: 'All' },
-  { value: 'Waiting', label: 'Waiting' },
-  { value: 'Stuck', label: 'Stuck' },
+  { value: 'All', label: t('ab.filterAll') },
+  { value: 'Waiting', label: t('ab.filterNeeds') },
+  { value: 'Stuck', label: t('ab.filterStuck') },
 ] as const
 const FILTER_OF: Record<string, ViewFilter> = { All: 'all', Waiting: 'waiting', Stuck: 'stuck' }
 
@@ -76,7 +79,7 @@ async function loadSnapshot(): Promise<void> {
 async function loadCollapsed(): Promise<void> {
   try {
     const stored = (await plugin.request('graph.collapsed.get', {})) as Record<string, boolean>
-    set(collapsedAtom, stored)
+    set(sectionCollapsedAtom, stored)
   } catch {
     // Ignore errors loading collapsed state
   }
@@ -134,20 +137,23 @@ function TodaySection(props: {
   collapsed: Record<string, boolean>
   onToggle: (key: string, open: boolean) => void
   onSelect: (agentId: string) => void
+  onSelectWorktree: (key: string) => void
 }) {
-  const { today, collapsed, onToggle, onSelect } = props
+  const { today, collapsed, onToggle, onSelect, onSelectWorktree } = props
   // Today section is open by default
   const isOpen = collapsed['section:today'] !== true
 
   const handleEntryPress = (entry: TodayEntry) => {
     if (entry.agentId) {
       onSelect(entry.agentId)
+    } else if (entry.worktreeKey) {
+      onSelectWorktree(entry.worktreeKey)
     }
   }
 
   return (
     <Collapsible
-      title="Today"
+      title={t('cg.section.today')}
       open={isOpen}
       onChange={(open: boolean) => onToggle('section:today', open)}
     >
@@ -160,7 +166,7 @@ function TodaySection(props: {
                 key={entry.id}
                 title={entry.title}
                 description={entry.line}
-                onPress={entry.agentId ? () => handleEntryPress(entry) : undefined}
+                onPress={entry.agentId || entry.worktreeKey ? () => handleEntryPress(entry) : undefined}
               />
             ))}
           </List>
@@ -177,7 +183,7 @@ function DirectionSection(props: { direction: Direction; collapsed: Record<strin
   if (direction.error) {
     return (
       <Collapsible
-        title="Direction"
+        title={t('cg.section.direction')}
         open={isOpen}
         onChange={(open: boolean) => onToggle('section:direction', open)}
       >
@@ -191,12 +197,12 @@ function DirectionSection(props: { direction: Direction; collapsed: Record<strin
   if (direction.plans.length === 0) {
     return (
       <Collapsible
-        title="Direction"
+        title={t('cg.section.direction')}
         open={isOpen}
         onChange={(open: boolean) => onToggle('section:direction', open)}
       >
         <Stack gap="sm">
-          <EmptyState title="No plans found" icon="file-text" />
+          <EmptyState title={t('cg.empty.noPlans')} icon="file-text" />
         </Stack>
       </Collapsible>
     )
@@ -215,7 +221,7 @@ function DirectionSection(props: { direction: Direction; collapsed: Record<strin
 
   return (
     <Collapsible
-      title="Direction"
+      title={t('cg.section.direction')}
       open={isOpen}
       onChange={(open: boolean) => onToggle('section:direction', open)}
     >
@@ -240,7 +246,7 @@ function CostSection(props: { cost: CostView; tokensToday: { total: number | nul
   if (cost.error) {
     return (
       <Collapsible
-        title="Cost"
+        title={t('cg.section.cost')}
         open={isOpen}
         onChange={(open: boolean) => onToggle('section:cost', open)}
       >
@@ -258,7 +264,7 @@ function CostSection(props: { cost: CostView; tokensToday: { total: number | nul
     const value = cost.price
       ? `${formatTokens(tokensToday.total)} tokens`
       : formatTokens(tokensToday.total)
-    items.push({ label: 'Today', value })
+    items.push({ label: t('cg.section.today'), value })
   }
 
   // Workspaces
@@ -278,12 +284,12 @@ function CostSection(props: { cost: CostView; tokensToday: { total: number | nul
   if (items.length === 0) {
     return (
       <Collapsible
-        title="Cost"
+        title={t('cg.section.cost')}
         open={isOpen}
         onChange={(open: boolean) => onToggle('section:cost', open)}
       >
         <Stack gap="sm">
-          <EmptyState title="No token data" icon="gauge" />
+          <EmptyState title={t('cg.empty.noTokenData')} icon="gauge" />
         </Stack>
       </Collapsible>
     )
@@ -291,7 +297,7 @@ function CostSection(props: { cost: CostView; tokensToday: { total: number | nul
 
   return (
     <Collapsible
-      title="Cost"
+      title={t('cg.section.cost')}
       open={isOpen}
       onChange={(open: boolean) => onToggle('section:cost', open)}
     >
@@ -318,14 +324,14 @@ function formatResetTime(resetsAt: number | null, now: number): string {
 
 function forecastText(wf: WindowForecast, now: number): string | null {
   if (wf.exhaustAt === null) return null
-  if (wf.exhaustAt <= now) return 'exhausted'
+  if (wf.exhaustAt <= now) return t('cg.account.exhausted')
   const ms = wf.exhaustAt - now
   const h = Math.floor(ms / 3600_000)
   const m = Math.floor((ms % 3600_000) / 60_000)
-  if (h < 1) return `runs out in ${m} min`
-  if (h < 24) return `runs out in ${h}h ${m}m`
+  if (h < 1) return t('cg.account.runsOutMin', { m })
+  if (h < 24) return t('cg.account.runsOutH', { h, m })
   const days = Math.ceil(ms / 86400_000)
-  return `runs out in ${days} days`
+  return t('cg.account.runsOutDays', { d: days })
 }
 
 function AccountSection(props: {
@@ -340,7 +346,7 @@ function AccountSection(props: {
   if (accounts.error) {
     return (
       <Collapsible
-        title="Account"
+        title={t('cg.section.account')}
         open={isOpen}
         onChange={(open: boolean) => onToggle('section:account', open)}
       >
@@ -354,12 +360,12 @@ function AccountSection(props: {
   if (accounts.list.length === 0) {
     return (
       <Collapsible
-        title="Account"
+        title={t('cg.section.account')}
         open={isOpen}
         onChange={(open: boolean) => onToggle('section:account', open)}
       >
         <Stack gap="sm">
-          <EmptyState title="No accounts" icon="gauge" />
+          <EmptyState title={t('cg.empty.noAccounts')} icon="gauge" />
         </Stack>
       </Collapsible>
     )
@@ -369,7 +375,7 @@ function AccountSection(props: {
   const textLines: string[] = []
   for (const a of accounts.list) {
     // Label with active status
-    const activeText = a.active ? 'active' : 'inactive'
+    const activeText = a.active ? t('cg.account.active') : t('cg.account.inactive')
     kvItems.push({ label: a.label, value: activeText })
     // Windows
     for (const w of a.windows) {
@@ -390,7 +396,7 @@ function AccountSection(props: {
 
   return (
     <Collapsible
-      title="Account"
+      title={t('cg.section.account')}
       open={isOpen}
       onChange={(open: boolean) => onToggle('section:account', open)}
     >
@@ -432,7 +438,7 @@ function CleanupSection(props: {
   if (!isOpen) {
     return (
       <Collapsible
-        title="Cleanup"
+        title={t('cg.section.cleanup')}
         open={false}
         onChange={handleChange}
       >
@@ -444,12 +450,12 @@ function CleanupSection(props: {
   if (loading) {
     return (
       <Collapsible
-        title="Cleanup"
+        title={t('cg.section.cleanup')}
         open={true}
         onChange={handleChange}
       >
         <Stack gap="sm">
-          <EmptyState title="Scanning..." icon="refresh" />
+          <EmptyState title={t('cg.empty.scanning')} icon="refresh" />
         </Stack>
       </Collapsible>
     )
@@ -458,7 +464,7 @@ function CleanupSection(props: {
   if (cleanup?.error) {
     return (
       <Collapsible
-        title="Cleanup"
+        title={t('cg.section.cleanup')}
         open={true}
         onChange={handleChange}
       >
@@ -473,12 +479,12 @@ function CleanupSection(props: {
   if (rows.length === 0) {
     return (
       <Collapsible
-        title="Cleanup"
+        title={t('cg.section.cleanup')}
         open={true}
         onChange={handleChange}
       >
         <Stack gap="sm">
-          <EmptyState title="No workspaces" icon="folder" />
+          <EmptyState title={t('cg.empty.noWorkspaces')} icon="folder" />
         </Stack>
       </Collapsible>
     )
@@ -492,35 +498,59 @@ function CleanupSection(props: {
 
   for (const r of candidates) {
     const days = formatIdleDays(r.lastActive, now)
-    const merge = r.merge ? CLEANUP_MERGE_TEXT[r.merge] : ''
-    items.push({ label: r.name, value: `idle ${days} days${merge ? `, ${merge}` : ''}` })
+    const merge = r.merge ? t(`cg.cleanup.merge.${r.merge}`) : ''
+    items.push({ label: r.name, value: t('cg.cleanup.idleDays', { d: days }) + (merge ? `, ${merge}` : '') })
   }
 
   for (const r of kept) {
-    const reason = r.keep ? CLEANUP_KEEP_TEXT[r.keep] : 'unknown'
+    const reason = r.keep ? t(`cg.cleanup.keep.${r.keep}`) : 'unknown'
     items.push({ label: r.name, value: reason })
   }
 
   return (
     <Collapsible
-      title="Cleanup"
+      title={t('cg.section.cleanup')}
       open={true}
       onChange={handleChange}
     >
       <Stack gap="sm">
         {items.length > 0 && <KeyValue items={items} />}
-        <Text muted>Removes nothing: remove a workspace in Orca yourself.</Text>
+        <Text muted>{t('cg.cleanup.note')}</Text>
       </Stack>
     </Collapsible>
   )
 }
 
+/** Build the default expanded set: all projects and worktrees. */
+function defaultExpanded(tree: TreeModel): Set<string> {
+  const expanded = new Set<string>()
+  for (const project of tree.projects) {
+    expanded.add(`project:${project.name}`)
+    for (const wt of project.worktrees) {
+      expanded.add(`wt:${wt.id}`)
+    }
+  }
+  return expanded
+}
+
+/** Check if at least one agent is stuck. */
+function hasStuckAgent(tree: TreeModel): boolean {
+  return Object.values(tree.agents).some((a) => a.stuck !== null)
+}
+
+/** Check if at least one agent is waiting. */
+function hasWaitingAgent(tree: TreeModel): boolean {
+  return Object.values(tree.agents).some((a) => a.state === 'waiting')
+}
+
 export default function Panel() {
   const snapshot = read(snapshotAtom)
-  const collapsed = read(collapsedAtom)
+  const sectionCollapsed = read(sectionCollapsedAtom)
+  const treeExpanded = read(treeExpandedAtom)
   const selected = read(selectedAtom)
   const cleanup = read(cleanupAtom)
   const cleanupLoading = read(cleanupLoadingAtom)
+  const filter = read(filterAtom)
 
   // Show error callout if there is one
   if (snapshot?.error) {
@@ -535,33 +565,34 @@ export default function Panel() {
   if (!snapshot || snapshot.tree.projects.length === 0) {
     return (
       <Stack gap="md">
-        <EmptyState title="No agents running in Orca" icon="activity" />
+        <EmptyState title={t('cg.empty.noAgents')} icon="activity" />
       </Stack>
     )
   }
 
-  const filter = read(filterAtom)
   const items = viewItems(snapshot.tree, filter)
 
-  // Compute default expanded: all projects and worktrees except those stored as collapsed
-  const defaultExpanded: string[] = []
-  for (const project of snapshot.tree.projects) {
-    const projectKey = `project:${project.name}`
-    if (!collapsed[projectKey]) {
-      defaultExpanded.push(projectKey)
+  // Compute expanded: defaults plus any agent keys the person opened
+  // On first render, initialize with defaults
+  const computeExpanded = (): string[] => {
+    const defaults = defaultExpanded(snapshot.tree)
+    const result = new Set(defaults)
+    // Add any agent keys from treeExpanded
+    for (const key of treeExpanded) {
+      result.add(key)
     }
-    for (const wt of project.worktrees) {
-      const wtKey = `wt:${wt.id}`
-      if (!collapsed[wtKey]) {
-        defaultExpanded.push(wtKey)
-      }
-    }
+    return [...result]
   }
 
   const handleToggle = (item: { key: string; expanded: boolean }) => {
-    const newCollapsed = { ...collapsed, [item.key]: !item.expanded }
-    set(collapsedAtom, newCollapsed)
-    void saveCollapsed(newCollapsed)
+    // Update in-memory expanded state for all keys
+    const newExpanded = new Set(treeExpanded)
+    if (item.expanded) {
+      newExpanded.add(item.key)
+    } else {
+      newExpanded.delete(item.key)
+    }
+    set(treeExpandedAtom, newExpanded)
   }
 
   const handleSelect = (item: { key: string }) => {
@@ -576,8 +607,9 @@ export default function Panel() {
   }
 
   const handleSectionToggle = (key: string, open: boolean) => {
-    const newCollapsed = { ...collapsed, [key]: !open }
-    set(collapsedAtom, newCollapsed)
+    // Only section keys go to storage
+    const newCollapsed = { ...sectionCollapsed, [key]: !open }
+    set(sectionCollapsedAtom, newCollapsed)
     void saveCollapsed(newCollapsed)
   }
 
@@ -611,40 +643,62 @@ export default function Panel() {
     set(selectedAtom, agentId)
   }
 
+  const handleTodaySelectWorktree = (key: string) => {
+    set(selectedAtom, key)
+  }
+
+  // Determine if the filter should be shown: only when at least one agent is stuck
+  const showFilter = hasStuckAgent(snapshot.tree)
+  // Reset filter to 'all' if no stuck agents
+  const effectiveFilter = showFilter ? filter : 'all'
+  if (!showFilter && filter !== 'all') {
+    // Reset the filter atom when it disappears
+    set(filterAtom, 'all')
+  }
+  // Build filter options: show Waiting only if an agent waits
+  const filterOptions = showFilter
+    ? hasWaitingAgent(snapshot.tree)
+      ? FILTER_OPTIONS
+      : FILTER_OPTIONS.filter((o) => o.value !== 'Waiting')
+    : []
+
   return (
     <Stack gap="md">
       {snapshot.today && (
         <TodaySection
           today={snapshot.today}
-          collapsed={collapsed}
+          collapsed={sectionCollapsed}
           onToggle={handleSectionToggle}
           onSelect={handleTodaySelect}
+          onSelectWorktree={handleTodaySelectWorktree}
         />
       )}
-      <Select
-        label="Show"
-        value={FILTER_OPTIONS.find((o) => FILTER_OF[o.value] === filter)?.value ?? 'All'}
-        options={FILTER_OPTIONS}
-        onChange={(v: string) => set(filterAtom, FILTER_OF[v] ?? 'all')}
-      />
-      {items.length === 0 && (
-        <EmptyState title={filter === 'stuck' ? 'Nobody is stuck' : 'Nobody is waiting for you'} icon="activity" />
+      {showFilter && (
+        <Select
+          label={t('ab.filterLabel')}
+          value={filterOptions.find((o) => FILTER_OF[o.value] === effectiveFilter)?.value ?? 'All'}
+          options={filterOptions}
+          onChange={(v: string) => set(filterAtom, FILTER_OF[v] ?? 'all')}
+        />
+      )}
+      {items.length === 0 && showFilter && (
+        <EmptyState title={effectiveFilter === 'stuck' ? t('ab.noneStuck') : t('ab.noneNeeds')} icon="activity" />
       )}
       <Tree
-        label="Agents"
+        label={t('cg.section.agents')}
         items={items}
-        expanded={defaultExpanded}
+        expanded={computeExpanded()}
         selected={selected ?? undefined}
         onToggle={handleToggle}
         onSelect={handleSelect}
         onAction={handleAction}
       />
       {detailItems.length > 0 && <KeyValue items={detailItems} />}
-      {canOpen && <Button onPress={handleOpenButton}>Open session</Button>}
+      {canOpen && <Button onPress={handleOpenButton}>{t('cg.action.openSession')}</Button>}
       {snapshot.direction && (
         <DirectionSection
           direction={snapshot.direction}
-          collapsed={collapsed}
+          collapsed={sectionCollapsed}
           onToggle={handleSectionToggle}
         />
       )}
@@ -652,21 +706,21 @@ export default function Panel() {
         <CostSection
           cost={snapshot.cost}
           tokensToday={snapshot.tokensToday ?? { total: null, since: null }}
-          collapsed={collapsed}
+          collapsed={sectionCollapsed}
           onToggle={handleSectionToggle}
         />
       )}
       {snapshot.accounts && (
         <AccountSection
           accounts={snapshot.accounts}
-          collapsed={collapsed}
+          collapsed={sectionCollapsed}
           onToggle={handleSectionToggle}
         />
       )}
       <CleanupSection
         cleanup={cleanup}
         loading={cleanupLoading}
-        collapsed={collapsed}
+        collapsed={sectionCollapsed}
         onToggle={handleSectionToggle}
         onOpen={() => void loadCleanup()}
       />

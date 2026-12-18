@@ -119,16 +119,18 @@ export function detectStuck(a: TreeAgent, now: number, s: StuckSettings, trail: 
   return null
 }
 
+import { t } from './i18n'
+
 function minutes(m: number): string {
-  if (m < 60) return `${m} min`
+  if (m < 60) return t('ab.min', { m })
   const h = Math.floor(m / 60)
-  return m % 60 ? `${h} h ${m % 60} min` : `${h} h`
+  return m % 60 ? t('ab.hmin', { h, m: m % 60 }) : t('ab.h', { h })
 }
 
 /** The stuck reason in one line. */
 export function stuckText(why: StuckWhy): string {
-  if (why.kind === 'loop') return `going in circles: the same thing ${why.count} ${why.count === 1 ? 'time' : 'times'}${why.what ? `: ${why.what}` : ''}`
+  if (why.kind === 'loop') return t('ab.loop', { n: why.count, what: why.what ? `: ${why.what}` : '' })
   return why.kind === 'permission'
-    ? `waiting on a permission request for ${minutes(why.minutes)}`
-    : `no activity for ${minutes(why.minutes)}`
+    ? t('ab.permission', { m: why.minutes })
+    : t('ab.idle', { m: why.minutes })
 }

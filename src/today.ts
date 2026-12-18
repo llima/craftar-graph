@@ -13,6 +13,7 @@ import type { Account } from './accounts'
 import type { CleanupRow } from './cleanup'
 import { maskSecrets } from './console'
 import { stuckText } from './stuck'
+import { t } from './i18n'
 
 /** How many items to show in the digest list. */
 export const DIGEST_ITEMS = 8
@@ -24,7 +25,7 @@ const MAX_ENTRIES = 20
 const FINISHED_MS = 24 * 60 * 60 * 1000
 
 export type TodayKind = 'waiting' | 'stuck' | 'done' | 'cleanup' | 'limit'
-export type TodayEntry = { kind: TodayKind; id: string; at: number; title: string; line: string; agentId: string | null }
+export type TodayEntry = { kind: TodayKind; id: string; at: number; title: string; line: string; agentId: string | null; worktreeKey?: string }
 export type Digest = {
   since: number
   workers: { working: number; waiting: number; done: number }
@@ -99,31 +100,35 @@ export function digestLine(d: Digest): string {
 
   // Workers summary
   const { working, waiting, done } = d.workers
-  parts.push(`${working} working`)
-  parts.push(`${waiting} waiting`)
-  parts.push(`${done} done`)
+  parts.push(t('cg.today.working', { n: working }))
+  parts.push(t('cg.today.waiting', { n: waiting }))
+  parts.push(t('cg.today.done', { n: done }))
 
   // Stuck
   if (d.stuck > 0) {
-    parts.push(`${d.stuck} stuck`)
+    parts.push(t('cg.today.stuck', { n: d.stuck }))
   }
 
   // Tokens
   if (d.tokens.spent !== null) {
-    const partial = d.tokens.partial ? ' (partial)' : ''
-    parts.push(`${formatTokens(d.tokens.spent)} tokens${partial}`)
+    const tokens = formatTokens(d.tokens.spent)
+    if (d.tokens.partial) {
+      parts.push(t('cg.today.tokensPartial', { tokens }))
+    } else {
+      parts.push(t('cg.today.tokens', { tokens }))
+    }
   }
 
   // Tightest limit
   if (d.tightest) {
-    parts.push(`tightest ${d.tightest.label} ${d.tightest.used}%`)
+    parts.push(t('cg.today.tightest', { label: d.tightest.label, pct: d.tightest.used }))
   }
 
-  return `since ${hh}:${mm}: ${parts.join(', ')}`
+  return t('cg.today.since', { time: `${hh}:${mm}`, parts: parts.join(', ') })
 }
 
-function entryOf(kind: TodayKind, id: string, at: number, title: string, line: string, agentId: string | null): TodayEntry {
-  return { kind, id, at, title: maskSecrets(title), line: maskSecrets(line), agentId }
+function entryOf(kind: TodayKind, id: string, at: number, title: string, line: string, agentId: string | null, worktreeKey?: string): TodayEntry {
+  return { kind, id, at, title: maskSecrets(title), line: maskSecrets(line), agentId, worktreeKey }
 }
 
 export function todayEntries(i: { tree: Tree; mem: TodayMemory; cleanup: CleanupRow[] | null; accounts: Account[]; now: number }): TodayEntry[] {
@@ -132,7 +137,7 @@ export function todayEntries(i: { tree: Tree; mem: TodayMemory; cleanup: Cleanup
   // waiting: per agent in state waiting (line "waiting for you", or the stuck reason when permission)
   for (const agent of Object.values(i.tree.agents)) {
     if (agent.state === 'waiting') {
-      const line = agent.stuck?.kind === 'permission' ? `waiting on a permission request for ${agent.stuck.minutes} min` : 'waiting for you'
+      const line = agent.stuck?.kind === 'permission' ? stuckText(agent.stuck) : t('cg.today.waitingForYou')
       entries.push(entryOf('waiting', agent.id, agent.stateSince ?? i.now, agent.title, line, agent.id))
     }
   }
@@ -147,7 +152,7 @@ export function todayEntries(i: { tree: Tree; mem: TodayMemory; cleanup: Cleanup
   // done: per finished agent noted in memory in the last 24 h
   for (const [agentId, { at, title }] of i.mem.finished) {
     if (i.now - at <= FINISHED_MS) {
-      entries.push(entryOf('done', agentId, at, title, 'finished', agentId))
+      entries.push(entryOf('done', agentId, at, title, t('cg.today.finished'), agentId))
     }
   }
 
@@ -155,7 +160,8 @@ export function todayEntries(i: { tree: Tree; mem: TodayMemory; cleanup: Cleanup
   if (i.cleanup) {
     for (const row of i.cleanup) {
       if (row.keep === null) {
-        entries.push(entryOf('cleanup', row.id, row.lastActive ?? i.now, row.name, 'stale workspace', null))
+        const worktreeKey = row.worktreeId ? `wt:${row.worktreeId}` : undefined
+        entries.push(entryOf('cleanup', row.id, row.lastActive ?? i.now, row.name, t('cg.today.staleWorkspace'), null, worktreeKey))
       }
     }
   }
@@ -166,7 +172,7 @@ export function todayEntries(i: { tree: Tree; mem: TodayMemory; cleanup: Cleanup
   for (const acc of i.accounts) {
     for (const w of acc.windows) {
       if (w.used >= DIGEST_TIGHT) {
-        limitEntries.push(entryOf('limit', `${acc.key}:${w.label}`, i.now, acc.label, `${w.label}: ${w.used}% used`, null))
+        limitEntries.push(entryOf('limit', `${acc.key}:${w.label}`, i.now, acc.label, t('cg.today.limitUsed', { window: w.label, pct: w.used }), null))
       }
     }
   }

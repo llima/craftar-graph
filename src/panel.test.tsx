@@ -21,7 +21,13 @@ function host(stored: Record<string, boolean> = {}, error: string | null = null)
   const saved: unknown[] = []
   const h = mockHost({
     requests: {
-      'graph.snapshot': () => ({ tree, at: 1, error }),
+      'graph.snapshot': () => ({
+        tree, at: 1, error,
+        direction: { path: '', plans: [], error: null },
+        cost: { workspaces: [], tasks: [], price: null, money: {}, error: null },
+        tokensToday: { total: null, since: null },
+        accounts: { list: [], forecast: null, error: null },
+      }),
       'graph.collapsed.get': () => stored,
       'graph.collapsed.set': (input: unknown) => { saved.push(input); return { ok: true } },
       'graph.open': (input: unknown) => { opened.push((input as { id: string }).id); return { ok: true } },
@@ -43,12 +49,16 @@ test('the panel draws the tree, opens an agent on Enter, and runs nothing for a 
 })
 
 test('collapsed sections come back from storage and a toggle saves them', async () => {
-  const { h, saved } = host({ 'project:acme-portal': true })
+  // Storage holds only section keys (criterion 14); tree state stays in panel memory only
+  const { h, saved } = host({ 'section:direction': true })
   view = await mount(panel, { host: h })
-  const t = view.find({ label: 'Agents' })!
-  assert.ok(!view.expandedOf(t).includes('project:acme-portal'))
-  await view.expand(t, 'project:acme-portal')
-  assert.deepEqual(saved.at(-1), { sections: { 'project:acme-portal': false } })
+  await view.settled()
+  // The Direction section should start collapsed (open: false)
+  const dirSection = view.find({ label: /Direction/ })
+  assert.ok(dirSection && dirSection.props?.open === false, 'direction section collapsed')
+  // Toggle opens it
+  await view.toggle({ text: /Direction/ })
+  assert.deepEqual(saved.at(-1), { sections: { 'section:direction': false } })
 })
 
 test('a read error is shown as text', async () => {
