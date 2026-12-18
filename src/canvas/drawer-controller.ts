@@ -1,0 +1,172 @@
+// Controller for the chat drawer. No DOM, pure logic.
+
+import { groupConversation, type ChatCard, type ChatItem, type ConvMessage } from '../chat'
+import { checkSendText } from '../send-text'
+import { t } from '../i18n'
+
+export type DrawerState = {
+  open: boolean
+  card: ChatCard | null
+  items: ChatItem[]
+  at: number | null
+  text: string
+  inFlight: boolean
+  error: string | null
+  sent: { text: string; at: number }[]
+}
+
+type Deps = {
+  request: (name: string, input: unknown) => Promise<unknown>
+  render: (state: DrawerState) => void
+}
+
+export function createDrawerController(deps: Deps): {
+  open(card: ChatCard): void
+  update(): void
+  close(): void
+  input(text: string): void
+  key(e: { key: string; shiftKey: boolean }): boolean
+  send(): void
+  openInOrca(): void
+  state(): DrawerState
+} {
+  const { request, render } = deps
+
+  let state: DrawerState = {
+    open: false,
+    card: null,
+    items: [],
+    at: null,
+    text: '',
+    inFlight: false,
+    error: null,
+    sent: [],
+  }
+
+  // Track which card the current read is for
+  let readingCardId: string | null = null
+
+  function emit(): void {
+    render({ ...state, items: [...state.items], sent: [...state.sent] })
+  }
+
+  function doRead(cardId: string): void {
+    readingCardId = cardId
+    request('graph.chat.read', { id: cardId })
+      .then((r) => {
+        const res = r as { ok: boolean; at?: number | null; messages?: ConvMessage[]; message?: string }
+        // Ignore if the card changed while reading
+        if (state.card?.id !== cardId) return
+        if (res.ok) {
+          state.items = groupConversation(res.messages ?? [])
+          state.at = res.at ?? null
+        } else {
+          state.error = res.message ?? 'Unknown error'
+        }
+        emit()
+      })
+      .catch((e) => {
+        if (state.card?.id !== cardId) return
+        state.error = e instanceof Error ? e.message : String(e)
+        emit()
+      })
+  }
+
+  return {
+    open(card: ChatCard): void {
+      state = {
+        open: true,
+        card,
+        items: [],
+        at: null,
+        text: '',
+        inFlight: false,
+        error: null,
+        sent: [],
+      }
+      emit()
+      doRead(card.id)
+    },
+
+    update(): void {
+      if (!state.open || !state.card) return
+      doRead(state.card.id)
+    },
+
+    close(): void {
+      state = {
+        open: false,
+        card: null,
+        items: [],
+        at: null,
+        text: '',
+        inFlight: false,
+        error: null,
+        sent: [],
+      }
+      readingCardId = null
+      emit()
+    },
+
+    input(text: string): void {
+      state.text = text
+      state.error = null
+      emit()
+    },
+
+    key(e: { key: string; shiftKey: boolean }): boolean {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        this.send()
+        return true
+      }
+      return false
+    },
+
+    send(): void {
+      if (!state.open || !state.card) return
+      if (state.inFlight) return
+
+      const reason = checkSendText(state.text)
+      if (reason !== null) {
+        state.error = t(reason)
+        emit()
+        return
+      }
+
+      const cardId = state.card.id
+      const text = state.text
+
+      state.inFlight = true
+      emit()
+
+      request('graph.chat.send', { id: cardId, text })
+        .then((r) => {
+          const res = r as { ok: boolean; message?: string }
+          if (res.ok) {
+            state.sent.push({ text, at: Date.now() })
+            state.text = ''
+            state.error = null
+          } else {
+            state.error = res.message ?? 'Not confirmed. Check the session in Orca before sending again.'
+          }
+        })
+        .catch(() => {
+          state.error = 'Not confirmed. Check the session in Orca before sending again.'
+        })
+        .finally(() => {
+          state.inFlight = false
+          emit()
+        })
+    },
+
+    openInOrca(): void {
+      if (!state.open || !state.card) return
+      if (state.card.kind !== 'terminal') return
+      request('graph.open', { id: state.card.id })
+    },
+
+    state(): DrawerState {
+      return { ...state, items: [...state.items], sent: [...state.sent] }
+    },
+  }
+}
