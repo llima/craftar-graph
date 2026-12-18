@@ -1,0 +1,79 @@
+import { afterEach, mockHost, mount, test, type TestPanel } from 'orca/testing'
+import assert from 'node:assert/strict'
+import * as panel from './panel'
+import { buildTree } from './model'
+import { agent, terminal, worktree } from '../test-support/fixtures/acme'
+
+let view: TestPanel | undefined
+afterEach(() => view?.unmount())
+
+test('an agent is named by its own conversation, not by its workspace', () => {
+  const t = buildTree({
+    worktrees: [worktree({ agents: [
+      agent({ paneKey: 'tA:l', address: 'term_a', conversationName: 'AGENT 7: acme build' }),
+      agent({ paneKey: 'tB:l', address: 'term_b', conversationName: 'COORDINATOR' }),
+      agent({ paneKey: 'structured-agent-session-s1:x', address: 'orca_session_id:s1', conversationName: 'main' }),
+    ] })],
+    terminals: [terminal('term_a', 'tA', 'l'), terminal('term_b', 'tB', 'l')], dispatches: [], runs: [],
+  })
+  assert.equal(t.agents['tA:l'].title, 'AGENT 7: acme build')
+  assert.equal(t.agents['tB:l'].title, 'COORDINATOR')
+  assert.equal(t.agents['structured-agent-session-s1:x'].title, 'acme-portal · main', 'a name equal to the workspace keeps the workspace label')
+})
+
+test('a task title still wins over the conversation name', () => {
+  const t = buildTree({
+    worktrees: [worktree({ agents: [agent({ paneKey: 'tA:l', address: 'term_a', taskTitle: 'Build acme', conversationName: 'AGENT 7' })] })],
+    terminals: [terminal('term_a', 'tA', 'l')], dispatches: [], runs: [],
+  })
+  assert.equal(t.agents['tA:l'].title, 'Build acme')
+})
+
+const T = buildTree({
+  worktrees: [worktree({ agents: [agent({ paneKey: 'tA:l', address: 'term_a', taskTitle: 'Build acme' })] })],
+  terminals: [terminal('term_a', 'tA', 'l')], dispatches: [], runs: [],
+})
+function host(extra: Record<string, unknown>, collapsed: Record<string, boolean> = {}) {
+  return mockHost({ requests: {
+    'graph.snapshot': () => ({ tree: T, at: 1, error: null, ...extra }),
+    'graph.collapsed.get': () => collapsed,
+    'graph.collapsed.set': () => ({ ok: true }),
+    'graph.cleanup.scan': () => ({ rows: [], at: null, error: 'git not found' }),
+    'graph.open': () => ({ ok: true }),
+  } as never })
+}
+const WS = { id: 'ws:wt-main', kind: 'workspace', label: 'acme-portal · main', project: 'acme-portal', tokens: 412_000_000, sessions: 3, workers: 0, workspaces: ['acme-portal · main'], agentId: null }
+
+test('each Cost group says its period', async () => {
+  view = await mount(panel, { host: host({ cost: { workspaces: [WS], tasks: [], price: null, money: {}, note: null, error: null }, tokensToday: { total: 70_900_000, since: null } }) })
+  assert.ok(view.find({ text: 'Today, since 00:00' }), 'the Today row says its period')
+  assert.ok(view.find({ text: "All time, Orca's latest 200 sessions" }), 'the workspace rows say theirs')
+  const s = view.summary().join('\n')
+  assert.ok(s.indexOf('Today, since 00:00') < s.indexOf("All time, Orca's latest 200 sessions"))
+  assert.ok(s.indexOf("All time, Orca's latest 200 sessions") < s.indexOf('412.0M'))
+})
+
+test('a partial Today says the time it started counting', async () => {
+  const since = new Date(2026, 11, 18, 9, 26).getTime()
+  view = await mount(panel, { host: host({ cost: { workspaces: [], tasks: [], price: null, money: {}, note: null, error: null }, tokensToday: { total: 1_000, since } }) })
+  assert.ok(view.find({ text: 'Today, since 09:26' }))
+  assert.equal(view.find({ text: "All time, Orca's latest 200 sessions" }), null, 'no all time caption without all time rows')
+})
+
+test('every section warning carries an English title of ours', async () => {
+  view = await mount(panel, { host: host({
+    direction: { path: '', plans: [], error: 'No plan file set' },
+    cost: { workspaces: [], tasks: [], price: null, money: {}, note: null, error: 'Session history is not available' },
+    tokensToday: { total: null, since: null },
+    accounts: { list: [], forecast: null, error: 'accounts unreadable' },
+  }, { 'section:cleanup': false }) })
+  await view.settled()
+  const titles = view.findAll({ type: 'Callout' }).map((c) => c.props.title).sort()
+  assert.deepEqual(titles, ['Accounts not available', 'Cleanup not available', 'Cost not available', 'Plan not shown'])
+})
+
+test('the top level warning carries an English title of ours', async () => {
+  view = await mount(panel, { host: host({ error: 'Orca CLI not found' }) })
+  const titles = view.findAll({ type: 'Callout' }).map((c) => c.props.title)
+  assert.deepEqual(titles, ['Orca not readable'])
+})

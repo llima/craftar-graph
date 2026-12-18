@@ -28,7 +28,7 @@ export type RawAgent = {
   prompt?: string | null
   taskTitle?: string | null
   displayName?: string | null
-  conversationName?: string | null
+  conversationName?: string | null // The agent's own name when different from its workspace
   lastAssistantMessage?: string | null
   toolName?: string | null
   toolInput?: string | null

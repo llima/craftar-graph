@@ -130,12 +130,14 @@ type Built = {
   monitoring: boolean
   taskTitle: string | null
   displayName: string | null
+  conversationName: string | null
   prompt: string | null
   toolName: string | null
   toolInput: string | null
   worktreeId: string
   worktreeSelector: string | null
   worktreeLabel: string
+  worktreeDisplayName: string | null
   project: string | null
   branch: string | null
   path: string | null
@@ -148,6 +150,38 @@ type Built = {
   run: string | null
   alsoClaimedBy: string[]
   children: string[]
+}
+
+/** Check if the conversation name matches the worktree's displayName or branch (case insensitive). */
+function conversationMatchesWorkspace(b: Built): boolean {
+  const name = cleanText(b.conversationName)
+  if (!name) return false
+  const lower = name.toLowerCase().trim()
+  if (b.worktreeDisplayName && lower === b.worktreeDisplayName.toLowerCase().trim()) return true
+  if (b.branch && lower === b.branch.toLowerCase().trim()) return true
+  return false
+}
+
+/** Title for an agent: taskTitle, displayName, conversationName (unless it matches the workspace), or the workspace label. */
+function agentTitle(b: Built): string {
+  const task = cleanText(masked(b.taskTitle))
+  if (task) return task
+  const display = cleanText(masked(b.displayName))
+  if (display) return display
+  const conversation = cleanText(masked(b.conversationName))
+  if (conversation && !conversationMatchesWorkspace(b)) return conversation
+  return masked(b.worktreeLabel) ?? b.worktreeLabel
+}
+
+/** Sort key for a child agent (not masked for deterministic sorting). */
+function agentSortKey(b: Built): string {
+  const task = cleanText(b.taskTitle)
+  if (task) return task
+  const display = cleanText(b.displayName)
+  if (display) return display
+  const conversation = cleanText(b.conversationName)
+  if (conversation && !conversationMatchesWorkspace(b)) return conversation
+  return b.worktreeLabel
 }
 
 export function buildTree(input: {
@@ -204,12 +238,14 @@ export function buildTree(input: {
         monitoring: mapState(a.state) === 'working' && a.workingMode === 'monitoring',
         taskTitle: a.taskTitle ?? null,
         displayName: a.displayName ?? null,
+        conversationName: a.conversationName ?? null,
         prompt: a.prompt ?? null,
         toolName: a.toolName ?? null,
         toolInput: a.toolInput ?? null,
         worktreeId: wtId,
         worktreeSelector: wtSelector,
         worktreeLabel: wtLabel,
+        worktreeDisplayName: wt.displayName ?? null,
         project,
         branch,
         path,
@@ -383,8 +419,8 @@ export function buildTree(input: {
       if (!childA || !childB) return 0
       const stateOrder = STATE_ORDER[childA.state] - STATE_ORDER[childB.state]
       if (stateOrder !== 0) return stateOrder
-      const titleA = cleanText(childA.taskTitle) ?? cleanText(childA.displayName) ?? childA.worktreeLabel
-      const titleB = cleanText(childB.taskTitle) ?? cleanText(childB.displayName) ?? childB.worktreeLabel
+      const titleA = agentSortKey(childA)
+      const titleB = agentSortKey(childB)
       return titleA < titleB ? -1 : titleA > titleB ? 1 : 0
     })
   }
@@ -392,7 +428,7 @@ export function buildTree(input: {
   // Build TreeAgent records
   const agentsMap: Record<string, TreeAgent> = {}
   for (const b of agents) {
-    const title = cleanText(masked(b.taskTitle)) ?? cleanText(masked(b.displayName)) ?? (masked(b.worktreeLabel) ?? b.worktreeLabel)
+    const title = agentTitle(b)
     const description = cleanText(masked(b.taskTitle)) ?? (b.prompt ? cleanText(masked(b.prompt.split('\n')[0])) : null)
 
     // Apply toolInput processing
