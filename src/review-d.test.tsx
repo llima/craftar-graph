@@ -8,11 +8,17 @@ import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 let view: TestPanel | undefined
 afterEach(() => view?.unmount())
 
-test('reset times are local hours and minutes under a day', () => {
-  const now = Date.now()
-  const at = now + 3 * 3_600_000
-  const d = new Date(at)
-  assert.equal(formatResetTime(at, now), `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)
+test('reset times are local hours and minutes under a day, outside UTC too', () => {
+  const before = process.env.TZ
+  process.env.TZ = 'America/Sao_Paulo'
+  try {
+    const now = Date.UTC(2026, 11, 18, 12, 0, 0)
+    const at = Date.UTC(2026, 11, 18, 15, 30, 0)
+    assert.equal(formatResetTime(at, now), '12:30')
+  } finally {
+    if (before === undefined) delete process.env.TZ
+    else process.env.TZ = before
+  }
 })
 
 const T = buildTree({
@@ -25,19 +31,23 @@ const T = buildTree({
 
 test('a Today workspace entry shows its row even with Cleanup closed', async () => {
   let scans = 0
+  const opened: string[] = []
   const h = mockHost({ requests: {
     'graph.snapshot': () => ({ tree: T, at: 1, error: null, today: { digest: { since: 1, workers: { working: 1, waiting: 1, done: 0 }, stuck: 0, tokens: { spent: null, partial: false }, tightest: null },
-      entries: [{ kind: 'cleanup', id: 'wt-old', at: 1, title: 'feat/acme-old', line: 'ready to remove', agentId: null, worktreeKey: 'wt:wt-old' }] } }),
+      entries: [{ kind: 'cleanup', id: 'wt-old', at: 1, title: 'feat/acme-old', line: 'ready to remove', agentId: null, worktreeKey: 'wt:wt-old',
+        row: { name: 'feat/acme-old', idleDays: 20, merge: 'merged', outcome: null } }] } }),
     'graph.collapsed.get': () => ({}),
     'graph.collapsed.set': () => ({ ok: true }),
-    'graph.cleanup.scan': () => { scans++; return { rows: [{ id: 'wt-old', worktreeId: 'wt-old', project: 'acme-portal', name: 'feat/acme-old', keep: null, lastActive: Date.now() - 20 * 86_400_000, merge: 'merged', outcome: null }], at: 1, error: null } },
-    'graph.open': () => ({ ok: true }),
+    'graph.cleanup.scan': () => { scans++; return { rows: [], at: 1, error: null } },
+    'graph.open': (i: unknown) => { opened.push(String((i as { id: string }).id)); return { ok: true } },
   } as never })
   view = await mount(panel, { host: h })
   await view.press({ text: /ready to remove/ })
   await view.settled()
-  assert.ok(scans >= 1, 'the scan was asked for')
+  assert.equal(scans, 0, 'choosing a Today entry runs no scan')
+  assert.deepEqual(opened, [])
   assert.ok(view.find({ text: /Idle/ }), 'the workspace details show')
+  assert.ok(view.find({ text: /20 days/ }), 'the idle days come from the entry')
 })
 
 test('when the chosen Waiting option goes away the tree is no longer filtered', async () => {
@@ -51,7 +61,6 @@ test('when the chosen Waiting option goes away the tree is no longer filtered', 
   } as never })
   view = await mount(panel, { host: h })
   await view.select({ label: 'Show' }, 'waiting')
-  const agents = () => view!.find({ label: 'Agents' })!
   // The waiting agent stops waiting; one agent stays stuck, so the filter stays but loses Waiting.
   tree = structuredClone(T)
   tree.agents['tB:l'].state = 'working'

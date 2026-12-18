@@ -75,6 +75,32 @@ test('every text the panel shows comes from the dictionary', () => {
 test('no shown sentence outside the dictionary in the modules that build panel text', () => {
   const files = ['panel.tsx', 'view.ts', 'today.ts', 'stuck.ts', 'cleanup.ts', 'cost.ts', 'direction.ts', 'worker.ts', 'accounts.ts', 'forecast.ts', 'model.ts', 'agy.ts', 'sources.ts', 'git.ts']
   const NAMES = /^(Claude|Claude Code|Codex|Antigravity|Gemini|Gemini CLI|Kimi|MiniMax|Grok|Cursor|Copilot|ZCode|Muse|DeepSeek|Orca|OpenCode|OpenCode Go|Droid|Devin|Kiro|Pi|Qwen Code|Qoder|CodeBuddy|Hermes|Mimo Code|Jcode|Omp|Prime Agent|Dsh|Shell)$/
+  // Allow list of exact file:literal pairs present now (after ${...} stripping)
+  const ALLOWED_TEMPLATES = new Set([
+    'accounts.ts:-system',
+    'accounts.ts:acct:',
+    'accounts.ts:craftar-graph||',
+    'accounts.ts:org:',
+    'agy.ts:.gemini',
+    'agy.ts:agy:',
+    'agy.ts:antigravity{,-cli}',
+    'agy.ts:conversations',
+    'agy.ts:dir',
+    'agy.ts:node:sqlite',
+    'cleanup.ts:refs/heads/',
+    'cost.ts:task:',
+    'panel.tsx:: ${reset ? ',
+    'panel.tsx:cg.cleanup.keep.',
+    'panel.tsx:cg.cleanup.merge.',
+    'panel.tsx:project:',
+    'sources.ts:orca orchestration worker-list',
+    'sources.ts:orca terminal list',
+    'sources.ts:orca worktree ps',
+    'stuck.ts:worktree ps',
+    'view.ts:project:',
+    'view.ts:sub::',
+    'view.ts:waiting:',
+  ])
   const bad: string[] = []
   for (const f of files) {
     const lines = readFileSync(join(import.meta.dirname, f), 'utf8').split('\n')
@@ -90,33 +116,19 @@ test('no shown sentence outside the dictionary in the modules that build panel t
       for (const m of code.matchAll(/`([A-Z][a-z]+ [^`$]*)/g)) {
         if (!NAMES.test(m[1].split(' ')[0])) bad.push(`${f}:${i + 1}: ${m[1]}`)
       }
-      // Template literals with lowercase words (3+ letters) outside ${...}, unless code-only.
-      // Exemptions: paths (/), keys (: prefixes), CSS (px, %), term_ handles, -- flags, json suffix,
-      // CLI commands (worktree, terminal, orchestration, account, workspace, graph, plugin),
-      // key patterns (project:, wt:, task:, waiting:, sub:, section:, acct:, org:, limit:),
-      // double bars (||), select queries, config keys, folder names (antigravity, conversations, dir),
-      // and curly brace shell patterns ({,-}).
+      // Template literals with lowercase words (3+ letters) outside ${...}: must be in the allow list.
       for (const m of code.matchAll(/`([^`]*)`/g)) {
         const stripped = m[1].replace(/\$\{[^}]*\}/g, '')
         if (/\b[a-z]{3,}\b/.test(stripped)) {
-          // Skip code-only patterns
-          if (/[/.]/.test(stripped)) continue // paths and object keys
-          if (/term_/.test(stripped)) continue // terminal handles
-          if (/--/.test(stripped)) continue // CLI flags
-          if (/\d(px|%)/.test(stripped)) continue // CSS
-          if (/\.json/.test(stripped)) continue // json files
-          if (/:/.test(stripped)) continue // key prefixes (project:, wt:, etc.)
-          if (/\|\|/.test(stripped)) continue // logical operators
-          if (/select |from |where /.test(stripped)) continue // SQL
-          if (/worktree|terminal|orchestration|account|workspace|graph|plugin|cleanup/.test(stripped)) continue // CLI commands
-          if (/antigravity|conversations|gemini/.test(stripped)) continue // folder names
-          if (/\{[^}]*\}/.test(stripped)) continue // shell patterns like {,-cli}
-          if (/^-[a-z]+$/.test(stripped.trim())) continue // config suffixes like -system
-          if (/^\s*[a-z]{1,4}\s*$/.test(stripped)) continue // short variable names like dir
-          bad.push(`${f}:${i + 1}: template: ${stripped.slice(0, 60)}`)
+          const key = `${f}:${stripped}`
+          if (!ALLOWED_TEMPLATES.has(key)) {
+            bad.push(`${f}:${i + 1}: template: ${stripped.slice(0, 60)}`)
+          }
         }
       }
     })
   }
+  // Print the allow list in the report
+  console.log('ALLOWED_TEMPLATES:', [...ALLOWED_TEMPLATES].sort().join(', '))
   assert.deepEqual(bad, [])
 })

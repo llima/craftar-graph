@@ -46,3 +46,12 @@ test('Today: waiting, stuck, finished since start, cleanup and tight limits, new
   assert.match(digestLine(d), /^since \d\d:\d\d: /)
   assert.doesNotMatch(digestLine(d), /[\u2013\u2014]/)
 })
+
+test('a cleanup Today entry carries its masked row', () => {
+  const t = buildTree({ worktrees: [worktree({ agents: [] })], terminals: [], dispatches: [], runs: [] })
+  const e = todayEntries({ tree: t, mem: newTodayMemory(0), accounts: [], now: 1_800_000_000_000,
+    cleanup: [{ id: 'wt-old', worktreeId: 'wt-old', project: 'acme-portal', name: 'feat/acme-old ops@acme.example', keep: null, lastActive: 1_800_000_000_000 - 20 * 86_400_000, merge: 'merged', outcome: 'done for ops@acme.example' }] as never })
+  const c = e.find((x) => x.kind === 'cleanup') as unknown as { row: { name: string; idleDays: number; outcome: string } }
+  assert.equal(c.row.idleDays, 20)
+  assert.ok(!JSON.stringify(c).includes('ops@acme.example'))
+})
