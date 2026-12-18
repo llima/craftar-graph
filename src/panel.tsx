@@ -294,17 +294,21 @@ export default function Panel() {
         onAction={handleAction}
       />
       {detailItems.length > 0 && <KeyValue items={detailItems} />}
-      <DirectionSection
-        direction={snapshot.direction}
-        collapsed={collapsed}
-        onToggle={handleSectionToggle}
-      />
-      <CostSection
-        cost={snapshot.cost}
-        tokensToday={snapshot.tokensToday}
-        collapsed={collapsed}
-        onToggle={handleSectionToggle}
-      />
+      {snapshot.direction && (
+        <DirectionSection
+          direction={snapshot.direction}
+          collapsed={collapsed}
+          onToggle={handleSectionToggle}
+        />
+      )}
+      {snapshot.cost && (
+        <CostSection
+          cost={snapshot.cost}
+          tokensToday={snapshot.tokensToday ?? { total: null, since: null }}
+          collapsed={collapsed}
+          onToggle={handleSectionToggle}
+        />
+      )}
     </Stack>
   )
 }

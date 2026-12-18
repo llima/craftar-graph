@@ -58,7 +58,14 @@ const emptyTree = buildTree({
 export default defineCheck({
   acme: {
     requests: {
-      'graph.snapshot': () => ({ tree: acmeTree, at: Date.now(), error: null }),
+      'graph.snapshot': () => ({
+        tree: acmeTree,
+        at: Date.now(),
+        error: null,
+        direction: { path: '/home/acme/plan.md', plans: [{ file: 'plan.md', title: 'Ship acme', goal: 'Ship acme portal', items: ['Write tests', 'Fix bugs'], updatedAt: Date.now() }], error: null },
+        cost: { workspaces: [{ id: 'ws:wt1', kind: 'workspace', label: 'acme portal main', project: 'acme-portal', tokens: 500000, sessions: 2, workers: 0, workspaces: ['main'], agentId: null }], tasks: [], price: null, money: {}, error: null },
+        tokensToday: { total: 150000, since: Date.now() - 3600000 },
+      }),
       'graph.collapsed.get': () => ({}),
       'graph.collapsed.set': () => ({ ok: true }),
     },
