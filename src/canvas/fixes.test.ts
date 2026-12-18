@@ -62,7 +62,7 @@ test('the header numbers come as two whole blocks, and the cost reaches them', (
 
 test('every shell tool reads as $, as Swarm Graph marks it', () => {
   for (const t of ['Bash', 'shell', 'exec_command', 'run_terminal_cmd']) assert.match(lineHtml({ k: 'tool', t }), /<b>\$<\/b>/, t)
-  assert.match(lineHtml({ k: 'tool', t: 'Read', d: 'src/acme.ts' }), /<b>&gt;<\/b>/)
+  assert.match(lineHtml({ k: 'tool', t: 'Read', d: 'src/acme.ts' }), /<b>\u25b8<\/b>/) // the mockup marks other tools with ▸
 })
 
 
