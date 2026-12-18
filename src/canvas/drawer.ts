@@ -8,7 +8,7 @@
 // The chat drawer of the approved Canvas mockup (2026-12-18), spec 64 G14. DOM through textContent only.
 
 import { createDrawerController, type DrawerState } from './drawer-controller'
-import { headerOf, composeOf, readAtLabel, drawerActions, convKey } from '../chat'
+import { headerOf, composeOf, readAtLabel, shownActions, convKey } from '../chat'
 import { checkSendText } from '../send-text'
 import { cardOf, type CanvasCard } from './model'
 import type { CanvasSnapshot } from '../canvas-types'
@@ -108,12 +108,13 @@ export function createDrawer(
 
   compose.appendChild(textarea)
   compose.appendChild(crow)
-  compose.appendChild(errDiv)
 
   aside.appendChild(header)
   aside.appendChild(conv)
   aside.appendChild(readAtDiv)
   aside.appendChild(compose)
+  // Outside the box: a drawer that cannot send still says why
+  aside.appendChild(errDiv)
 
   root.appendChild(aside)
 
@@ -220,7 +221,7 @@ export function createDrawer(
 
       // Open in Orca visibility
       const info = composeOf(state.card.kind)
-      const can = drawerActions(state.card)
+      const can = shownActions({ card: state.card, moved: state.moved })
       openInOrcaBtn.style.display = can.openInOrca ? '' : 'none'
       compose.style.display = can.send ? '' : 'none'
       textarea.placeholder = info.placeholder

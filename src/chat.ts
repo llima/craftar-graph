@@ -145,6 +145,15 @@ export function readAtLabel(at: number | null): string {
 }
 
 /**
+ * What the drawer draws: Send and Open in Orca as drawerActions offers them, neither once the drawer has moved (its
+ * card is on another session now), and always the line that says why.
+ */
+export function shownActions(s: { card: ChatCard; moved?: boolean }): { send: boolean; openInOrca: boolean; error: boolean } {
+  const can = drawerActions(s.card)
+  return { send: can.send && !s.moved, openInOrca: can.openInOrca && !s.moved, error: true }
+}
+
+/**
  * What the drawer's conversation shows, as one key: the card, the items, the sent echoes and the read time. The drawer
  * redraws the conversation only when it changes, so a keystroke or a header refresh keeps the scroll and the open
  * tool groups.

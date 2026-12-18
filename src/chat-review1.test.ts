@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createDrawerController, type DrawerState } from './canvas/drawer-controller'
-import { drawerActions, type ChatCard } from './chat'
+import { drawerActions, shownActions, type ChatCard } from './chat'
 
 const term: ChatCard = { id: 'tA:l', name: 'AGENT 3', engine: 'claude', state: 'waiting', project: 'acme-portal', branch: 'main', kind: 'terminal', handle: 'term_a' }
 
@@ -158,4 +158,11 @@ test('G14: a moved drawer does not focus the terminal of the new session', async
   c.openInOrca()
   await tick()
   assert.deepEqual(requests.map((r) => r[0]), ['graph.chat.read'])
+})
+
+test('G14: a moved drawer offers neither Send nor Open in Orca, so its line is the one thing left to read', () => {
+  assert.deepEqual(shownActions({ card: term, moved: true }), { send: false, openInOrca: false, error: true })
+  assert.deepEqual(shownActions({ card: { ...term, engine: 'unknown' }, moved: true }), { send: false, openInOrca: false, error: true })
+  assert.deepEqual(shownActions({ card: term }), { send: true, openInOrca: true, error: true })
+  assert.deepEqual(shownActions({ card: { ...term, engine: 'unknown', bot: true } }), { send: false, openInOrca: false, error: true })
 })
