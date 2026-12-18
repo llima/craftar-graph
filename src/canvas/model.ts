@@ -11,13 +11,9 @@ import type { Tree, TreeAgent, TreeSubagent, TreeWorktree, NodeState } from '../
 import type { LogLine } from '../canvas-console'
 import type { Account } from '../accounts'
 import { formatMoney, type Price } from '../price'
-import type { CanvasSnapshot } from '../worker'
+import type { CanvasSnapshot, CanvasExtras } from '../canvas-types'
 
-export type CanvasExtras = {
-  bots: { id: string; name: string; agent: string; paused: boolean; chats: number; avatar: string | null }[]
-  projects: Record<string, { color: string | null; icon: string | null }>
-  tokens: Record<string, number>
-}
+export type { CanvasExtras } from '../canvas-types'
 
 export type CanvasCard = {
   id: string

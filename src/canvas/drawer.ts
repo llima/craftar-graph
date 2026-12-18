@@ -8,7 +8,7 @@
 // The approved Canvas mockup (2026-12-18) ported to real data.
 
 import type { CanvasCard } from './model'
-import type { CanvasSnapshot } from '../worker'
+import type { CanvasSnapshot } from '../canvas-types'
 
 export type Drawer = {
   open(card: CanvasCard): void
