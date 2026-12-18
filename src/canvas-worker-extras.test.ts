@@ -55,7 +55,7 @@ test('G17 G19: the Canvas reads repos and bots once per refreshSeconds, download
   assert.equal(s.extras.projects['acme-shop'].color, '#6366f1')
   assert.equal(s.extras.projects['acme-shop'].icon, `data:image/png;base64,${PNG.toString('base64')}`)
   assert.deepEqual(s.extras.bots.map((b) => [b.name, b.chats, b.avatar]), [['Acme Desk', 1, null]])
-  assert.doesNotMatch(JSON.stringify(s), /home\/acme\/acme-shop|acme-dev|icons\.acme\.example/)
+  assert.ok(!/home\/acme\/acme-shop|acme-dev|icons\.acme\.example/.test(JSON.stringify(s)))
   assert.equal(JSON.stringify(w.host.data().storage), before)
   await w.deactivate()
 })
