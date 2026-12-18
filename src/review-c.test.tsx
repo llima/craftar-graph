@@ -72,13 +72,15 @@ test('stuck minutes read in hours past sixty; Today keeps four limits; Direction
   assert.ok(d.error && !d.error.includes('/'), String(d.error))
 })
 
+// The model sorts runs by code point order and processes them, so the last run name by code point order wins.
+// 'A' (65) < 'a' (97), so 'Acme-b' < 'acme-a'; the agent gets the run that sorts LAST: 'acme-a'.
 test('runs sort by code point: an upper case name sorts before a lower case one', () => {
   const t = buildTree({
     worktrees: [worktree({ agents: [agent({ paneKey: 'tA:l', address: 'term_a' }), agent({ paneKey: 'tB:l', address: 'term_b' })] })],
     terminals: [terminal('term_a', 'tA', 'l'), terminal('term_b', 'tB', 'l')], dispatches: [],
-    runs: [{ run: 'acme-b', coordinator: 'term_a', agents: ['term_b'] }, { run: 'Acme-a', coordinator: 'term_a', agents: ['term_b'] }] as never,
+    runs: [{ run: 'acme-a', coordinator: 'term_a', agents: ['term_b'] }, { run: 'Acme-b', coordinator: 'term_a', agents: ['term_b'] }] as never,
   })
-  assert.equal(t.agents['tB:l'].run, 'acme-b')
+  assert.equal(t.agents['tB:l'].run, 'acme-a')
 })
 
 test('git reaches the child with no locks, no prompt, a timeout and fsmonitor off, in a scratch repository', async () => {

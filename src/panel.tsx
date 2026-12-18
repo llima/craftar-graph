@@ -27,7 +27,7 @@ import type { ForecastView, ForecastRow, WindowForecast } from './forecast'
 import type { CleanupRow, CleanupKeep, CleanupMerge } from './cleanup'
 import type { Digest, TodayEntry } from './today'
 import { digestLine } from './today'
-import { viewItems, openTarget, details, type ViewFilter } from './view'
+import { viewItems, openTarget, details, formatResetTime, type ViewFilter } from './view'
 import { maskSecrets } from './console'
 import { t } from './i18n'
 
@@ -345,20 +345,6 @@ function CostSection(props: { cost: CostView; tokensToday: { total: number | nul
       </Stack>
     </Collapsible>
   )
-}
-
-function formatResetTime(resetsAt: number | null, now: number): string {
-  if (!resetsAt) return ''
-  const ms = resetsAt - now
-  if (ms <= 0) return t('ab.now')
-  const d = new Date(resetsAt)
-  const h = Math.floor(ms / 3600_000)
-  if (h < 24) {
-    const hours = String(d.getHours()).padStart(2, '0')
-    const mins = String(d.getMinutes()).padStart(2, '0')
-    return `${hours}:${mins}`
-  }
-  return `${d.getMonth() + 1}/${d.getDate()}`
 }
 
 function forecastText(wf: WindowForecast, now: number): string | null {

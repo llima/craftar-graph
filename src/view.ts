@@ -7,6 +7,21 @@ import { stuckText } from './stuck'
 import { maskSecrets } from './console'
 import { t } from './i18n'
 
+/** Format a reset timestamp as a local time (HH:MM under a day, M/D otherwise). */
+export function formatResetTime(resetsAt: number | null, now: number): string {
+  if (!resetsAt) return ''
+  const ms = resetsAt - now
+  if (ms <= 0) return t('ab.now')
+  const d = new Date(resetsAt)
+  const h = Math.floor(ms / 3600_000)
+  if (h < 24) {
+    const hours = String(d.getHours()).padStart(2, '0')
+    const mins = String(d.getMinutes()).padStart(2, '0')
+    return `${hours}:${mins}`
+  }
+  return `${d.getMonth() + 1}/${d.getDate()}`
+}
+
 export type ViewItem = { key: string; label: string; description?: string; children?: ViewItem[] }
 /** What the tree shows: every agent, only agents waiting for a person, or only stuck agents. */
 export type ViewFilter = 'all' | 'waiting' | 'stuck'
