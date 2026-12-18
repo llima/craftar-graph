@@ -105,7 +105,6 @@ const TILE_GAP = 24
 const P_PAD = 24
 const P_HEAD = 64
 const P_INNER = 1700
-const BOTS_START_Y = 496 // Projects start below the Bots region when there is one
 
 function rank(agents: TreeAgent[]): number {
   // 0 when any agent needs you, 1 otherwise
@@ -158,17 +157,27 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
 
   // Build bot cards: one per worktree whose bot is set (its first agent's card),
   // then one per listed bot with no such worktree
-  const botCards: { botName: string; botInfo: CanvasExtras['bots'][0] | null; agent: TreeAgent | null; wt: TreeWorktree | null; log: LogLine[] }[] = []
+  type BotCardInfo = {
+    botName: string
+    botInfo: CanvasExtras['bots'][0] | null
+    agent: TreeAgent | null
+    wt: TreeWorktree | null
+    log: LogLine[]
+    otherAgents: TreeAgent[] // other agents of this worktree (not the bot's own agent)
+  }
+  const botCards: BotCardInfo[] = []
   const usedBotNames = new Set<string>()
 
   for (const p of tree.projects) {
     for (const wt of p.worktrees) {
       if (!wt.bot) continue
-      // Find the first agent in this worktree
+      // Find all agents in this worktree
       const wtAgents = Object.values(tree.agents).filter((a) => a.worktreeId === wt.id)
       const firstAgent = wtAgents[0] ?? null
       const botInfo = ext.bots.find((b) => b.name === wt.bot) ?? null
-      botCards.push({ botName: wt.bot, botInfo, agent: firstAgent, wt, log: firstAgent ? (logs[firstAgent.id] ?? []) : [] })
+      // Other agents of this worktree (every agent but the first one, which is the bot card's own)
+      const otherAgents = wtAgents.slice(1)
+      botCards.push({ botName: wt.bot, botInfo, agent: firstAgent, wt, log: firstAgent ? (logs[firstAgent.id] ?? []) : [], otherAgents })
       usedBotNames.add(wt.bot)
     }
   }
@@ -176,27 +185,23 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
   // Add listed bots with no worktree
   for (const b of ext.bots) {
     if (!usedBotNames.has(b.name)) {
-      botCards.push({ botName: b.name, botInfo: b, agent: null, wt: null, log: [] })
+      botCards.push({ botName: b.name, botInfo: b, agent: null, wt: null, log: [], otherAgents: [] })
     }
   }
 
+  // Track all drawn agent ids to avoid drawing any agent twice
+  const drawnAgentIds = new Set<string>()
+
   // Layout bots region if there are any
   let projectsStartY = 0
+  let botsRegionWidth = 0
+  let botsRegionHeight = 0
   if (botCards.length > 0) {
-    const botsRegion: Region = {
-      id: 'bots',
-      kind: 'bots',
-      x: 0,
-      y: 0,
-      w: 1750,
-      h: 416,
-      name: 'Bots',
-      meta: "the owner's front desk",
-    }
-    regions.push(botsRegion)
-
     // Position bot cards in one row from x 30, y 70, gap 24
     let bx = 30
+    const botCardTop = 70
+    let maxRowHeight = SZ.bot[1] as number // at least the bot card height
+
     for (const bc of botCards) {
       const id = bc.agent ? bc.agent.id : `bot:${bc.botInfo?.id ?? bc.botName}`
       const engine = bc.botInfo?.agent ?? 'claude'
@@ -220,14 +225,103 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
         foot,
         paused,
         x: bx,
-        y: 70,
+        y: botCardTop,
         w: SZ.bot[0],
         h: SZ.bot[1],
       })
+
+      // Mark the bot's own agent as drawn
+      if (bc.agent) {
+        drawnAgentIds.add(bc.agent.id)
+      }
+
+      // Collect the other agents to draw under this bot card: its other worktree agents, 
+      // plus child agents whose parentId is any agent already drawn in this row
+      const agentsToDrawUnder: TreeAgent[] = []
+      const agentIdsInThisRow = new Set<string>()
+      if (bc.agent) agentIdsInThisRow.add(bc.agent.id)
+
+      // First add other agents of this worktree
+      for (const a of bc.otherAgents) {
+        if (!drawnAgentIds.has(a.id)) {
+          agentsToDrawUnder.push(a)
+          agentIdsInThisRow.add(a.id)
+        }
+      }
+
+      // Then add child agents whose parentId is any agent in this row
+      // Keep iterating until no more children are found
+      let foundNew = true
+      while (foundNew) {
+        foundNew = false
+        for (const a of Object.values(tree.agents)) {
+          if (drawnAgentIds.has(a.id)) continue
+          if (agentIdsInThisRow.has(a.id)) continue
+          if (a.parentId && agentIdsInThisRow.has(a.parentId)) {
+            agentsToDrawUnder.push(a)
+            agentIdsInThisRow.add(a.id)
+            foundNew = true
+          }
+        }
+      }
+
+      // Draw agents under the bot card as worker-size cards in a row
+      if (agentsToDrawUnder.length > 0) {
+        const rowY = botCardTop + SZ.bot[1] + VY
+        const rowWidth = agentsToDrawUnder.length * (SZ.worker[0] + WG) - WG
+        const rowStartX = bx + (SZ.bot[0] - rowWidth) / 2 // center under the bot card
+
+        for (let i = 0; i < agentsToDrawUnder.length; i++) {
+          const a = agentsToDrawUnder[i]
+          const acard = cardOf(tree, a)
+          const afoot = { left: null, ws: bc.wt?.branch ?? '', host: 'this computer', tok: ext.tokens[a.id] ?? null, age: a.stateSince }
+          nodes.push({
+            card: acard,
+            size: 'worker',
+            look: lookOf(a),
+            what: a.description,
+            log: logs[a.id] ?? [],
+            subagents: a.subagents,
+            workerOf: bc.botName,
+            since: a.stateSince,
+            avatar: null,
+            foot: afoot,
+            paused: false,
+            x: rowStartX + i * (SZ.worker[0] + WG),
+            y: rowY,
+            w: SZ.worker[0],
+            h: SZ.worker[1],
+          })
+          drawnAgentIds.add(a.id)
+        }
+
+        // Update max row height to include the worker row
+        maxRowHeight = Math.max(maxRowHeight, SZ.bot[1] + VY + SZ.worker[1])
+      }
+
       bx += SZ.bot[0] + 24
     }
 
-    projectsStartY = BOTS_START_Y
+    // Bots region width: last card right edge + 30
+    botsRegionWidth = bx - 24 + 30 // bx is now past the last card, subtract 24 (the gap we just added) and add 30
+
+    // Bots region height: 70 on top + card height + possible worker row + 30 below
+    botsRegionHeight = botCardTop + maxRowHeight + 30
+
+    const botsRegion: Region = {
+      id: 'bots',
+      kind: 'bots',
+      x: 0,
+      y: 0,
+      w: botsRegionWidth,
+      h: botsRegionHeight,
+      name: 'Bots',
+      meta: "the owner's front desk",
+    }
+    regions.push(botsRegion)
+
+    // Projects start at the region's bottom + 80
+    projectsStartY = botsRegionHeight + 80
   }
 
   let px = 0
@@ -513,8 +607,12 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
     px += projectRegion.w + 80
   }
 
-  const width = px > 0 ? px - 80 : 0
-  const height = Math.max(...regions.filter((r) => r.kind === 'project').map((r) => r.h + (projectsStartY > 0 ? projectsStartY : 0)), projectsStartY > 0 ? BOTS_START_Y : 0)
+  // Compute final width and height covering both Bots region and project frames
+  const projectsWidth = px > 0 ? px - 80 : 0
+  const projectsHeight = regions.filter((r) => r.kind === 'project').reduce((max, r) => Math.max(max, r.y + r.h), 0)
+
+  const width = Math.max(botsRegionWidth, projectsWidth)
+  const height = Math.max(botsRegionHeight, projectsHeight)
 
   // Create edges: one edge per drawn agent whose parentId is drawn
   const drawnIds = new Set(nodes.map((n) => n.card.id))

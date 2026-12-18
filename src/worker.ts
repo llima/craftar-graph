@@ -457,7 +457,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       // Build extras
       const bots: CanvasExtras['bots'] = lastBotRows.map((b) => ({
         id: b.id,
-        name: b.name,
+        name: maskSecrets(b.name),
         agent: b.agent,
         paused: b.paused,
         chats: b.chats,
