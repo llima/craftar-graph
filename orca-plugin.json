@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "craftar-graph",
   "name": "Craftar Graph",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A tree view of Orca workspaces, agents and orchestration workers with token counts and cost.",
   "author": {
     "name": "Luiz Lima"
