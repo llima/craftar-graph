@@ -214,12 +214,23 @@ export function startApp(orca: OrcaFrameApi): void {
     }
   }
 
+  // A failed read is said in one line at the top of the stage; the last good drawing stays.
+  const errLine = document.createElement('div')
+  errLine.setAttribute('role', 'status')
+  Object.assign(errLine.style, { position: 'absolute', top: '8px', left: '50%', transform: 'translateX(-50%)', zIndex: '5', padding: '4px 10px', borderRadius: '6px', background: 'rgba(240,138,36,.15)', color: '#f08a24', fontSize: '12px', display: 'none', pointerEvents: 'none' })
+  stage.appendChild(errLine)
+  function sayError(message: string | null): void {
+    errLine.textContent = message ?? ''
+    errLine.style.display = message ? '' : 'none'
+  }
+
   async function refresh(fresh: boolean): Promise<void> {
     try {
       const s = await orca.plugin.request('graph.canvas', { fresh }) as CanvasSnapshot
+      sayError(s.error ? `Could not read Orca: ${s.error}` : null)
       renderSnapshot(s)
     } catch (e) {
-      // Ignore errors
+      sayError(`Could not read Orca: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
 
