@@ -76,6 +76,16 @@ Open the Canvas from Orca's `+` menu or the command palette ("Craftar Graph Canv
 
 The header numbers show working and waiting agent counts, tokens today, and the busiest account window. The console lines on each card come from `agent read`, masked and kept in memory only, read only while a Canvas is open (8 sessions a pass, 3 at once, not again within 25 s).
 
+Canvas reads while open:
+
+- `repo list`: displayName, badgeColor and repoIcon only; path, hooks, remote and git user never leave.
+- `bot list`: id, name, agent, paused and chats only.
+- Each bot's `avatar.png` from `~/.orca/bots/<slug>/avatar.png` (at most 256 KB, a regular file, not a link); nothing else of a bot folder is opened.
+
+### Network
+
+The only network request the plugin makes is the worker's download of each project favicon Orca stored (the `repoIcon.source` is `favicon`), once per URL while the Canvas is open, https only, no cookie or extra header, at most one redirect to https, 5 s timeout, 64 KB limit, images only, kept in memory. It tells that service each project's domain and this machine's address.
+
 ## Logos
 
 Engine logos shown on cards:
