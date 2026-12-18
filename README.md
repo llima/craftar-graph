@@ -6,7 +6,7 @@ What is ported: the Orca CLI runner and its allow list, the tree model, the mask
 
 What is left out: canvas, cards, feed, bots, tasks, renaming, model summary, other machines, every write.
 
-**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` on a click, `plugin open` of its own panel).
+**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` on a click, `plugin open` of its own panel). Outside Orca it reads only the craftar run handles and Antigravity's token counts, described below.
 
 ## Capabilities
 
@@ -31,6 +31,11 @@ The plugin runs these commands through Orca's CLI (read only):
 - `workspace cleanup preview`: previews workspaces to clean up.
 
 Read-only git, for Cleanup only: `git status`, `git log`, `git rev-list`, `git rev-parse`, in each workspace's own folder; any other git command is refused.
+
+Files it reads outside Orca, read only:
+
+- `coordinator.handle` and `agent-<N>.handle` of each craftar run (setting `craftarRunsDir`).
+- Antigravity's conversation files, `<id>.db` under `~/.gemini/antigravity/conversations` and `~/.gemini/antigravity-cli/conversations`: only the token counts and step times, never the conversation text; no link is followed and nothing is stored.
 
 The actions it can take:
 
