@@ -793,6 +793,7 @@ export default function Panel() {
         onToggle={handleSectionToggle}
         onOpen={() => void loadCleanup()}
       />
+      <Text muted>{t('cg.canvasHint')}</Text>
     </Stack>
   )
 }
