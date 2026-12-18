@@ -46,7 +46,7 @@ test('G14: a terminal send reads worktree ps again just before it and sends whil
   await w.deactivate()
 })
 
-test('G14: an agent that left its terminal since the last refresh gets nothing; the drawer says Open in Orca', async () => {
+test('G14: an agent that left its terminal since the last refresh gets nothing, said without naming a button a bot card lacks', async () => {
   const gone: (() => unknown[])[] = [
     () => [],
     () => [{ ...live(), hasLivePty: false }],
@@ -54,13 +54,15 @@ test('G14: an agent that left its terminal since the last refresh gets nothing; 
     () => [{ ...live(), agentType: '' }],
     () => [{ ...live(), address: 'term_z' }],
     () => [{ ...live(), orcaSessionId: 'sz' }],
+    () => [{ ...live(), agentType: 'codex' }],
   ]
   for (const g of gone) {
     const w = await ready()
     now = g
     const r = (await w.request('graph.chat.send', SEND)) as { ok: boolean; message?: string }
     assert.equal(r.ok, false)
-    assert.match(r.message ?? '', /Open in Orca/)
+    assert.match(r.message ?? '', /Nothing was sent/)
+    assert.ok(!/Open in Orca/.test(r.message ?? ''), 'no button a bot card lacks')
     assert.ok(!(r.message ?? '').includes(TEXT))
     assert.ok(!keys().includes('terminal send'), JSON.stringify(g()))
     calls.length = 0
@@ -76,5 +78,7 @@ test('G14: when worktree ps cannot be read before a terminal send, nothing is se
   assert.equal(r.ok, false)
   assert.ok(!keys().includes('terminal send'))
   assert.ok(!(r.message ?? '').includes('acme ps failed'))
+  assert.match(r.message ?? '', /Nothing was sent/)
+  assert.ok(!/Open in Orca/.test(r.message ?? ''), 'no button a bot card lacks')
   await w.deactivate()
 })

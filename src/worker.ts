@@ -695,7 +695,8 @@ export default function activate(orca: OrcaWorkerApi): void {
             now.hasLivePty === false ||
             now.address !== handle ||
             (now.orcaSessionId ?? null) !== (agent.orcaSessionId ?? null) ||
-            isUnknownEngine(now.agentType)
+            isUnknownEngine(now.agentType) ||
+            now.agentType !== agent.agentType
           ) {
             return { ok: false, message: t('cg.chat.agentGone') }
           }
