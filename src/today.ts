@@ -160,7 +160,7 @@ export function todayEntries(i: { tree: Tree; mem: TodayMemory; cleanup: Cleanup
   if (i.cleanup) {
     for (const row of i.cleanup) {
       if (row.keep === null) {
-        const worktreeKey = row.worktreeId ? `wt:${row.worktreeId}` : undefined
+        const worktreeKey = row.worktreeId ? `wt:${row.worktreeId}` : (row.id ? `wt:${row.id}` : undefined)
         entries.push(entryOf('cleanup', row.id, row.lastActive ?? i.now, row.name, t('cg.today.staleWorkspace'), null, worktreeKey))
       }
     }
