@@ -85,6 +85,8 @@ The header numbers show working and waiting agent counts, tokens today, the busi
 
 Tasks shows each agent's progress when it has a `progress N%` mark in its last message. The Feed shows agents waiting for you and those marked stuck, the digest from Today's memory, and the Today entries; no option buttons.
 
+Clicking an agent's card opens its drawer: the header, the conversation the console already read (masked, kept in memory only, tool runs folded, with the time of that read), and a box to reply. Send (or Enter) sends the typed text once to that session; nothing is sent on open, close or refresh. Open in Orca focuses a terminal agent's terminal. A bot's card sends the same way, with no Open in Orca; a bot listed with no session has no drawer. A terminal Orca does not see as an agent offers only Open in Orca.
+
 The four nav buttons (Direction, Accounts, Cleanup, Tokens) are shown but do nothing on click; their sections are in the Craftar Graph panel (Mod+Alt+G).
 
 Canvas reads while open, `repo list` and `bot list` at most once each per `refreshSeconds`:
