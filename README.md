@@ -50,4 +50,4 @@ In development, coded, not run in Orca.
 
 Not measured: whether a Kiro run started without a terminal tab appears in Orca's `worktree ps`.
 
-Whether a dispatch made with `orchestration dispatch` to an open tab is listed with `coordinatedFrom` was not measured; craftar runs are linked by their handle files either way.
+Measured on a live Orca (2026-12-18): a worker of a local `orchestration dispatch` is linked to the session that dispatched it by `parentPaneKey`, and `worker-list` leaves its `coordinatedFrom` empty (Orca fills that field only with a paired peer's label). The tree marks such an edge "Orca orchestration" and its parent as a coordinator. Craftar runs are linked by their handle files, and subagents come from `worktree ps`.
