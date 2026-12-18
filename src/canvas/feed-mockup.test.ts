@@ -32,3 +32,11 @@ test('Feed: the digest lists who waits for you by name, as the mockup does, not 
   const html = feedHtml(cards, digest, [])
   assert.match(html, /<h5>Waiting for you<\/h5><ul><li>AGENT 3 acme coupon api<span class="w attn">waits for an answer<\/span><\/li><\/ul>/)
 })
+
+test('Feed: a card with no known time shows no time', () => {
+  const t = tree()
+  t.agents.n.stateSince = null as never
+  const html = feedHtml(feedCards(t), null, [], t)
+  assert.ok(html.includes('waits for an answer'))
+  assert.ok(!html.includes('class="c-at"'))
+})

@@ -55,3 +55,10 @@ test('an avatar whose descriptor is not the file the lstat saw is refused', () =
   assert.equal(avatarFdMatches({ ...st, mtimeMs: 11 }, st), false)
   assert.equal(avatarFdMatches({ ...st, isFile: () => false }, st), false)
 })
+
+test('an avatar descriptor on another device or inode is refused', () => {
+  const st = { size: 3, mtimeMs: 10, dev: 1, ino: 7, isFile: () => true }
+  assert.equal(avatarFdMatches(st, st), true)
+  assert.equal(avatarFdMatches({ ...st, dev: 2 }, st), false)
+  assert.equal(avatarFdMatches({ ...st, ino: 8 }, st), false)
+})
