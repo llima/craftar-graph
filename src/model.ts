@@ -142,6 +142,7 @@ type Built = {
   branch: string | null
   path: string | null
   isMain: boolean
+  bot: string | null
   subagents: TreeSubagent[]
   // Computed during edge resolution
   parentId: string | null
@@ -210,6 +211,7 @@ export function buildTree(input: {
     const branch = wt.branch ?? null
     const path = wt.path ?? null
     const isMain = wt.isMainWorktree ?? false
+    const bot = typeof wt.bot === 'string' ? wt.bot : null
 
     for (const a of wt.agents ?? []) {
       // Rule 1: skip agents without paneKey or with hasLivePty === false
@@ -250,6 +252,7 @@ export function buildTree(input: {
         branch,
         path,
         isMain,
+        bot,
         subagents,
         // Will be set during edge resolution
         parentId: null,
@@ -504,6 +507,7 @@ export function buildTree(input: {
         isMain: b.isMain,
         worktreeSelector: b.worktreeSelector,
         roots: [],
+        bot: b.bot ? (masked(b.bot) ?? b.bot) : null,
       }
       proj.worktrees.set(b.worktreeId, wt)
     }

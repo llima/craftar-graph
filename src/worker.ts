@@ -42,6 +42,8 @@ import { detectStuck, noteAction, stuckSettings, STUCK_DEFAULTS, type StuckSetti
 import { fileURLToPath } from 'node:url'
 import { newTodayMemory, noteStates, buildDigest, todayEntries, type TodayMemory, type Digest, type TodayEntry } from './today'
 import { t } from './i18n'
+import { readRepoIcons, readBots, readBotAvatar, fetchFavicon, newAvatarCache, newFaviconCache, httpsGet, type RepoRow, type BotRow, type AvatarCache, type FaviconCache, type HttpGet } from './canvas-extras'
+import type { CanvasExtras } from './canvas/model'
 
 export const COLLAPSED_KEY = 'collapsed'
 
@@ -56,7 +58,9 @@ export type Snapshot = {
   today?: { digest: Digest; entries: TodayEntry[] }
 }
 
-export type CanvasSnapshot = { tree: Tree; at: number | null; error: string | null; tokensToday: Snapshot['tokensToday']; accounts: Snapshot['accounts']; cost: CostView; logs: Record<string, LogLine[]> }
+export type CanvasSnapshot = { tree: Tree; at: number | null; error: string | null; tokensToday: Snapshot['tokensToday']; accounts: Snapshot['accounts']; cost: CostView; logs: Record<string, LogLine[]>; extras: CanvasExtras }
+
+export { type CanvasExtras }
 
 /** Clamps refresh interval: below 10 becomes 10, above 600 becomes 600, non-number becomes 20. */
 export function clampRefresh(v: unknown): number {
@@ -111,6 +115,12 @@ export function setHomeForTests(home: string | null): void {
 
 let canvasConsolesRef: CanvasConsoles | null = null
 export function canvasConsolesForTests(): CanvasConsoles | null { return canvasConsolesRef }
+
+let faviconGetterOverride: HttpGet | null = null
+/** For tests: replace the favicon getter. */
+export function setFaviconGetterForTests(g: HttpGet | null): void {
+  faviconGetterOverride = g
+}
 
 export default function activate(orca: OrcaWorkerApi): void {
   let disposed = false
@@ -172,6 +182,14 @@ export default function activate(orca: OrcaWorkerApi): void {
   const trails = new Map<string, { steps: TrailStep[]; last: string | null }>()
   /** Today memory: finished agents, in memory only. */
   let todayMem: TodayMemory | null = null
+
+  // Canvas extras state: repo icons, bots, favicons, avatars
+  const faviconCache: FaviconCache = newFaviconCache()
+  const avatarCache: AvatarCache = newAvatarCache()
+  let lastExtrasAt = 0
+  let lastRepoRows: RepoRow[] = []
+  let lastBotRows: BotRow[] = []
+  let lastAgentTokens: Record<string, number> = {}
 
   // Timers
   let eventTimer: ReturnType<typeof setTimeout> | null = null
@@ -287,6 +305,7 @@ export default function activate(orca: OrcaWorkerApi): void {
           agentTokens[agentId] = session.totalTokens
         }
       }
+      lastAgentTokens = agentTokens
 
       cost = costView({
         tree: tree ?? { projects: [], agents: {} },
@@ -403,11 +422,65 @@ export default function activate(orca: OrcaWorkerApi): void {
       if (inp.fresh || !tree) await refresh()
       consoles.wake()
       const tr = tree ?? { projects: [], agents: {} }
+      const now = Date.now()
+
+      // Read repo list and bot list once per refreshSeconds, only while the Canvas is open
+      if (now - lastExtrasAt >= refreshSeconds * 1000) {
+        lastExtrasAt = now
+        // Read repo list (a failure keeps the previous rows)
+        try {
+          lastRepoRows = await readRepoIcons(run)
+        } catch {
+          // Keep previous rows
+        }
+        // Read bot list (a failure keeps the previous rows)
+        try {
+          lastBotRows = await readBots(run)
+        } catch {
+          // Keep previous rows
+        }
+        // Start favicon downloads for each repo whose repoIcon.source is 'favicon' (do not await)
+        const getter = faviconGetterOverride ?? httpsGet
+        for (const row of lastRepoRows) {
+          if (row.repoIcon && row.repoIcon.source === 'favicon') {
+            void fetchFavicon(row.repoIcon.src, getter, faviconCache)
+          }
+        }
+      }
+
+      // Build extras
+      const bots: CanvasExtras['bots'] = lastBotRows.map((b) => ({
+        id: b.id,
+        name: b.name,
+        agent: b.agent,
+        paused: b.paused,
+        chats: b.chats,
+        avatar: readBotAvatar(getHome(), b.name, avatarCache),
+      }))
+
+      const projects: CanvasExtras['projects'] = {}
+      for (const row of lastRepoRows) {
+        let icon: string | null = null
+        if (row.repoIcon) {
+          if (row.repoIcon.source === 'favicon') {
+            // Get from cache (may be null if not yet downloaded or failed)
+            icon = faviconCache.get(row.repoIcon.src) ?? null
+          } else if (row.repoIcon.src.startsWith('data:image/')) {
+            // A data: image that is not a favicon
+            icon = row.repoIcon.src
+          }
+        }
+        projects[row.displayName] = { color: row.badgeColor, icon }
+      }
+
+      const extras: CanvasExtras = { bots, projects, tokens: lastAgentTokens }
+
       return {
         tree: tr, at: treeAt, error: treeError, tokensToday,
         accounts: { list: accountList, forecast: accountList.length > 0 ? forecastView(sampleStore, accountList, Date.now()) : null, error: accountError },
         cost,
         logs: consoles.logs(tr),
+        extras,
       } as CanvasSnapshot
     })
   )

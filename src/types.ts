@@ -129,6 +129,7 @@ export type TreeWorktree = {
   isMain: boolean
   worktreeSelector: string | null // address.worktree from Orca: identity:wt2:local:<uuid> for git worktrees
   roots: string[]
+  bot?: string | null // the bot name from the raw worktree, masked
 }
 
 export type TreeProject = {
