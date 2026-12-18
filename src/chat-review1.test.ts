@@ -184,3 +184,29 @@ test('G14: a drawer that cannot send says why as soon as it opens, and keeps say
   c.open(term)
   assert.equal(last()?.error, null, 'a card that can send opens with no line')
 })
+
+test('G14: a failed read does not replace the reason a drawer cannot send', async () => {
+  let last: DrawerState | null = null
+  const c = createDrawerController({
+    request: async () => ({ ok: false, message: 'agent not found' }),
+    render: (s) => { last = s },
+  })
+  c.open({ ...term, kind: 'chat', handle: null })
+  await tick()
+  assert.equal((last as DrawerState | null)?.error, 'Orca gives no session for this card, so there is nothing to reply to here.')
+  c.open({ ...term, engine: 'unknown' })
+  await tick()
+  c.update()
+  await tick()
+  assert.equal((last as DrawerState | null)?.error, 'Orca does not see a running agent in this terminal, so there is nothing to reply to here.')
+})
+
+test('G14: the reason line follows the card on a refresh', async () => {
+  const { c, last } = rig()
+  c.open(term)
+  await tick()
+  c.sync({ ...term, engine: 'unknown' })
+  assert.equal(last()?.error, 'Orca does not see a running agent in this terminal, so there is nothing to reply to here.')
+  c.sync(term)
+  assert.equal(last()?.error, null)
+})

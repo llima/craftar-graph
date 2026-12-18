@@ -65,6 +65,8 @@ export function createDrawerController(deps: Deps): {
     const readFrom = state
     const session = state.card?.id === cardId ? state.card.session : undefined
     const fail = (message: string): void => {
+      // The reason a drawer cannot send stays: a failed read of such a card says less than it does
+      if (readFrom.card && cannotSendLine(readFrom.card) !== null) return
       readFrom.error = message
       readError = message
       if (state === readFrom) emit()
