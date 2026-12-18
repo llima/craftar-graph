@@ -144,7 +144,8 @@ export function createDrawerController(deps: Deps): {
         // The reason line follows the card: set while it cannot send, taken down once it can
         const before = state.error
         const line = cannotSendLine(state.card)
-        if (line !== null && before === null) state.error = line
+        // A read error says less than the reason: the reason takes its place
+        if (line !== null && (before === null || before === readError)) state.error = line
         if (line === null && (before === t('cg.chat.noSession') || before === t('cg.chat.noAgent'))) state.error = null
       }
       emit()

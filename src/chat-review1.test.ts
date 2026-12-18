@@ -210,3 +210,16 @@ test('G14: the reason line follows the card on a refresh', async () => {
   c.sync(term)
   assert.equal(last()?.error, null)
 })
+
+test('G14: a read error does not hide the reason once a refresh makes the card unable to send', async () => {
+  let last: DrawerState | null = null
+  const c = createDrawerController({
+    request: async () => ({ ok: false, message: 'Acme read failed' }),
+    render: (s) => { last = s },
+  })
+  c.open(term)
+  await tick()
+  assert.equal((last as DrawerState | null)?.error, 'Acme read failed')
+  c.sync({ ...term, engine: 'unknown' })
+  assert.equal((last as DrawerState | null)?.error, 'Orca does not see a running agent in this terminal, so there is nothing to reply to here.')
+})
