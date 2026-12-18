@@ -8,7 +8,7 @@
 // The approved Canvas mockup (2026-12-18) ported to real data.
 
 import type { OrcaFrameApi } from 'orca/frame'
-import type { CanvasSnapshot } from '../worker'
+import type { CanvasSnapshot } from '../canvas-types'
 import { layoutCanvas, headerOf, cardOf, type Edge } from './model'
 import { esc, regionHtml, cardHtml, kpisHtml, mstripHtml } from './render'
 import { createDrawer, type Drawer } from './drawer'
@@ -242,14 +242,15 @@ export function startApp(orca: OrcaFrameApi): void {
     legendBtn.setAttribute('aria-expanded', String(on))
   }
 
-  // Nav buttons open the panel
-  const openPanel = (): void => {
-    void orca.plugin.request('graph.panel', {})
-  }
-  ;($('navDirection') as HTMLButtonElement).onclick = openPanel
-  ;($('navAccounts') as HTMLButtonElement).onclick = openPanel
-  ;($('navCleanup') as HTMLButtonElement).onclick = openPanel
-  ;($('navTokens') as HTMLButtonElement).onclick = openPanel
+  // Nav buttons: disabled in the Canvas, they work from the panel only
+  const navDirection = $('navDirection') as HTMLButtonElement
+  const navAccounts = $('navAccounts') as HTMLButtonElement
+  const navCleanup = $('navCleanup') as HTMLButtonElement
+  const navTokens = $('navTokens') as HTMLButtonElement
+  navDirection.title = 'Direction: in the Craftar Graph panel (Mod+Alt+G)'
+  navAccounts.title = 'Accounts: in the Craftar Graph panel (Mod+Alt+G)'
+  navCleanup.title = 'Cleanup: in the Craftar Graph panel (Mod+Alt+G)'
+  navTokens.title = 'Tokens: in the Craftar Graph panel (Mod+Alt+G)'
 
   // View tabs
   const vtabs = $('vtabs') as HTMLDivElement

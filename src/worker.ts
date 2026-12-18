@@ -43,7 +43,6 @@ import { fileURLToPath } from 'node:url'
 import { newTodayMemory, noteStates, buildDigest, todayEntries, type TodayMemory, type Digest, type TodayEntry } from './today'
 import { t } from './i18n'
 import { readRepoIcons, readBots, readBotAvatar, fetchFavicon, newAvatarCache, newFaviconCache, httpsGet, type RepoRow, type BotRow, type AvatarCache, type FaviconCache, type HttpGet } from './canvas-extras'
-import type { CanvasExtras } from './canvas/model'
 
 export const COLLAPSED_KEY = 'collapsed'
 
@@ -58,9 +57,8 @@ export type Snapshot = {
   today?: { digest: Digest; entries: TodayEntry[] }
 }
 
-export type CanvasSnapshot = { tree: Tree; at: number | null; error: string | null; tokensToday: Snapshot['tokensToday']; accounts: Snapshot['accounts']; cost: CostView; logs: Record<string, LogLine[]>; extras: CanvasExtras; today: { digest: Digest; entries: TodayEntry[] } | null }
-
-export { type CanvasExtras }
+export type { CanvasSnapshot, CanvasExtras } from './canvas-types'
+import type { CanvasSnapshot, CanvasExtras } from './canvas-types'
 
 /** Clamps refresh interval: below 10 becomes 10, above 600 becomes 600, non-number becomes 20. */
 export function clampRefresh(v: unknown): number {
@@ -492,17 +490,6 @@ export default function activate(orca: OrcaWorkerApi): void {
         extras,
         today,
       } as CanvasSnapshot
-    })
-  )
-
-  disposables.push(
-    orca.panels.handle('graph.panel', async () => {
-      try {
-        await openPanel(run, getOwnPluginKey())
-        return { ok: true }
-      } catch (e) {
-        return { ok: false, message: shortError(e) }
-      }
     })
   )
 
