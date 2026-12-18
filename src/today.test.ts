@@ -14,9 +14,17 @@ const tree = (state: string) => buildTree({
 })
 
 test('Today: waiting, stuck, finished since start, cleanup and tight limits, newest first', () => {
-  const mem = newTodayMemory(now - 3_600_000)
+  const since = now - 3_600_000
+  const mem = newTodayMemory(since)
   noteStates(mem, tree('working'), now - 600_000)
-  const t = tree('done')
+  // Create tree with done agent that has stateStartedAt since the start
+  const t = buildTree({
+    worktrees: [worktree({ agents: [
+      agent({ paneKey: 'tA:l', address: 'term_a', taskTitle: 'Build acme', state: 'done', stateStartedAt: since + 60_000 }),
+      agent({ paneKey: 'tB:l', address: 'term_b', taskTitle: 'Ask acme', state: 'waiting' }),
+    ] })],
+    terminals: [terminal('term_a', 'tA', 'l'), terminal('term_b', 'tB', 'l')], dispatches: [], runs: [],
+  })
   noteStates(mem, t, now)
   t.agents['tB:l'].stuck = { kind: 'permission', minutes: 12 }
   const accounts = [{ key: '8a1b2c3d4e5f', provider: 'claude', label: 'Claude 8a1b2c, max_5x', active: true, plan: 'max_5x', note: null,
@@ -31,9 +39,10 @@ test('Today: waiting, stuck, finished since start, cleanup and tight limits, new
   assert.ok(!e.some((x) => x.kind === 'limit' && /Session/.test(x.line)))
   assert.match(e.find((x) => x.kind === 'waiting')!.line, /permission request/)
   for (let i = 1; i < e.length; i++) assert.ok(e[i - 1].at >= e[i].at)
-  const d = buildDigest({ tree: t, tokensToday: 12_345, accounts, since: mem.since })
+  const d = buildDigest({ tree: t, tokensToday: { total: 12_345, since: null }, accounts, since: mem.since })
   assert.deepEqual(d.workers, { working: 0, waiting: 1, done: 1 })
   assert.deepEqual(d.tightest, { label: 'Claude 8a1b2c, max_5x Week', used: 82 })
+  assert.deepEqual(d.tokens, { spent: 12_345, partial: false })
   assert.match(digestLine(d), /^since \d\d:\d\d: /)
   assert.doesNotMatch(digestLine(d), /[\u2013\u2014]/)
 })

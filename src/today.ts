@@ -1,11 +1,11 @@
-// Ported from Swarm Graph 0.4.0 by purp1le (https://github.com/purp1le/orca-swarm-graph), src/feed.ts and buildDigest of src/digest.ts, MIT:
+// Ported from Swarm Graph 0.4.0 by purp1le (https://github.com/purp1le/orca-swarm-graph), src/digest.ts, MIT:
 // Copyright (c) 2026 purp1le
 // Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
 // documentation files (the "Software"), to deal in the Software without restriction, subject to the conditions of the
 // MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
 // portions of the Software. Full text in LICENSE.
 
-// The Today section: entry rules ported from feed.ts, the digest computed on demand from buildDigest of digest.ts.
+// The Today section: the digest computed on demand from buildDigest of digest.ts.
 // No cards, no store, no ledger, no schedule, no model retell. English only, no dash, every text masked.
 
 import type { Tree, TreeAgent } from './types'
@@ -29,7 +29,7 @@ export type Digest = {
   since: number
   workers: { working: number; waiting: number; done: number }
   stuck: number
-  tokens: number | null
+  tokens: { spent: number | null; partial: boolean }
   tightest: { label: string; used: number } | null
 }
 export type TodayMemory = { since: number; states: Map<string, { state: string; at: number }>; finished: Map<string, { at: number; title: string }> }
@@ -56,11 +56,12 @@ export function noteStates(mem: TodayMemory, tree: Tree, now: number): void {
   }
 }
 
-export function buildDigest(i: { tree: Tree; tokensToday: number | null; accounts: Account[]; since: number }): Digest {
+export function buildDigest(i: { tree: Tree; tokensToday: { total: number | null; since: number | null } | null; accounts: Account[]; since: number }): Digest {
   const agents = Object.values(i.tree.agents)
   const working = agents.filter((a) => a.state === 'working').length
   const waiting = agents.filter((a) => a.state === 'waiting').length
-  const done = agents.filter((a) => a.state === 'done').length
+  // Count done only for agents whose (stateSince ?? updatedAt) >= since
+  const done = agents.filter((a) => a.state === 'done' && (a.stateSince ?? a.updatedAt ?? 0) >= i.since).length
   const stuck = agents.filter((a) => a.stuck && (a.stuck.kind === 'idle' || a.stuck.kind === 'loop')).length
 
   // Find the tightest window at or above DIGEST_TIGHT
@@ -79,7 +80,7 @@ export function buildDigest(i: { tree: Tree; tokensToday: number | null; account
     since: i.since,
     workers: { working, waiting, done },
     stuck,
-    tokens: i.tokensToday,
+    tokens: { spent: i.tokensToday?.total ?? null, partial: i.tokensToday?.since !== null },
     tightest,
   }
 }
@@ -108,8 +109,9 @@ export function digestLine(d: Digest): string {
   }
 
   // Tokens
-  if (d.tokens !== null) {
-    parts.push(`${formatTokens(d.tokens)} tokens`)
+  if (d.tokens.spent !== null) {
+    const partial = d.tokens.partial ? ' (partial)' : ''
+    parts.push(`${formatTokens(d.tokens.spent)} tokens${partial}`)
   }
 
   // Tightest limit
@@ -159,13 +161,22 @@ export function todayEntries(i: { tree: Tree; mem: TodayMemory; cleanup: Cleanup
   }
 
   // limit: per window at DIGEST_TIGHT % or more (title the account label, line <window>: <used>% used)
+  // Keep at most 4 limit entries (SG limitsOf)
+  const limitEntries: TodayEntry[] = []
   for (const acc of i.accounts) {
     for (const w of acc.windows) {
       if (w.used >= DIGEST_TIGHT) {
-        entries.push(entryOf('limit', `${acc.key}:${w.label}`, i.now, acc.label, `${w.label}: ${w.used}% used`, null))
+        limitEntries.push(entryOf('limit', `${acc.key}:${w.label}`, i.now, acc.label, `${w.label}: ${w.used}% used`, null))
       }
     }
   }
+  limitEntries.sort((a, b) => {
+    // Sort by usage descending (extracted from line)
+    const usedA = parseInt(a.line.match(/(\d+)%/)?.[1] ?? '0', 10)
+    const usedB = parseInt(b.line.match(/(\d+)%/)?.[1] ?? '0', 10)
+    return usedB - usedA
+  })
+  entries.push(...limitEntries.slice(0, 4))
 
   // Newest first
   entries.sort((a, b) => b.at - a.at || a.id.localeCompare(b.id))
