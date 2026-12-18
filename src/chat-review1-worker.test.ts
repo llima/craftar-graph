@@ -48,11 +48,11 @@ test('G14: a terminal with an empty or differently written unknown type is not a
 
 test('G14: a send whose shown session is no longer the card\'s sends nothing; the same one sends to the tree\'s', async () => {
   const w = await ready()
-  const moved = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT, shown: 'term_old' })) as { ok: boolean; message?: string }
+  const moved = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT, shown: 'term_old', shownSession: 'sa' })) as { ok: boolean; message?: string }
   assert.equal(moved.ok, false)
   assert.ok(!(moved.message ?? '').includes(TEXT))
   assert.deepEqual(sends(), [])
-  const same = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT, shown: 'term_a' })) as { ok: boolean }
+  const same = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT, shown: 'term_a', shownSession: 'sa' })) as { ok: boolean }
   assert.equal(same.ok, true)
   assert.deepEqual(sends(), [['terminal', 'send', '--terminal', 'term_a', '--text', TEXT, '--enter']])
   await w.deactivate()
@@ -77,5 +77,33 @@ test('G14 §9: a tool state reaches the drawer masked', async () => {
   assert.ok(r.messages[0].state, 'the state is kept')
   assert.ok(!r.messages[0].state?.includes('abcd1234efgh5678ijkl'), 'the token is masked')
   assert.ok(!r.messages[0].state?.includes('ops@acme.example'), 'the address is masked')
+  await w.deactivate()
+})
+
+test('G14: a send whose session is not the one the drawer was opened on sends nothing; the same one sends', async () => {
+  const w = await ready()
+  for (const extra of [{}, { shownSession: 'sold' }, { shownSession: null }] as Record<string, string | null>[]) {
+    const r = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT, shown: 'term_a', ...extra })) as { ok: boolean; message?: string }
+    assert.equal(r.ok, false, JSON.stringify(extra))
+    assert.match(r.message ?? '', /another session/)
+  }
+  assert.deepEqual(sends(), [])
+  const same = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT, shown: 'term_a', shownSession: 'sa' })) as { ok: boolean }
+  assert.equal(same.ok, true)
+  assert.equal(sends().length, 1)
+  await w.deactivate()
+})
+
+test('G14: a read naming another session than the card\'s now returns nothing of it', async () => {
+  main.setConversationSourceForTests({
+    conversationOf: () => ({ at: 1, messages: [{ role: 'assistant', text: 'Lines of the new acme session' }] }),
+    prioritize: () => {},
+  })
+  const w = await ready()
+  const moved = (await w.request('graph.chat.read', { id: 'tA:l', session: 'sold' })) as { ok: boolean; message?: string }
+  assert.equal(moved.ok, false)
+  assert.ok(!JSON.stringify(moved).includes('new acme session'))
+  const same = (await w.request('graph.chat.read', { id: 'tA:l', session: 'sa' })) as { ok: boolean }
+  assert.equal(same.ok, true)
   await w.deactivate()
 })

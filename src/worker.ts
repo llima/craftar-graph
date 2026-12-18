@@ -585,6 +585,11 @@ export default function activate(orca: OrcaWorkerApi): void {
         return { ok: false, message: t('cg.worker.agentNotFound') }
       }
 
+      // A drawer opened on another session than the card's now gets nothing of the new one
+      if (inp.session !== undefined && inp.session !== agent.orcaSessionId) {
+        return { ok: false, message: t('cg.chat.moved') }
+      }
+
       // What the Canvas console already read, in memory (a test may put its own source in its place)
       const source: ConversationSource = conversations ?? consoles
 
@@ -656,9 +661,10 @@ export default function activate(orca: OrcaWorkerApi): void {
         return { ok: false, message: t('cg.chat.notRecognized') }
       }
 
-      // The drawer names the session it shows; a send that names none, or another than the tree's, sends nothing.
+      // The drawer names the handle and the Orca session it was opened on; a send that names none, or another than
+      // the tree's, sends nothing.
       // The target is still the tree's, never the input's.
-      if (inp.shown !== handle) {
+      if (inp.shown !== handle || !('shownSession' in inp) || inp.shownSession !== (agent.orcaSessionId ?? null)) {
         return { ok: false, message: t('cg.chat.moved') }
       }
 
