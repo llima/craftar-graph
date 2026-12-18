@@ -95,6 +95,24 @@
         "maximum": 600
       },
       {
+        "key": "stuckIdleMinutes",
+        "title": "Stuck: no activity (minutes)",
+        "description": "A session listed as working that has not moved for longer gets a quiet stuck mark. Nothing is written to agents.",
+        "type": "integer",
+        "default": 30,
+        "minimum": 5,
+        "maximum": 600
+      },
+      {
+        "key": "stuckPermissionMinutes",
+        "title": "Stuck: waiting on a permission request (minutes)",
+        "description": "A permission request waits for you longer than this: the mark gets the reason.",
+        "type": "integer",
+        "default": 10,
+        "minimum": 1,
+        "maximum": 600
+      },
+      {
         "key": "planPath",
         "title": "Plan file or folder",
         "description": "Path to a plan Markdown file or a folder of them.",

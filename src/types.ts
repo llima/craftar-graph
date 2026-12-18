@@ -95,6 +95,9 @@ export type TreeAgent = {
   shellLabel: string
   state: NodeState
   stateSince: number | null
+  updatedAt: number | null   // raw updatedAt ?? stateStartedAt, as Swarm Graph
+  monitoring: boolean        // working with workingMode monitoring: a coordinator watching its workers
+  stuck: import('./stuck').StuckWhy | null // set by the worker after buildTree; null from buildTree
   title: string              // cleanText(taskTitle) ?? cleanText(displayName) ?? workspaceLabel(worktree)
   description: string | null // masked cleanText(taskTitle) ?? masked first line of prompt
   tool: string | null

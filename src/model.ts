@@ -124,6 +124,8 @@ type Built = {
   agentType: string
   state: NodeState
   stateSince: number | null
+  updatedAt: number | null
+  monitoring: boolean
   taskTitle: string | null
   displayName: string | null
   prompt: string | null
@@ -196,6 +198,8 @@ export function buildTree(input: {
         agentType: a.agentType ?? 'unknown',
         state: mapState(a.state),
         stateSince: a.stateStartedAt ?? null,
+        updatedAt: a.updatedAt ?? a.stateStartedAt ?? null,
+        monitoring: mapState(a.state) === 'working' && a.workingMode === 'monitoring',
         taskTitle: a.taskTitle ?? null,
         displayName: a.displayName ?? null,
         prompt: a.prompt ?? null,
@@ -407,6 +411,9 @@ export function buildTree(input: {
       shellLabel: shellLabel(b.agentType),
       state: b.state,
       stateSince: b.stateSince,
+      updatedAt: b.updatedAt,
+      monitoring: b.monitoring,
+      stuck: null,
       title,
       description,
       tool: b.toolName,

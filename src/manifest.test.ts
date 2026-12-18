@@ -23,10 +23,10 @@ test('id, profile, floor, no editor, no hook, and not Swarm Graph\'s key', () =>
     ['agent.status.changed', 'workspace.created', 'workspace.removed'])
 })
 
-test('the settings are the seven of spec 64, with their defaults', () => {
+test('the settings are the seven of spec 64 plus the two stuck ones, with their defaults', () => {
   const s = Object.fromEntries(m.contributes.settings.map((x: { key: string }) => [x.key, x]))
   assert.deepEqual(Object.keys(s).sort(),
-    ['cleanupIdleDays', 'craftarRuns', 'craftarRunsDir', 'orcaCli', 'planPath', 'pricePerMillion', 'refreshSeconds'])
+    ['cleanupIdleDays', 'craftarRuns', 'craftarRunsDir', 'orcaCli', 'planPath', 'pricePerMillion', 'refreshSeconds', 'stuckIdleMinutes', 'stuckPermissionMinutes'])
   assert.equal(s.refreshSeconds.default, 20)
   assert.equal(s.refreshSeconds.minimum, 10)
   assert.equal(s.refreshSeconds.maximum, 600)
