@@ -101,8 +101,8 @@ export function newAvatarCache(): AvatarCache {
  * Reads a bot's avatar from ~/.orca/bots/<slug>/avatar.png.
  * Returns a data:image/png;base64,... URI or null on any failure.
  * Caches by path and mtimeMs, re-reads only when mtime changes.
- * Reads at most 262145 bytes; returns null when more than 262144 were read.
- * A refusal for size is cached by path and mtimeMs too, so an oversized file is not read again until it changes.
+ * A file over 256 KB is refused on its lstat size and never opened; the read itself is bounded too, in case the
+ * file grows after the lstat.
  */
 export function readBotAvatar(home: string, name: string, cache: AvatarCache): string | null {
   const slug = slugOf(name)
@@ -167,9 +167,10 @@ export function readBotAvatar(home: string, name: string, cache: AvatarCache): s
   }
 }
 
-/** The opened descriptor is still the regular file the lstat saw: same size and modification time. */
-export function avatarFdMatches(fd: { isFile(): boolean; size: number; mtimeMs: number }, seen: { size: number; mtimeMs: number }): boolean {
-  return fd.isFile() && fd.size === seen.size && fd.mtimeMs === seen.mtimeMs
+/** The opened descriptor is still the regular file the lstat saw: same device and inode, size and modification time. */
+export function avatarFdMatches(fd: { isFile(): boolean; size: number; mtimeMs: number; dev?: number; ino?: number }, seen: { size: number; mtimeMs: number; dev?: number; ino?: number }): boolean {
+  return fd.isFile() && fd.size === seen.size && fd.mtimeMs === seen.mtimeMs &&
+    (fd.dev === undefined || seen.dev === undefined || (fd.dev === seen.dev && fd.ino === seen.ino))
 }
 
 export type HttpGet = (url: string, opts: { timeoutMs: number; maxBytes: number }) => Promise<{ status: number; location: string | null; contentType: string | null; body: Buffer }>
