@@ -46,6 +46,12 @@ export type RawWorktree = {
   agents?: RawAgent[]
 }
 
+/** Worktree with optional linked PR fields for cost calculation. */
+export type RawWorktreeWithPR = RawWorktree & {
+  linkedPR?: number | string | { number?: unknown; url?: unknown } | null
+  linkedGitLabMR?: number | string | { iid?: unknown; url?: unknown } | null
+}
+
 /** Dispatch row from `orca orchestration worker-list --full --json`. */
 export type RawDispatch = {
   dispatchId?: string
@@ -83,6 +89,7 @@ export type TreeSubagent = {
 export type TreeAgent = {
   id: string                 // the paneKey
   handle: string | null      // the address (term_...)
+  orcaSessionId: string | null // the session id from Orca's history API
   role: 'coordinator' | 'agent' | 'child'   // coordinator: has children by orchestration or craftar run; child: under its parent by parentPaneKey; else agent
   agentType: string
   shellLabel: string

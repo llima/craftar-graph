@@ -398,6 +398,7 @@ export function buildTree(input: {
     agentsMap[b.id] = {
       id: b.id,
       handle: b.address,
+      orcaSessionId: b.orcaSessionId,
       role: b.role,
       agentType: b.agentType,
       shellLabel: shellLabel(b.agentType),

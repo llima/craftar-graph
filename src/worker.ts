@@ -10,7 +10,7 @@
 
 import type { OrcaWorkerApi, Disposable } from 'orca/worker'
 import { homedir } from 'node:os'
-import type { Tree } from './types'
+import type { Tree, RawWorktreeWithPR } from './types'
 import { buildTree } from './model'
 import { maskSecrets } from './console'
 import { findOrcaCli } from './orca-cli'
@@ -27,11 +27,22 @@ import {
   type CliRunner,
 } from './sources'
 import { readRunHandles, expandHome, nodeRunFs, type RunFs } from './runs'
+import { readDirection, type Direction } from './direction'
+import { costView, type CostView, type CostSession } from './cost'
+import { parsePrice } from './price'
+import { matchSessions, updateDay, todayTotal, type RawSession, type TokenDay } from './tokens'
 import { fileURLToPath } from 'node:url'
 
 export const COLLAPSED_KEY = 'collapsed'
 
-export type Snapshot = { tree: Tree; at: number | null; error: string | null }
+export type Snapshot = {
+  tree: Tree
+  at: number | null
+  error: string | null
+  direction: Direction
+  cost: CostView
+  tokensToday: { total: number | null; since: number | null }
+}
 
 /** Clamps refresh interval: below 10 becomes 10, above 600 becomes 600, non-number becomes 20. */
 export function clampRefresh(v: unknown): number {
@@ -88,13 +99,25 @@ export default function activate(orca: OrcaWorkerApi): void {
   let tree: Tree | null = null
   let treeAt: number | null = null
   let treeError: string | null = null
+  let worktreesCache: RawWorktreeWithPR[] = []
+  let direction: Direction = { path: '', plans: [], error: 'No plan file set' }
+  let cost: CostView = { workspaces: [], tasks: [], price: null, money: {}, error: null }
+  let tokensToday: { total: number | null; since: number | null } = { total: null, since: null }
   let refreshing: Promise<void> | null = null
   let pendingRefresh = false
   let lastWatch = 0
   let refreshSeconds = 20
   let craftarRuns = true
   let craftarRunsDir = '~/.local/share/craftar/orchestration/runs'
+  let planPath = ''
+  let pricePerMillion = ''
   let cliPath: string | null = null
+
+  // History cache
+  let historyCache: RawSession[] | null = null
+  let historyCacheAt = 0
+  const HISTORY_CACHE_MS = 60_000
+  let tokenDay: TokenDay | null = null
 
   // Timers
   let eventTimer: ReturnType<typeof setTimeout> | null = null
@@ -110,6 +133,8 @@ export default function activate(orca: OrcaWorkerApi): void {
       if (typeof s.craftarRunsDir === 'string' && s.craftarRunsDir.trim()) {
         craftarRunsDir = s.craftarRunsDir.trim()
       }
+      planPath = typeof s.planPath === 'string' ? s.planPath.trim() : ''
+      pricePerMillion = typeof s.pricePerMillion === 'string' ? s.pricePerMillion.trim() : ''
       cliPath = findOrcaCli(typeof s.orcaCli === 'string' ? s.orcaCli : '', process.env.PATH ?? '')
     } catch {
       // Settings unavailable: defaults stand.
@@ -125,6 +150,39 @@ export default function activate(orca: OrcaWorkerApi): void {
     await loadSettings()
     const now = Date.now()
 
+    // Read direction (plan files)
+    if (planPath) {
+      direction = readDirection(expandHome(planPath, getHome()))
+    } else {
+      direction = { path: '', plans: [], error: 'No plan file set' }
+    }
+
+    // Read history (cached for 60s)
+    let sessions: RawSession[] | null = null
+    if (now - historyCacheAt < HISTORY_CACHE_MS && historyCache !== null) {
+      sessions = historyCache
+    } else {
+      try {
+        const result = (await orca.host.call('agent.listSessions', { limit: 200 })) as { sessions?: RawSession[] }
+        sessions = result.sessions ?? []
+        historyCache = sessions
+        historyCacheAt = now
+      } catch (e) {
+        orca.log('history: failed to read sessions')
+        sessions = null
+        historyCache = null
+      }
+    }
+
+    // Update token day baseline
+    if (sessions) {
+      const { day, changed } = updateDay(tokenDay, sessions, now)
+      if (changed) tokenDay = day
+      tokensToday = todayTotal(day, sessions)
+    } else {
+      tokensToday = { total: null, since: null }
+    }
+
     try {
       const [worktrees, terminals, dispatches] = await Promise.all([
         readWorktrees(run),
@@ -139,8 +197,32 @@ export default function activate(orca: OrcaWorkerApi): void {
       }
 
       tree = buildTree({ worktrees, terminals, dispatches, runs })
+      worktreesCache = worktrees as RawWorktreeWithPR[]
       treeAt = now
       treeError = null
+
+      // Build cost view
+      const price = parsePrice(pricePerMillion)
+      const costSessions: CostSession[] | null = sessions
+        ? sessions.map((s) => ({ sessionId: s.sessionId, workspaceId: s.workspaceId, totalTokens: s.totalTokens }))
+        : null
+
+      // Build agent tokens from matched sessions
+      const agentTokens: Record<string, number> = {}
+      if (sessions && tree) {
+        const matched = matchSessions(Object.values(tree.agents), sessions)
+        for (const [agentId, session] of matched) {
+          agentTokens[agentId] = session.totalTokens
+        }
+      }
+
+      cost = costView({
+        tree: tree ?? { projects: [], agents: {} },
+        worktrees: worktreesCache,
+        sessions: costSessions,
+        agentTokens,
+        price,
+      })
     } catch (e) {
       // Keep last tree on error, set error message
       treeError = maskSecrets(shortError(e))
@@ -195,7 +277,14 @@ export default function activate(orca: OrcaWorkerApi): void {
         await refresh()
       }
 
-      return { tree: tree ?? { projects: [], agents: {} }, at: treeAt, error: treeError } as Snapshot
+      return {
+        tree: tree ?? { projects: [], agents: {} },
+        at: treeAt,
+        error: treeError,
+        direction,
+        cost,
+        tokensToday,
+      } as Snapshot
     })
   )
 

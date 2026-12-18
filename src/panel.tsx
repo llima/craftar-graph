@@ -7,6 +7,7 @@ import {
   set,
   plugin,
   Callout,
+  Collapsible,
   EmptyState,
   Tree,
   KeyValue,
@@ -14,9 +15,18 @@ import {
   type PanelContext,
 } from 'orca'
 import type { Tree as TreeModel } from './types'
+import type { Direction, PlanInfo } from './direction'
+import type { CostView, CostItem } from './cost'
 import { viewItems, openTarget, details } from './view'
 
-type Snapshot = { tree: TreeModel; at: number | null; error: string | null }
+type Snapshot = {
+  tree: TreeModel
+  at: number | null
+  error: string | null
+  direction: Direction
+  cost: CostView
+  tokensToday: { total: number | null; since: number | null }
+}
 
 const snapshotAtom = atom<Snapshot | null>(null)
 const collapsedAtom = atom<Record<string, boolean>>({})
@@ -31,6 +41,9 @@ async function loadSnapshot(): Promise<void> {
       tree: { projects: [], agents: {} },
       at: null,
       error: e instanceof Error ? e.message : String(e),
+      direction: { path: '', plans: [], error: null },
+      cost: { workspaces: [], tasks: [], price: null, money: {}, error: null },
+      tokensToday: { total: null, since: null },
     })
   }
 }
@@ -71,6 +84,136 @@ export function setup(ctx: PanelContext): void {
   // Load initial data
   void loadSnapshot()
   void loadCollapsed()
+}
+
+function formatTokens(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`
+  return String(n)
+}
+
+function DirectionSection(props: { direction: Direction; collapsed: Record<string, boolean>; onToggle: (key: string, open: boolean) => void }) {
+  const { direction, collapsed, onToggle } = props
+  const isOpen = !collapsed['section:direction']
+
+  if (direction.error) {
+    return (
+      <Collapsible
+        title="Direction"
+        open={isOpen}
+        onChange={(open: boolean) => onToggle('section:direction', open)}
+      >
+        <Stack gap="sm">
+          <Callout tone="warning">{direction.error}</Callout>
+        </Stack>
+      </Collapsible>
+    )
+  }
+
+  if (direction.plans.length === 0) {
+    return (
+      <Collapsible
+        title="Direction"
+        open={isOpen}
+        onChange={(open: boolean) => onToggle('section:direction', open)}
+      >
+        <Stack gap="sm">
+          <EmptyState title="No plans found" icon="file-text" />
+        </Stack>
+      </Collapsible>
+    )
+  }
+
+  const items: Array<{ label: string; value: string }> = []
+  for (const plan of direction.plans) {
+    if (plan.goal) {
+      items.push({ label: plan.title || plan.file, value: plan.goal })
+    }
+    for (const item of plan.items.slice(0, 10)) {
+      items.push({ label: '', value: item })
+    }
+  }
+
+  return (
+    <Collapsible
+      title="Direction"
+      open={isOpen}
+      onChange={(open: boolean) => onToggle('section:direction', open)}
+    >
+      <Stack gap="sm">
+        <KeyValue items={items} />
+      </Stack>
+    </Collapsible>
+  )
+}
+
+function CostSection(props: { cost: CostView; tokensToday: { total: number | null; since: number | null }; collapsed: Record<string, boolean>; onToggle: (key: string, open: boolean) => void }) {
+  const { cost, tokensToday, collapsed, onToggle } = props
+  const isOpen = !collapsed['section:cost']
+
+  if (cost.error) {
+    return (
+      <Collapsible
+        title="Cost"
+        open={isOpen}
+        onChange={(open: boolean) => onToggle('section:cost', open)}
+      >
+        <Stack gap="sm">
+          <Callout tone="warning">{cost.error}</Callout>
+        </Stack>
+      </Collapsible>
+    )
+  }
+
+  const items: Array<{ label: string; value: string }> = []
+
+  // Today's total
+  if (tokensToday.total !== null) {
+    const value = cost.price
+      ? `${formatTokens(tokensToday.total)} tokens`
+      : formatTokens(tokensToday.total)
+    items.push({ label: 'Today', value })
+  }
+
+  // Workspaces
+  for (const ws of cost.workspaces.slice(0, 10)) {
+    const money = cost.money[ws.id]
+    const value = money ? `${formatTokens(ws.tokens)} (${money})` : formatTokens(ws.tokens)
+    items.push({ label: ws.label, value })
+  }
+
+  // Tasks
+  for (const task of cost.tasks.slice(0, 10)) {
+    const money = cost.money[task.id]
+    const value = money ? `${formatTokens(task.tokens)} (${money})` : formatTokens(task.tokens)
+    items.push({ label: task.label, value })
+  }
+
+  if (items.length === 0) {
+    return (
+      <Collapsible
+        title="Cost"
+        open={isOpen}
+        onChange={(open: boolean) => onToggle('section:cost', open)}
+      >
+        <Stack gap="sm">
+          <EmptyState title="No token data" icon="gauge" />
+        </Stack>
+      </Collapsible>
+    )
+  }
+
+  return (
+    <Collapsible
+      title="Cost"
+      open={isOpen}
+      onChange={(open: boolean) => onToggle('section:cost', open)}
+    >
+      <Stack gap="sm">
+        <KeyValue items={items} />
+      </Stack>
+    </Collapsible>
+  )
 }
 
 export default function Panel() {
@@ -130,6 +273,12 @@ export default function Panel() {
     }
   }
 
+  const handleSectionToggle = (key: string, open: boolean) => {
+    const newCollapsed = { ...collapsed, [key]: !open }
+    set(collapsedAtom, newCollapsed)
+    void saveCollapsed(newCollapsed)
+  }
+
   // Build KeyValue items for selected key
   const detailItems = selected ? details(selected, snapshot.tree, Date.now()) : []
 
@@ -145,6 +294,17 @@ export default function Panel() {
         onAction={handleAction}
       />
       {detailItems.length > 0 && <KeyValue items={detailItems} />}
+      <DirectionSection
+        direction={snapshot.direction}
+        collapsed={collapsed}
+        onToggle={handleSectionToggle}
+      />
+      <CostSection
+        cost={snapshot.cost}
+        tokensToday={snapshot.tokensToday}
+        collapsed={collapsed}
+        onToggle={handleSectionToggle}
+      />
     </Stack>
   )
 }

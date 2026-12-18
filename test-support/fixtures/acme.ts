@@ -1,6 +1,6 @@
 // Hand written synthetic test data for acme projects.
 
-import type { RawWorktree, RawAgent, RawTerminal } from '../../src/types'
+import type { RawWorktree, RawAgent, RawTerminal, RawWorktreeWithPR } from '../../src/types'
 
 // Builder for raw agents with acme defaults.
 export function agent(over: Partial<RawAgent> = {}): RawAgent {
@@ -27,7 +27,7 @@ export function agent(over: Partial<RawAgent> = {}): RawAgent {
 }
 
 // Builder for raw worktrees with acme defaults.
-export function worktree(over: Partial<RawWorktree> = {}): RawWorktree {
+export function worktree(over: Partial<RawWorktreeWithPR> = {}): RawWorktreeWithPR {
   return {
     worktreeId: over.worktreeId ?? 'wt-main',
     repo: over.repo ?? 'acme-portal',
@@ -40,6 +40,8 @@ export function worktree(over: Partial<RawWorktree> = {}): RawWorktree {
     status: over.status ?? null,
     address: over.address ?? null,
     agents: over.agents ?? [],
+    linkedPR: over.linkedPR ?? undefined,
+    linkedGitLabMR: over.linkedGitLabMR ?? undefined,
   }
 }
 
