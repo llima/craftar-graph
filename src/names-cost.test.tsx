@@ -48,9 +48,14 @@ test('each Cost group says its period', async () => {
   view = await mount(panel, { host: host({ cost: { workspaces: [WS], tasks: [], price: null, money: {}, note: null, error: null }, tokensToday: { total: 70_900_000, since: null } }) })
   assert.ok(view.find({ text: 'Today, since 00:00' }), 'the Today row says its period')
   assert.ok(view.find({ text: "All time, Orca's latest 200 sessions" }), 'the workspace rows say theirs')
-  const s = view.summary().join('\n')
-  assert.ok(s.indexOf('Today, since 00:00') < s.indexOf("All time, Orca's latest 200 sessions"))
-  assert.ok(s.indexOf("All time, Orca's latest 200 sessions") < s.indexOf('412.0M'))
+  const texts = view.findAll({ type: 'Text' }).map((e) => e.text)
+  assert.ok(texts.indexOf('Today, since 00:00') >= 0)
+  assert.ok(texts.indexOf('Today, since 00:00') < texts.indexOf("All time, Orca's latest 200 sessions"), texts.join(' | '))
+  const rows = view.findAll({ type: 'KeyValue' }).map((e) => e.text)
+  assert.equal(rows.length, 2, rows.join(' | '))
+  assert.match(rows[0], /Today/)
+  assert.doesNotMatch(rows[0], /412\.0M/)
+  assert.match(rows[1], /acme-portal · main.*412\.0M/)
 })
 
 test('a partial Today says the time it started counting', async () => {
