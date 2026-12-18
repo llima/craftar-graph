@@ -116,3 +116,49 @@ test('G14: the drawer writes text with textContent only and stores nothing', () 
     assert.ok(!src.includes(bad), bad)
   }
 })
+
+test('G14: a send answered after the drawer moved to another card leaves that card alone', async () => {
+  let release!: (v: unknown) => void
+  const { c, last } = rig({ 'graph.chat.send': () => new Promise((r) => { release = r }) })
+  c.open(term)
+  await tick()
+  c.input('For the acme terminal')
+  c.send()
+  c.open(chat)
+  await tick()
+  c.input('Draft for the acme chat')
+  release({ ok: true })
+  await tick()
+  assert.equal(last()?.card?.id, chat.id)
+  assert.deepEqual(last()?.sent, [])
+  assert.equal(last()?.text, 'Draft for the acme chat')
+  assert.equal(last()?.inFlight, false)
+})
+
+test('G14: a sent message leaves the local list once a later read holds it', async () => {
+  let at = 1
+  const { c, last } = rig({ 'graph.chat.read': () => ({ ok: true, at, messages: [] }) })
+  c.open(term)
+  await tick()
+  c.input('Hello acme')
+  c.send()
+  await tick()
+  assert.equal(last()?.sent.length, 1)
+  at = Date.now() + 1
+  c.update()
+  await tick()
+  assert.deepEqual(last()?.sent, [])
+})
+
+test('G14: a failed Open in Orca request does not throw out of the drawer', async () => {
+  const { c } = rig({ 'graph.open': () => Promise.reject(new Error('acme down')) })
+  let unhandled = 0
+  const on = () => { unhandled++ }
+  process.on('unhandledRejection', on)
+  c.open(term)
+  await tick()
+  c.openInOrca()
+  await new Promise((r) => setTimeout(r, 10))
+  process.off('unhandledRejection', on)
+  assert.equal(unhandled, 0)
+})

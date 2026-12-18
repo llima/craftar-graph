@@ -60,6 +60,9 @@ export function createDrawerController(deps: Deps): {
         if (res.ok) {
           state.items = groupConversation(res.messages ?? [])
           state.at = res.at ?? null
+          // A sent message the batch read after it already holds leaves the local list
+          const readAt = state.at
+          if (readAt !== null) state.sent = state.sent.filter((s) => s.at > readAt)
         } else {
           state.error = res.message ?? 'Unknown error'
         }
@@ -135,6 +138,8 @@ export function createDrawerController(deps: Deps): {
 
       const cardId = state.card.id
       const text = state.text
+      // The answer belongs to this drawer state only: after a close or another open it changes nothing
+      const sentFrom = state
 
       state.inFlight = true
       emit()
@@ -143,26 +148,28 @@ export function createDrawerController(deps: Deps): {
         .then((r) => {
           const res = r as { ok: boolean; message?: string }
           if (res.ok) {
-            state.sent.push({ text, at: Date.now() })
-            state.text = ''
-            state.error = null
+            sentFrom.sent.push({ text, at: Date.now() })
+            if (sentFrom.text === text) sentFrom.text = ''
+            sentFrom.error = null
           } else {
-            state.error = res.message ?? 'Not confirmed. Check the session in Orca before sending again.'
+            sentFrom.error = res.message ?? t('cg.chat.notConfirmed')
           }
         })
         .catch(() => {
-          state.error = 'Not confirmed. Check the session in Orca before sending again.'
+          sentFrom.error = t('cg.chat.notConfirmed')
         })
         .finally(() => {
-          state.inFlight = false
-          emit()
+          sentFrom.inFlight = false
+          if (state === sentFrom) emit()
         })
     },
 
     openInOrca(): void {
       if (!state.open || !state.card) return
       if (state.card.kind !== 'terminal') return
-      request('graph.open', { id: state.card.id })
+      request('graph.open', { id: state.card.id }).catch(() => {
+        // Open in Orca is a focus change only; a failure leaves the drawer as it is
+      })
     },
 
     state(): DrawerState {
