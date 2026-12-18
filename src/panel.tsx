@@ -54,8 +54,6 @@ const treeSeededAtom = atom<boolean>(false)
 // Track known keys to add new ones as expanded
 const knownKeysAtom = atom<Set<string>>(new Set())
 const selectedAtom = atom<string | null>(null)
-// Row summary from a Today cleanup entry, set when selecting that entry
-const selectedRowAtom = atom<CleanupRowSummary | null>(null)
 const cleanupAtom = atom<CleanupScan | null>(null)
 const cleanupLoadingAtom = atom<boolean>(false)
 const filterAtom = atom<ViewFilter>('all')
@@ -582,7 +580,6 @@ export default function Panel() {
   const sectionCollapsed = read(sectionCollapsedAtom)
   const treeExpanded = read(treeExpandedAtom)
   const selected = read(selectedAtom)
-  const selectedRow = read(selectedRowAtom)
   const cleanup = read(cleanupAtom)
   const cleanupLoading = read(cleanupLoadingAtom)
   const filter = read(filterAtom)
@@ -657,19 +654,20 @@ export default function Panel() {
     // Check if this is a cleanup worktree key (from Today section): wt:<id> that is NOT a tree worktree
     const isCleanupKey = selected.startsWith('wt:') && !snapshot.tree.projects.some((p) => p.worktrees.some((w) => `wt:${w.id}` === selected))
     if (isCleanupKey) {
-      // Cleanup row details: show from the entry's row (set when selecting a Today entry), else from the scan
+      // Cleanup row details: from the Today entry's row for this key, else from the scan
       const cleanupId = selected.slice('wt:'.length)
+      const entryRow = snapshot.today?.entries.find((e) => e.worktreeKey === selected)?.row
       const scanRow = cleanup?.rows?.find((r) => (r.worktreeId ?? r.id) === cleanupId)
-      if (selectedRow) {
+      if (entryRow) {
         detailItems = [
-          { label: t('cg.cleanup.detail.workspace'), value: selectedRow.name },
-          { label: t('cg.cleanup.detail.idle'), value: selectedRow.idleDays !== null ? t('cg.cleanup.detail.days', { n: selectedRow.idleDays }) : t('ab.unknown') },
+          { label: t('cg.cleanup.detail.workspace'), value: entryRow.name },
+          { label: t('cg.cleanup.detail.idle'), value: entryRow.idleDays !== null ? t('cg.cleanup.detail.days', { n: entryRow.idleDays }) : t('ab.unknown') },
         ]
-        if (selectedRow.merge) {
-          detailItems.push({ label: t('cg.cleanup.detail.merge'), value: t(`cg.cleanup.merge.${selectedRow.merge}`) })
+        if (entryRow.merge) {
+          detailItems.push({ label: t('cg.cleanup.detail.merge'), value: t(`cg.cleanup.merge.${entryRow.merge}`) })
         }
-        if (selectedRow.outcome) {
-          detailItems.push({ label: t('cg.cleanup.detail.outcome'), value: selectedRow.outcome })
+        if (entryRow.outcome) {
+          detailItems.push({ label: t('cg.cleanup.detail.outcome'), value: entryRow.outcome })
         }
       } else if (scanRow) {
         const now = Date.now()
@@ -717,10 +715,8 @@ export default function Panel() {
     set(selectedAtom, agentId)
   }
 
-  const handleTodaySelectWorktree = (key: string, entry: TodayEntry) => {
+  const handleTodaySelectWorktree = (key: string, _entry: TodayEntry) => {
     set(selectedAtom, key)
-    // The entry carries its row: no scan needed
-    set(selectedRowAtom, entry.row ?? null)
   }
 
   return (

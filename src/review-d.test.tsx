@@ -71,3 +71,25 @@ test('when the chosen Waiting option goes away the tree is no longer filtered', 
   assert.ok(drawn.includes('tA:l') || drawn.includes('Build acme'), drawn.slice(0, 300))
   assert.ok(drawn.includes('tB:l') || drawn.includes('Ask acme'), 'the formerly waiting agent shows again: the filter is back to All')
 })
+
+test('the Today row belongs only to its own selection', async () => {
+  const h = mockHost({ requests: {
+    'graph.snapshot': () => ({ tree: T, at: 1, error: null, today: { digest: { since: 1, workers: { working: 1, waiting: 1, done: 0 }, stuck: 0, tokens: { spent: null, partial: false }, tightest: null },
+      entries: [{ kind: 'cleanup', id: 'wt-old', at: 1, title: 'feat/acme-old', line: 'ready to remove', agentId: null, worktreeKey: 'wt:wt-old',
+        row: { name: 'feat/acme-old', idleDays: 20, merge: 'merged', outcome: null } }] } }),
+    'graph.collapsed.get': () => ({}),
+    'graph.collapsed.set': () => ({ ok: true }),
+    'graph.cleanup.scan': () => ({ rows: [], at: 1, error: null }),
+    'graph.open': () => ({ ok: true }),
+  } as never })
+  view = await mount(panel, { host: h })
+  await view.press({ text: /ready to remove/ })
+  await view.settled()
+  assert.ok(view.find({ text: /20 days/ }))
+  await view.selectItem(view.find({ label: 'Agents' })!, 'tA:l')
+  await view.settled()
+  assert.equal(view.find({ text: /20 days/ }), null, 'selecting an agent drops the workspace row')
+  await view.selectItem(view.find({ label: 'Agents' })!, 'wt:wt-main')
+  await view.settled()
+  assert.equal(view.find({ text: /20 days/ }), null, 'another workspace never shows that row')
+})
