@@ -157,3 +157,22 @@ test('criterion 10 (model side): no token or e-mail address of the data reaches 
     assert.ok(!text.includes(secret), secret)
   }
 })
+
+test('a dispatched worker linked by parentPaneKey is marked Orca orchestration and its parent a coordinator', () => {
+  // Measured on a live Orca: coordinatedFrom holds a paired peer's home label, never a local handle, so a
+  // local dispatch reaches the tree through parentPaneKey; worker-list still names the worker's terminal.
+  const t = buildTree({ ...empty, worktrees: [worktree({ agents: [
+    agent({ paneKey: 'tC:l1', address: 'term_coord' }),
+    agent({ paneKey: 'tW:l1', address: 'term_work', parentPaneKey: 'tC:l1', agentType: 'kiro' }),
+    agent({ paneKey: 'tR:l1', address: 'term_res', parentPaneKey: 'tC:l1', agentType: 'kiro' }),
+  ] })], dispatches: [
+    { dispatchId: 'd1', taskId: 'task_1', runId: 'run_1', agentTerminalHandle: 'term_work', coordinatedFrom: null, resource: null },
+    { dispatchId: 'd2', taskId: 'task_2', runId: 'run_1', agentTerminalHandle: null, coordinatedFrom: null, resource: { endpointIncarnation: null, terminalHandle: 'term_res' } },
+  ] })
+  for (const id of ['tW:l1', 'tR:l1']) {
+    assert.equal(t.agents[id].parentId, 'tC:l1')
+    assert.equal(sourceLabel(t.agents[id].source), 'Orca orchestration')
+  }
+  assert.equal(t.agents['tC:l1'].role, 'coordinator')
+  assert.deepEqual([...t.agents['tC:l1'].children].sort(), ['tR:l1', 'tW:l1'])
+})
