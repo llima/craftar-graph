@@ -134,6 +134,7 @@ type Built = {
   prompt: string | null
   toolName: string | null
   toolInput: string | null
+  lastAssistantMessage: string | null
   worktreeId: string
   worktreeSelector: string | null
   worktreeLabel: string
@@ -244,6 +245,7 @@ export function buildTree(input: {
         prompt: a.prompt ?? null,
         toolName: a.toolName ?? null,
         toolInput: a.toolInput ?? null,
+        lastAssistantMessage: a.lastAssistantMessage ?? null,
         worktreeId: wtId,
         worktreeSelector: wtSelector,
         worktreeLabel: wtLabel,
@@ -482,6 +484,7 @@ export function buildTree(input: {
       alsoClaimedBy: b.alsoClaimedBy.map((r) => masked(r) ?? r),
       children: b.children,
       subagents: b.subagents,
+      lastMessage: masked(b.lastAssistantMessage),
     }
   }
 

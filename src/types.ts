@@ -119,6 +119,7 @@ export type TreeAgent = {
   alsoClaimedBy: string[]    // other craftar runs whose handles map to this pane
   children: string[]         // ids, sorted by state (waiting, working, done) then title
   subagents: TreeSubagent[]
+  lastMessage?: string | null // the agent's lastAssistantMessage, masked, in memory only
 }
 
 export type TreeWorktree = {
