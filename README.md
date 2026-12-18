@@ -67,7 +67,7 @@ The actions it can take:
 
 ## Status
 
-0.1.0 was installed from `main` in the owner's Orca on 2026-12-18; later versions were not measured there. No version is tagged yet.
+0.1.0 was installed from `main` in the owner's Orca on 2026-12-18. The 0.2.1 fix's code, loaded without its shortcut, answered the panel and the Canvas six times there on 2026-12-18; 0.2.1 itself was not run in Orca. No version is tagged yet.
 Not yet run on a synthetic `acme` workspace in Orca.
 
 Not measured: whether a Kiro run started without a terminal tab appears in Orca's `worktree ps`.
@@ -93,6 +93,10 @@ Canvas reads while open, `repo list` and `bot list` at most once each per `refre
 ### Network
 
 The only network request the plugin makes is the worker's download of each project favicon Orca stored (the `repoIcon.source` is `favicon`), once per URL while the worker runs (a failure is not retried until Orca restarts the plugin), https only, no cookie or extra header, at most one redirect to https, 5 s timeout, 64 KB limit, images only, kept in memory. It tells that service each project's domain and this machine's address.
+
+## Log
+
+The worker's log (`orca plugin logs`) says when history could not be read, and, when an answer to the panel or the Canvas held a value Orca refuses as JSON, which top-level field held it and its kind (for example `$.today (undefined)`), once per place; the answer is then sent as JSON. It never holds a value, a name or a path.
 
 ## Logos
 
