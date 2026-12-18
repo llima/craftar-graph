@@ -111,6 +111,8 @@ export const STRINGS: Record<string, string> = {
   // Cost section
   'cg.cost.unavailable': 'Session history is not available',
   'cg.cost.tokensFormat': '{n} tokens',
+  'cg.cost.todaySince': 'Today, since {time}',
+  'cg.cost.allTime': "All time, Orca's latest 200 sessions",
 
   // Account section
   'cg.account.active': 'active',
