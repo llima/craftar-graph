@@ -3,15 +3,24 @@
 
 import type { Tree, TreeAgent } from './types'
 import { SOURCE_LABEL } from './model'
+import { stuckText } from './stuck'
 
 export type ViewItem = { key: string; label: string; description?: string; children?: ViewItem[] }
+/** What the tree shows: every agent, only agents waiting for a person, or only stuck agents. */
+export type ViewFilter = 'all' | 'waiting' | 'stuck'
+
+function matches(agent: TreeAgent, filter: ViewFilter): boolean {
+  if (filter === 'waiting') return agent.state === 'waiting'
+  if (filter === 'stuck') return agent.stuck !== null
+  return true
+}
 
 /**
  * Build tree view items from the tree model.
  * One item per project, containing waiting agents and worktrees.
  * Worktrees contain their root agents; agents contain their children and subagents.
  */
-export function viewItems(tree: Tree): ViewItem[] {
+export function viewItems(tree: Tree, filter: ViewFilter = 'all'): ViewItem[] {
   const items: ViewItem[] = []
 
   for (const project of tree.projects) {
@@ -20,7 +29,7 @@ export function viewItems(tree: Tree): ViewItem[] {
     // Add waiting agents first
     for (const waitingId of project.waiting) {
       const agent = tree.agents[waitingId]
-      if (!agent) continue
+      if (!agent || !matches(agent, filter)) continue
       projectChildren.push({
         key: `waiting:${waitingId}`,
         label: `Waiting: ${agent.title}`,
@@ -33,8 +42,11 @@ export function viewItems(tree: Tree): ViewItem[] {
       for (const rootId of wt.roots) {
         const rootAgent = tree.agents[rootId]
         if (!rootAgent) continue
-        wtChildren.push(buildAgentItem(rootAgent, wt.id, tree))
+        const item = buildAgentItem(rootAgent, wt.id, tree, filter)
+        if (item) wtChildren.push(item)
       }
+      // Under a filter, a worktree with nothing left is not drawn.
+      if (filter !== 'all' && wtChildren.length === 0) continue
       projectChildren.push({
         key: `wt:${wt.id}`,
         label: wt.label,
@@ -42,6 +54,7 @@ export function viewItems(tree: Tree): ViewItem[] {
       })
     }
 
+    if (filter !== 'all' && projectChildren.length === 0) continue
     items.push({
       key: `project:${project.name}`,
       label: project.name,
@@ -55,18 +68,22 @@ export function viewItems(tree: Tree): ViewItem[] {
 /**
  * Build a view item for an agent, recursively including children and subagents.
  */
-function buildAgentItem(agent: TreeAgent, currentWorktreeId: string, tree: Tree): ViewItem {
+function buildAgentItem(agent: TreeAgent, currentWorktreeId: string, tree: Tree, filter: ViewFilter): ViewItem | null {
   const children: ViewItem[] = []
 
   // Add child agents
   for (const childId of agent.children) {
     const child = tree.agents[childId]
     if (!child) continue
-    children.push(buildAgentItem(child, currentWorktreeId, tree))
+    const item = buildAgentItem(child, currentWorktreeId, tree, filter)
+    if (item) children.push(item)
   }
 
-  // Add subagents
-  for (const sub of agent.subagents) {
+  // Under a filter, an agent is drawn when it matches or keeps a matching child below it.
+  if (!matches(agent, filter) && children.length === 0) return null
+
+  // Add subagents (only in the full view: a subagent is never waiting or stuck on its own)
+  for (const sub of filter === 'all' ? agent.subagents : []) {
     children.push({
       key: `sub:${agent.id}:${sub.id}`,
       label: sub.description || sub.agentType,
@@ -75,7 +92,7 @@ function buildAgentItem(agent: TreeAgent, currentWorktreeId: string, tree: Tree)
   }
 
   // Build description: <state>, <shellLabel> plus optional <tool> and <in worktreeLabel>
-  const descParts: string[] = [agent.state, agent.shellLabel]
+  const descParts: string[] = agent.stuck ? ['stuck', agent.state, agent.shellLabel] : [agent.state, agent.shellLabel]
   if (agent.tool) {
     descParts.push(agent.tool)
   }
@@ -213,6 +230,7 @@ export function details(key: string, tree: Tree, now: number): { label: string; 
     }
   }
   rows.push({ label: 'Link', value: linkValue })
+  if (agent.stuck) rows.push({ label: 'Stuck', value: stuckText(agent.stuck) })
 
   // Worktree
   rows.push({ label: 'Worktree', value: agent.worktreeLabel })

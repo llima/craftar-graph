@@ -12,6 +12,7 @@ import {
   EmptyState,
   Tree,
   KeyValue,
+  Select,
   Stack,
   Text,
   List,
@@ -25,7 +26,7 @@ import type { Account } from './accounts'
 import type { ForecastView, ForecastRow, WindowForecast } from './forecast'
 import type { CleanupRow, CleanupKeep, CleanupMerge } from './cleanup'
 import { CLEANUP_KEEP_TEXT, CLEANUP_MERGE_TEXT } from './cleanup'
-import { viewItems, openTarget, details } from './view'
+import { viewItems, openTarget, details, type ViewFilter } from './view'
 
 type Snapshot = {
   tree: TreeModel
@@ -44,6 +45,13 @@ const collapsedAtom = atom<Record<string, boolean>>({})
 const selectedAtom = atom<string | null>(null)
 const cleanupAtom = atom<CleanupScan | null>(null)
 const cleanupLoadingAtom = atom<boolean>(false)
+const filterAtom = atom<ViewFilter>('all')
+const FILTER_OPTIONS = [
+  { value: 'All', label: 'All' },
+  { value: 'Waiting', label: 'Waiting' },
+  { value: 'Stuck', label: 'Stuck' },
+] as const
+const FILTER_OF: Record<string, ViewFilter> = { All: 'all', Waiting: 'waiting', Stuck: 'stuck' }
 
 async function loadSnapshot(): Promise<void> {
   try {
@@ -488,7 +496,8 @@ export default function Panel() {
     )
   }
 
-  const items = viewItems(snapshot.tree)
+  const filter = read(filterAtom)
+  const items = viewItems(snapshot.tree, filter)
 
   // Compute default expanded: all projects and worktrees except those stored as collapsed
   const defaultExpanded: string[] = []
@@ -556,6 +565,15 @@ export default function Panel() {
 
   return (
     <Stack gap="md">
+      <Select
+        label="Show"
+        value={FILTER_OPTIONS.find((o) => FILTER_OF[o.value] === filter)?.value ?? 'All'}
+        options={FILTER_OPTIONS}
+        onChange={(v: string) => set(filterAtom, FILTER_OF[v] ?? 'all')}
+      />
+      {items.length === 0 && (
+        <EmptyState title={filter === 'stuck' ? 'Nobody is stuck' : 'Nobody is waiting for you'} icon="activity" />
+      )}
       <Tree
         label="Agents"
         items={items}
