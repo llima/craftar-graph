@@ -140,7 +140,7 @@ function projIcon(name: string, icon?: { color: string | null; src: string | nul
     return `<span class="picon"><img src="${esc(icon.src)}" alt=""></span>`
   }
   // If we have a color but no image, show letters with that color
-  if (icon?.color) {
+  if (icon?.color && /^#[0-9a-fA-F]{3,8}$/.test(icon.color)) {
     const letter = name.charAt(0).toUpperCase()
     return `<span class="picon letters" style="background:${esc(icon.color)}">${esc(letter)}</span>`
   }
