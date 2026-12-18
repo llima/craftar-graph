@@ -1,6 +1,6 @@
 // Craftar Graph's Canvas extras (spec 64 G17, G19): repo icons, bots, bot avatars and favicons, all in memory only.
 
-import { lstatSync, openSync, readSync, closeSync } from 'node:fs'
+import { lstatSync, openSync, readSync, closeSync, fstatSync, constants } from 'node:fs'
 import { join } from 'node:path'
 import { get } from 'node:https'
 import type { CliRunner } from './sources'
@@ -135,7 +135,11 @@ export function readBotAvatar(home: string, name: string, cache: AvatarCache): s
     let fd: number | null = null
     let bytesRead: number
     try {
-      fd = openSync(file, 'r')
+      // Never follow a link swapped in after the lstat: O_NOFOLLOW (where the system has it), then the
+      // descriptor must still be the regular file the lstat saw.
+      fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+      const fdStat = fstatSync(fd)
+      if (!fdStat.isFile() || fdStat.size !== fileStat.size || fdStat.mtimeMs !== fileStat.mtimeMs) return null
       bytesRead = readSync(fd, buf, 0, maxRead, 0)
     } finally {
       if (fd !== null) closeSync(fd)
