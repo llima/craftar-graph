@@ -1,0 +1,175 @@
+// Ported from Swarm Graph 0.4.0 by purp1le (https://github.com/purp1le/orca-swarm-graph), src/feed.ts and buildDigest of src/digest.ts, MIT:
+// Copyright (c) 2026 purp1le
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+// documentation files (the "Software"), to deal in the Software without restriction, subject to the conditions of the
+// MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
+// portions of the Software. Full text in LICENSE.
+
+// The Today section: entry rules ported from feed.ts, the digest computed on demand from buildDigest of digest.ts.
+// No cards, no store, no ledger, no schedule, no model retell. English only, no dash, every text masked.
+
+import type { Tree, TreeAgent } from './types'
+import type { Account } from './accounts'
+import type { CleanupRow } from './cleanup'
+import { maskSecrets } from './console'
+import { stuckText } from './stuck'
+
+/** How many items to show in the digest list. */
+export const DIGEST_ITEMS = 8
+/** Window limit at or above this percent is considered tight and shown in the digest. */
+export const DIGEST_TIGHT = 70
+/** Maximum entries in the Today section. */
+const MAX_ENTRIES = 20
+/** Finished agents kept for one day. */
+const FINISHED_MS = 24 * 60 * 60 * 1000
+
+export type TodayKind = 'waiting' | 'stuck' | 'done' | 'cleanup' | 'limit'
+export type TodayEntry = { kind: TodayKind; id: string; at: number; title: string; line: string; agentId: string | null }
+export type Digest = {
+  since: number
+  workers: { working: number; waiting: number; done: number }
+  stuck: number
+  tokens: number | null
+  tightest: { label: string; used: number } | null
+}
+export type TodayMemory = { since: number; states: Map<string, { state: string; at: number }>; finished: Map<string, { at: number; title: string }> }
+
+export function newTodayMemory(now: number): TodayMemory {
+  return { since: now, states: new Map(), finished: new Map() }
+}
+
+/** Notes state changes seen since the worker started: working or waiting to done is a finished entry. */
+export function noteStates(mem: TodayMemory, tree: Tree, now: number): void {
+  for (const agent of Object.values(tree.agents)) {
+    const prev = mem.states.get(agent.id)
+    const prevState = prev?.state
+    // A transition from working or waiting to done marks a finish
+    if (agent.state === 'done' && (prevState === 'working' || prevState === 'waiting')) {
+      mem.finished.set(agent.id, { at: now, title: agent.title })
+    }
+    // Always record the latest state
+    mem.states.set(agent.id, { state: agent.state, at: now })
+  }
+  // Prune finished older than 24 hours
+  for (const [id, { at }] of mem.finished) {
+    if (now - at > FINISHED_MS) mem.finished.delete(id)
+  }
+}
+
+export function buildDigest(i: { tree: Tree; tokensToday: number | null; accounts: Account[]; since: number }): Digest {
+  const agents = Object.values(i.tree.agents)
+  const working = agents.filter((a) => a.state === 'working').length
+  const waiting = agents.filter((a) => a.state === 'waiting').length
+  const done = agents.filter((a) => a.state === 'done').length
+  const stuck = agents.filter((a) => a.stuck && (a.stuck.kind === 'idle' || a.stuck.kind === 'loop')).length
+
+  // Find the tightest window at or above DIGEST_TIGHT
+  let tightest: { label: string; used: number } | null = null
+  for (const acc of i.accounts) {
+    for (const w of acc.windows) {
+      if (w.used >= DIGEST_TIGHT) {
+        if (!tightest || w.used > tightest.used) {
+          tightest = { label: `${acc.label} ${w.label}`, used: w.used }
+        }
+      }
+    }
+  }
+
+  return {
+    since: i.since,
+    workers: { working, waiting, done },
+    stuck,
+    tokens: i.tokensToday,
+    tightest,
+  }
+}
+
+function formatTokens(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`
+  return String(n)
+}
+
+export function digestLine(d: Digest): string {
+  const date = new Date(d.since)
+  const hh = String(date.getHours()).padStart(2, '0')
+  const mm = String(date.getMinutes()).padStart(2, '0')
+  const parts: string[] = []
+
+  // Workers summary
+  const { working, waiting, done } = d.workers
+  parts.push(`${working} working`)
+  parts.push(`${waiting} waiting`)
+  parts.push(`${done} done`)
+
+  // Stuck
+  if (d.stuck > 0) {
+    parts.push(`${d.stuck} stuck`)
+  }
+
+  // Tokens
+  if (d.tokens !== null) {
+    parts.push(`${formatTokens(d.tokens)} tokens`)
+  }
+
+  // Tightest limit
+  if (d.tightest) {
+    parts.push(`tightest ${d.tightest.label} ${d.tightest.used}%`)
+  }
+
+  return `since ${hh}:${mm}: ${parts.join(', ')}`
+}
+
+function entryOf(kind: TodayKind, id: string, at: number, title: string, line: string, agentId: string | null): TodayEntry {
+  return { kind, id, at, title: maskSecrets(title), line: maskSecrets(line), agentId }
+}
+
+export function todayEntries(i: { tree: Tree; mem: TodayMemory; cleanup: CleanupRow[] | null; accounts: Account[]; now: number }): TodayEntry[] {
+  const entries: TodayEntry[] = []
+
+  // waiting: per agent in state waiting (line "waiting for you", or the stuck reason when permission)
+  for (const agent of Object.values(i.tree.agents)) {
+    if (agent.state === 'waiting') {
+      const line = agent.stuck?.kind === 'permission' ? `waiting on a permission request for ${agent.stuck.minutes} min` : 'waiting for you'
+      entries.push(entryOf('waiting', agent.id, agent.stateSince ?? i.now, agent.title, line, agent.id))
+    }
+  }
+
+  // stuck: per agent with stuck of kind idle or loop (line stuckText)
+  for (const agent of Object.values(i.tree.agents)) {
+    if (agent.stuck && (agent.stuck.kind === 'idle' || agent.stuck.kind === 'loop')) {
+      entries.push(entryOf('stuck', agent.id, agent.updatedAt ?? i.now, agent.title, stuckText(agent.stuck), agent.id))
+    }
+  }
+
+  // done: per finished agent noted in memory in the last 24 h
+  for (const [agentId, { at, title }] of i.mem.finished) {
+    if (i.now - at <= FINISHED_MS) {
+      entries.push(entryOf('done', agentId, at, title, 'finished', agentId))
+    }
+  }
+
+  // cleanup: per Cleanup row with keep === null (only when a scan is cached; never start a scan for it)
+  if (i.cleanup) {
+    for (const row of i.cleanup) {
+      if (row.keep === null) {
+        entries.push(entryOf('cleanup', row.id, row.lastActive ?? i.now, row.name, 'stale workspace', null))
+      }
+    }
+  }
+
+  // limit: per window at DIGEST_TIGHT % or more (title the account label, line <window>: <used>% used)
+  for (const acc of i.accounts) {
+    for (const w of acc.windows) {
+      if (w.used >= DIGEST_TIGHT) {
+        entries.push(entryOf('limit', `${acc.key}:${w.label}`, i.now, acc.label, `${w.label}: ${w.used}% used`, null))
+      }
+    }
+  }
+
+  // Newest first
+  entries.sort((a, b) => b.at - a.at || a.id.localeCompare(b.id))
+
+  // At most MAX_ENTRIES
+  return entries.slice(0, MAX_ENTRIES)
+}
