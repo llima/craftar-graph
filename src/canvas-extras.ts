@@ -85,6 +85,12 @@ export function slugOf(name: string): string | null {
   return s
 }
 
+let openFile: (path: string, flags: number) => number = openSync
+/** For tests: watch which files the avatar read opens. */
+export function setAvatarOpenForTests(fn: ((path: string, flags: number) => number) | null): void {
+  openFile = fn ?? openSync
+}
+
 export type AvatarCache = Map<string, { mtimeMs: number; data: string | null; refused?: boolean }>
 
 export function newAvatarCache(): AvatarCache {
@@ -121,6 +127,11 @@ export function readBotAvatar(home: string, name: string, cache: AvatarCache): s
     // Check the file is a regular file, not a link
     const fileStat = lstatSync(file)
     if (!fileStat.isFile() || fileStat.isSymbolicLink()) return null
+    // Criterion 27: a file over 256 KB is never opened; the refusal is kept until the file changes
+    if (fileStat.size > 262144) {
+      cache.set(file, { mtimeMs: fileStat.mtimeMs, data: null, refused: true })
+      return null
+    }
 
     // Check cache
     const cached = cache.get(file)
@@ -137,7 +148,7 @@ export function readBotAvatar(home: string, name: string, cache: AvatarCache): s
     try {
       // Never follow a link swapped in after the lstat: O_NOFOLLOW (where the system has it), then the
       // descriptor must still be the regular file the lstat saw.
-      fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+      fd = openFile(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
       const fdStat = fstatSync(fd)
       if (!avatarFdMatches(fdStat, fileStat)) return null
       bytesRead = readSync(fd, buf, 0, maxRead, 0)
