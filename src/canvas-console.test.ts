@@ -152,3 +152,20 @@ test('an agent with no session id is never read, and a failed read keeps the liv
   assert.equal(logs['2'][0].d, 'npm test')
   c.dispose()
 })
+
+test('the pass pace: 200 ms after a Canvas asks, then 1.5 s while a session is unread, then 15 s', async () => {
+  const calls: string[][] = []
+  const c = installCanvasConsoles({ run: async (a) => { calls.push(a); return { entries: [] } }, tree: () => tree(10), watching: () => true })
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  c.wake()
+  assert.equal(calls.length, 0, 'nothing at once')
+  await wait(400)
+  assert.equal(calls.length, CONSOLE_TIMING.perPass, 'the first pass 200 ms after the ask')
+  await wait(700)
+  assert.equal(calls.length, CONSOLE_TIMING.perPass, 'no second pass before 1.5 s')
+  await wait(1_100)
+  assert.equal(calls.length, 10, 'the unread rest 1.5 s later')
+  await wait(1_600)
+  assert.equal(calls.length, 10, 'all read: the next pass waits 15 s')
+  c.dispose()
+})
