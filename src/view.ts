@@ -127,7 +127,7 @@ export function openTarget(key: string, tree: Tree): string | null {
 
 /**
  * Build detail rows for an agent, waiting item, or subagent.
- * Returns empty array for project or worktree keys.
+ * Returns empty array for project or worktree keys, and for chat sessions with no terminal.
  */
 export function details(key: string, tree: Tree, now: number): { label: string; value: string }[] {
   // Projects and worktrees have no details
@@ -156,6 +156,11 @@ export function details(key: string, tree: Tree, now: number): { label: string; 
 
   const agent = tree.agents[agentId]
   if (!agent) return []
+
+  // Chat sessions with no terminal: show no details (handle is orca_session_id:..., not term_...)
+  if (agent.handle && !agent.handle.startsWith('term_')) {
+    return []
+  }
 
   // If this is a subagent, show subagent details
   if (subagentId !== null) {

@@ -66,10 +66,10 @@ function delay(ms: number): Promise<void> {
   })
 }
 
-/** Error message shortened and whitespace collapsed. */
+/** Error message shortened, whitespace collapsed, and secrets masked. */
 export function shortError(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e)
-  return m.replace(/\s+/g, ' ').slice(0, 200)
+  return maskSecrets(m.replace(/\s+/g, ' ').slice(0, 200))
 }
 
 let runnerOverride: CliRunner | null = null
@@ -351,6 +351,11 @@ export default function activate(orca: OrcaWorkerApi): void {
 
       if (!agent.handle) {
         return { ok: false, message: 'agent has no terminal handle' }
+      }
+
+      // A chat session without a terminal tab: its handle is orca_session_id:..., not term_...
+      if (!agent.handle.startsWith('term_')) {
+        return { ok: false, message: 'This is a chat session with no terminal tab: open it from Orca.' }
       }
 
       try {
