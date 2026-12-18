@@ -50,6 +50,12 @@ export function createDrawerController(deps: Deps): {
   // The error a read put up, which the next successful read takes down (a send's error stays)
   let readError: string | null = null
 
+  /** Why a drawer offers no reply box, said from the moment it opens; null when it can send. */
+  function cannotSendLine(card: ChatCard): string | null {
+    if (drawerActions(card).send) return null
+    return t(card.handle === null ? 'cg.chat.noSession' : 'cg.chat.noAgent')
+  }
+
   function emit(): void {
     render({ ...state, items: [...state.items], sent: [...state.sent] })
   }
@@ -95,7 +101,7 @@ export function createDrawerController(deps: Deps): {
         at: null,
         text: '',
         inFlight: false,
-        error: null,
+        error: cannotSendLine(card),
         sent: [],
       }
       readError = null
@@ -132,6 +138,12 @@ export function createDrawerController(deps: Deps): {
       if (moved) {
         state.moved = true
         state.error = t('cg.chat.moved')
+      } else if (!state.moved) {
+        // The reason line follows the card: set while it cannot send, taken down once it can
+        const before = state.error
+        const line = cannotSendLine(state.card)
+        if (line !== null && before === null) state.error = line
+        if (line === null && (before === t('cg.chat.noSession') || before === t('cg.chat.noAgent'))) state.error = null
       }
       emit()
     },

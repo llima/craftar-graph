@@ -113,7 +113,7 @@ export function createDrawer(
   aside.appendChild(conv)
   aside.appendChild(readAtDiv)
   aside.appendChild(compose)
-  // Outside the box: a drawer that cannot send still says why
+  // Outside the box: the line a drawer that cannot send opens with stays readable
   aside.appendChild(errDiv)
 
   root.appendChild(aside)

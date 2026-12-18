@@ -146,11 +146,11 @@ export function readAtLabel(at: number | null): string {
 
 /**
  * What the drawer draws: Send and Open in Orca as drawerActions offers them, neither once the drawer has moved (its
- * card is on another session now), and always the line that says why.
+ * card is on another session now). The line that says why sits outside the reply box.
  */
-export function shownActions(s: { card: ChatCard; moved?: boolean }): { send: boolean; openInOrca: boolean; error: boolean } {
+export function shownActions(s: { card: ChatCard; moved?: boolean }): { send: boolean; openInOrca: boolean } {
   const can = drawerActions(s.card)
-  return { send: can.send && !s.moved, openInOrca: can.openInOrca && !s.moved, error: true }
+  return { send: can.send && !s.moved, openInOrca: can.openInOrca && !s.moved }
 }
 
 /**

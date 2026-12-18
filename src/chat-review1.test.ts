@@ -161,8 +161,26 @@ test('G14: a moved drawer does not focus the terminal of the new session', async
 })
 
 test('G14: a moved drawer offers neither Send nor Open in Orca, so its line is the one thing left to read', () => {
-  assert.deepEqual(shownActions({ card: term, moved: true }), { send: false, openInOrca: false, error: true })
-  assert.deepEqual(shownActions({ card: { ...term, engine: 'unknown' }, moved: true }), { send: false, openInOrca: false, error: true })
-  assert.deepEqual(shownActions({ card: term }), { send: true, openInOrca: true, error: true })
-  assert.deepEqual(shownActions({ card: { ...term, engine: 'unknown', bot: true } }), { send: false, openInOrca: false, error: true })
+  assert.deepEqual(shownActions({ card: term, moved: true }), { send: false, openInOrca: false })
+  assert.deepEqual(shownActions({ card: { ...term, engine: 'unknown' }, moved: true }), { send: false, openInOrca: false })
+  assert.deepEqual(shownActions({ card: term }), { send: true, openInOrca: true })
+  assert.deepEqual(shownActions({ card: { ...term, engine: 'unknown', bot: true } }), { send: false, openInOrca: false })
+})
+
+test('G14: a drawer that cannot send says why as soon as it opens, and keeps saying it', async () => {
+  for (const card of [{ ...term, engine: 'unknown' }, { ...term, engine: 'unknown', bot: true }, { ...term, kind: 'chat' as const, handle: null }]) {
+    const { c, last } = rig()
+    c.open(card)
+    assert.ok((last()?.error ?? '').length > 0, JSON.stringify(card))
+    assert.ok(!/Open in Orca/.test(last()?.error ?? ''), 'no button named')
+    await tick()
+    c.update()
+    await tick()
+    assert.ok((last()?.error ?? '').length > 0, 'a read does not take it down')
+    c.sync(card)
+    assert.ok((last()?.error ?? '').length > 0, 'a refresh does not take it down')
+  }
+  const { c, last } = rig()
+  c.open(term)
+  assert.equal(last()?.error, null, 'a card that can send opens with no line')
 })
