@@ -2,7 +2,7 @@
 
 Craftar Graph is based on [Swarm Graph](https://github.com/purp1le/orca-swarm-graph) by purp1le (MIT).
 
-What is ported: the Orca CLI runner and its allow list, the tree model, the masking of secrets and addresses, the token counts and cost, the plan reader, the price formatter, the direction reader, the account and limit reading, the cleanup scan, the Antigravity token counts, the stuck mark (no activity, permission waiting, going in circles), the Today section and its digest, in memory only.
+What is ported: the Orca CLI runner and its allow list, the tree model, the masking of secrets and addresses, the token counts and cost, the plan reader, the price formatter, the direction reader, the account and limit reading, the cleanup scan, the Antigravity token counts, the stuck mark (no activity, permission waiting, going in circles), the Today section and its digest, the dictionary (i18n.ts, strings.ts), English only, in memory only.
 
 What is left out: canvas, cards, feed of agent cards, bots, tasks, renaming, model summary, other machines, every write.
 
@@ -36,6 +36,8 @@ Files it reads outside Orca, read only:
 
 - `coordinator.handle` and `agent-<N>.handle` of each craftar run (setting `craftarRunsDir`).
 - Antigravity's conversation files, `<id>.db` under `~/.gemini/antigravity/conversations` and `~/.gemini/antigravity-cli/conversations`: only the token counts and step times, never the conversation text; no link is followed and nothing is stored.
+- The plan file or folder of `planPath` (the Direction section).
+- The folder size walk of each Cleanup candidate (no content read, only sizes).
 
 The actions it can take:
 
