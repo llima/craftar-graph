@@ -11,6 +11,7 @@ import { buildTree } from './model'
 import { stuckText } from './stuck'
 import { todayEntries, newTodayMemory } from './today'
 import { readDirection } from './direction'
+import { t } from './i18n'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 
 main.setAntigravityForTests({ open: null })
@@ -69,7 +70,7 @@ test('stuck minutes read in hours past sixty; Today keeps four limits; Direction
   const e = todayEntries({ tree: T, mem: newTodayMemory(0), cleanup: null, accounts: [{ key: '8a1b2c3d4e5f', provider: 'claude', label: 'Claude 8a1b2c', active: true, plan: null, note: null, windows }], now: 1 })
   assert.equal(e.filter((x) => x.kind === 'limit').length, 4)
   const d = readDirection(join(mkdtempSync(join(tmpdir(), 'cg-')), 'missing', 'plan.md'))
-  assert.ok(d.error && !d.error.includes('/'), String(d.error))
+  assert.equal(d.error, t('cg.direction.notFound'))
 })
 
 // The model sorts runs by code point order and processes them, so the last run name by code point order wins.

@@ -50,7 +50,6 @@ const sectionCollapsedAtom = atom<Record<string, boolean>>({})
 // Tree expanded state: projects, worktrees, and agents; in panel memory only, never stored
 const treeExpandedAtom = atom<Set<string>>(new Set())
 // Track if tree was seeded with defaults
-// Track if tree was seeded with defaults
 const treeSeededAtom = atom<boolean>(false)
 // Track known keys to add new ones as expanded
 const knownKeysAtom = atom<Set<string>>(new Set())
