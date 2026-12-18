@@ -4,9 +4,9 @@ Craftar Graph is based on [Swarm Graph](https://github.com/purp1le/orca-swarm-gr
 
 What is ported: the Orca CLI runner and its allow list, the tree model, the masking of secrets and addresses, the token counts and cost, the plan reader, the price formatter, the direction reader, the account and limit reading, the cleanup scan, the Antigravity token counts, the stuck mark (no activity, permission waiting, going in circles), the Today section and its digest (in memory only), the dictionary (i18n.ts, strings.ts), the Canvas and its console lines, English only.
 
-What is left out: Swarm Graph's cards inbox, bot asks, option buttons, pins, renaming, the model summary, other machines, and every write.
+What is left out: Swarm Graph's cards inbox, bot asks, option buttons, pins, renaming, the model summary, other machines, and every write but the drawer's send.
 
-**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` from the Open session button or Enter, `plugin open` of its own panel). Outside Orca it reads only the craftar run handles, Antigravity's token counts, the plan file or folder of `planPath`, the folder size walk of each Cleanup candidate, and each bot's `avatar.png`. The only network request the plugin makes is the favicon download (see Canvas below).
+**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` from the Open session button or Enter, `plugin open` of its own panel), and one write: the text the person types in a Canvas drawer and sends, to that drawer's own session (`agent send` for a chat, `terminal send ... --enter` for a terminal agent). Outside Orca it reads only the craftar run handles, Antigravity's token counts, the plan file or folder of `planPath`, the folder size walk of each Cleanup candidate, and each bot's `avatar.png`. The only network request the plugin makes is the favicon download (see Canvas below).
 
 ## Install
 
@@ -27,15 +27,16 @@ hand or a catalog entry is the owner's decision.
 
 ## Capabilities
 
-The manifest asks for exactly five capabilities:
+The manifest asks for exactly six capabilities:
 
 - `workspace:read`: lists the workspaces and their paths.
 - `agent:read`: reads the agent states in each workspace.
 - `history:read`: reads the token counts of past sessions.
 - `storage:own`: stores which sections are collapsed, nothing else.
 - `settings:own`: reads its own settings.
+- `terminal:send`: declared so that Orca's approval screen says the plugin types into terminals; the drawer's send goes through the Orca CLI (`agent send`, `terminal send`), which no capability gates, never through `terminal.sendText`.
 
-Capabilities not asked for: `workspace:write`, `agent:launch`, `terminal:send`, `secrets:own`, any hook.
+Capabilities not asked for: `workspace:write`, `agent:launch`, `secrets:own`, any hook.
 
 ## Orca CLI commands
 
@@ -51,6 +52,8 @@ The plugin runs these commands through Orca's CLI (read only):
 - `bot list`: lists bots (Canvas only).
 
 Read-only git, for Cleanup only: `git status`, `git log`, `git rev-list`, `git rev-parse`, in each workspace's own folder; any other git command is refused.
+
+One write, only when the person presses Send (or Enter) in a Canvas drawer: `agent send --id <session> --text <text>` for a chat, `terminal send --terminal <handle> --text <text> --enter` for a terminal agent. Never `--now`, `--interrupt`, `--environment` or a retry. The text is at most 4000 characters, has no control characters but newline and tab, does not start with "-", and is never stored or logged.
 
 Files it reads outside Orca, read only:
 
