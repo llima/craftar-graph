@@ -21,8 +21,9 @@ branch.
 ## Releases
 
 A `v<version>` tag is a release. `.github/workflows/release.yml` makes it after `ci` passes on `main` with a version not yet
-tagged, and only once the repository's owner approves the run in the `orca-release` environment, which the owner sets up with a required reviewer and `main` only; with no such
-environment, or one that requires no reviewer, it releases nothing. A tag by hand or a catalog entry is the owner's decision.
+tagged, and only once the repository's owner approves the run in the `orca-release` environment, which the owner sets up with
+a required reviewer and `main` only; with no such environment, or one that requires no reviewer, it releases nothing. A tag by
+hand or a catalog entry is the owner's decision.
 
 ## Capabilities
 
@@ -62,7 +63,8 @@ The actions it can take:
 
 ## Status
 
-0.1.0 merged; installed in the owner's Orca on 2026-12-18. Not yet run on a synthetic `acme` workspace in Orca.
+0.1.0 was installed from `main` in the owner's Orca on 2026-12-18; later versions were not measured there. No version is tagged yet.
+Not yet run on a synthetic `acme` workspace in Orca.
 
 Not measured: whether a Kiro run started without a terminal tab appears in Orca's `worktree ps`.
 
