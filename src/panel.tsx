@@ -566,7 +566,7 @@ export default function Panel() {
         onAction={handleAction}
       />
       {detailItems.length > 0 && <KeyValue items={detailItems} />}
-      {canOpen && <Button onClick={handleOpenButton}>Open session</Button>}
+      {canOpen && <Button onPress={handleOpenButton}>Open session</Button>}
       {snapshot.direction && (
         <DirectionSection
           direction={snapshot.direction}
