@@ -63,7 +63,7 @@ test('the panel draws Today above the tree and choosing an entry selects the age
   view = await mount(panel, { host: h })
   await view.settled()
   assert.deepEqual(view.warnings, [])
-  assert.ok(view.find({ text: /done since the panel opened at \d\d:\d\d/ }))
+  assert.ok(view.find({ text: /done since the plugin started at \d\d:\d\d/ }))
   // Today section above Agents
   const todayIdx = view.summary().findIndex((s) => s.includes('Today'))
   const agentsIdx = view.summary().findIndex((s) => s.includes('Agents'))

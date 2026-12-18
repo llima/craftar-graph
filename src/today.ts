@@ -107,7 +107,7 @@ export function digestLine(d: Digest): string {
   if (d.stuck > 0) {
     parts.push(t('cg.today.stuck', { n: d.stuck }))
   }
-  // Done since the panel opened
+  // Done since the plugin started counting
   parts.push(t('cg.today.doneSince', { n: done, time: `${hh}:${mm}` }))
 
   // Tokens

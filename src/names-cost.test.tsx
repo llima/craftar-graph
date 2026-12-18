@@ -29,6 +29,19 @@ test('a task title still wins over the conversation name', () => {
   assert.equal(t.agents['tA:l'].title, 'Build acme')
 })
 
+test('a conversation name is masked and a branch equal name is skipped', () => {
+  const t = buildTree({
+    worktrees: [worktree({ displayName: 'acme work', branch: 'feat/acme-x', isMainWorktree: false, agents: [
+      agent({ paneKey: 'tA:l', address: 'term_a', conversationName: 'mail ops@acme.example' }),
+      agent({ paneKey: 'tB:l', address: 'term_b', conversationName: 'feat/acme-x' }),
+    ] })],
+    terminals: [terminal('term_a', 'tA', 'l'), terminal('term_b', 'tB', 'l')], dispatches: [], runs: [],
+  })
+  assert.doesNotMatch(t.agents['tA:l'].title, /ops@acme\.example/)
+  assert.match(t.agents['tA:l'].title, /^mail /)
+  assert.notEqual(t.agents['tB:l'].title, 'feat/acme-x', 'a name equal to the branch is skipped')
+})
+
 const T = buildTree({
   worktrees: [worktree({ agents: [agent({ paneKey: 'tA:l', address: 'term_a', taskTitle: 'Build acme' })] })],
   terminals: [terminal('term_a', 'tA', 'l')], dispatches: [], runs: [],
@@ -47,10 +60,10 @@ const WS = { id: 'ws:wt-main', kind: 'workspace', label: 'acme-portal · main', 
 test('each Cost group says its period', async () => {
   view = await mount(panel, { host: host({ cost: { workspaces: [WS], tasks: [], price: null, money: {}, note: null, error: null }, tokensToday: { total: 70_900_000, since: null } }) })
   assert.ok(view.find({ text: 'Today, since 00:00' }), 'the Today row says its period')
-  assert.ok(view.find({ text: "All time, Orca's latest 200 sessions" }), 'the workspace rows say theirs')
+  assert.ok(view.find({ text: "All time, every session the plugin reads" }), 'the workspace rows say theirs')
   const texts = view.findAll({ type: 'Text' }).map((e) => e.text)
   assert.ok(texts.indexOf('Today, since 00:00') >= 0)
-  assert.ok(texts.indexOf('Today, since 00:00') < texts.indexOf("All time, Orca's latest 200 sessions"), texts.join(' | '))
+  assert.ok(texts.indexOf('Today, since 00:00') < texts.indexOf("All time, every session the plugin reads"), texts.join(' | '))
   const rows = view.findAll({ type: 'KeyValue' }).map((e) => e.text)
   assert.equal(rows.length, 2, rows.join(' | '))
   assert.match(rows[0], /Today/)
@@ -62,7 +75,7 @@ test('a partial Today says the time it started counting', async () => {
   const since = new Date(2026, 11, 18, 9, 26).getTime()
   view = await mount(panel, { host: host({ cost: { workspaces: [], tasks: [], price: null, money: {}, note: null, error: null }, tokensToday: { total: 1_000, since } }) })
   assert.ok(view.find({ text: 'Today, since 09:26' }))
-  assert.equal(view.find({ text: "All time, Orca's latest 200 sessions" }), null, 'no all time caption without all time rows')
+  assert.equal(view.find({ text: "All time, every session the plugin reads" }), null, 'no all time caption without all time rows')
 })
 
 test('every section warning carries an English title of ours', async () => {

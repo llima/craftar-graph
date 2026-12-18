@@ -84,7 +84,7 @@ export const STRINGS: Record<string, string> = {
   'cg.today.working': '{n} working',
   'cg.today.waiting': '{n} waiting',
   'cg.today.stuck': '{n} stuck',
-  'cg.today.doneSince': '{n} done since the panel opened at {time}',
+  'cg.today.doneSince': '{n} done since the plugin started at {time}',
   'cg.today.tokensToday': '{tokens} tokens today',
   'cg.today.tokensTodayPartial': '{tokens} tokens today (partial)',
   'cg.today.tightest': 'tightest {label} {pct}%',
@@ -111,7 +111,7 @@ export const STRINGS: Record<string, string> = {
   'cg.cost.unavailable': 'Session history is not available',
   'cg.cost.tokensFormat': '{n} tokens',
   'cg.cost.todaySince': 'Today, since {time}',
-  'cg.cost.allTime': "All time, Orca's latest 200 sessions",
+  'cg.cost.allTime': 'All time, every session the plugin reads',
 
   // Account section
   'cg.account.active': 'active',
