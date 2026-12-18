@@ -82,6 +82,12 @@ export function setCliRunnerForTests(r: CliRunner | null): void {
   runnerOverride = r
 }
 
+let currentRefreshForTests = 20
+/** For tests: returns the value the worker last read through clampRefresh. */
+export function currentRefreshSecondsForTests(): number {
+  return currentRefreshForTests
+}
+
 let runFsOverride: RunFs | null = null
 /** For tests: replace the filesystem for run handles. */
 export function setRunFsForTests(fs: RunFs | null): void {
@@ -116,7 +122,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   let treeError: string | null = null
   let worktreesCache: RawWorktreeWithPR[] = []
   let direction: Direction = { path: '', plans: [], error: 'No plan file set' }
-  let cost: CostView = { workspaces: [], tasks: [], price: null, money: {}, error: null }
+  let cost: CostView = { workspaces: [], tasks: [], price: null, money: {}, note: null, error: null }
   let tokensToday: { total: number | null; since: number | null } = { total: null, since: null }
   let refreshing: Promise<void> | null = null
   let pendingRefresh = false
@@ -153,6 +159,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   /** Antigravity: counts from its own conversation databases, in memory only. */
   const agyCache: AgyCache = new Map()
   let agyOpen: OpenAgyDb | null | undefined
+  let agyError: string | null = null
   /** Each agent's recent actions, in memory only, for the going in circles signal. */
   const trails = new Map<string, { steps: TrailStep[]; last: string | null }>()
   /** Today memory: finished agents, in memory only. */
@@ -168,6 +175,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     try {
       const s = (await orca.settings.get()) as Record<string, unknown>
       refreshSeconds = clampRefresh(s.refreshSeconds)
+      currentRefreshForTests = refreshSeconds
       craftarRuns = s.craftarRuns !== false
       if (typeof s.craftarRunsDir === 'string' && s.craftarRunsDir.trim()) {
         craftarRunsDir = s.craftarRunsDir.trim()
@@ -208,7 +216,13 @@ export default function activate(orca: OrcaWorkerApi): void {
         sessions = result.sessions ?? []
         // Antigravity does not write its tokens to Orca's history: add the counts from its own databases.
         if (agyOpen === undefined) agyOpen = agyOverride ? agyOverride.open : await nodeSqliteOpener()
-        if (agyOpen) sessions = [...sessions, ...readAntigravity(agyDirs(getHome()), agyOpen, agyCache, now).sessions]
+        if (agyOpen) {
+          const agy = readAntigravity(agyDirs(getHome()), agyOpen, agyCache, now)
+          sessions = [...sessions, ...agy.sessions]
+          agyError = agy.error
+        } else {
+          agyError = null
+        }
         historyCache = sessions
         historyCacheAt = now
       } catch (e) {
@@ -271,6 +285,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         sessions: costSessions,
         agentTokens,
         price,
+        note: agyError,
       })
     } catch (e) {
       // Keep last tree on error, set error message
@@ -345,7 +360,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       // Build Today section from memory, never stored
       const now = Date.now()
       const today = todayMem && tree ? {
-        digest: buildDigest({ tree, tokensToday: tokensToday.total, accounts: accountList, since: todayMem.since }),
+        digest: buildDigest({ tree, tokensToday, accounts: accountList, since: todayMem.since }),
         entries: todayEntries({ tree, mem: todayMem, cleanup: cleanupRows, accounts: accountList, now }),
       } : undefined
 
@@ -484,6 +499,10 @@ export default function activate(orca: OrcaWorkerApi): void {
   disposables.push(orca.events.on('agent.status.changed', onEvent))
   disposables.push(orca.events.on('workspace.created', onEvent))
   disposables.push(orca.events.on('workspace.removed', onEvent))
+
+  // Load settings at startup (for the clamped refresh interval to be known early)
+  // This is synchronous from mountWorker's perspective since we schedule it immediately.
+  loadSettings().catch(() => { /* ignore */ })
 
   // Commands
   disposables.push(

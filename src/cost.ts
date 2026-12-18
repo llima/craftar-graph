@@ -34,6 +34,7 @@ export type CostView = {
   tasks: CostItem[]
   price: Price | null
   money: Record<string, string>
+  note: string | null
   error: string | null
 }
 
@@ -71,8 +72,9 @@ export function costView(input: {
   sessions: CostSession[] | null
   agentTokens: Record<string, number>
   price: Price | null
+  note?: string | null
 }): CostView {
-  const { tree, worktrees, sessions, agentTokens, price } = input
+  const { tree, worktrees, sessions, agentTokens, price, note = null } = input
 
   // If sessions is null, history is unavailable
   if (sessions === null) {
@@ -81,6 +83,7 @@ export function costView(input: {
       tasks: [],
       price,
       money: {},
+      note,
       error: 'Session history is not available',
     }
   }
@@ -154,6 +157,27 @@ export function costView(input: {
     }
   }
   workspaceItems.push(...prs.values())
+
+  // Antigravity: sum all agy: sessions with no workspace into one row
+  let agyTokens = 0
+  for (const s of sessions) {
+    if (s.sessionId.startsWith('agy:') && s.workspaceId === null) {
+      agyTokens += Math.max(0, s.totalTokens)
+    }
+  }
+  if (agyTokens > 0) {
+    workspaceItems.push({
+      id: 'agy:all',
+      kind: 'workspace',
+      label: 'Antigravity',
+      project: null,
+      tokens: agyTokens,
+      sessions: sessions.filter((s) => s.sessionId.startsWith('agy:') && s.workspaceId === null).length,
+      workers: 0,
+      workspaces: [],
+      agentId: null,
+    })
+  }
 
   // Task items: one per root agent (no parent), with tokens from itself and all descendants
   const agents = Object.values(tree.agents)
@@ -229,6 +253,7 @@ export function costView(input: {
     tasks: tasksSorted,
     price,
     money,
+    note,
     error: null,
   }
 }
