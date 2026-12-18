@@ -48,7 +48,7 @@ test('G12: graph.canvas returns the tree, the header sources and masked console 
   const s = (await w.request('graph.canvas', {})) as main.CanvasSnapshot
   const log = s.logs['tA:l']
   assert.ok(log.length > 0)
-  assert.doesNotMatch(JSON.stringify(s), /acmeHunter2pass/)
+  assert.ok(!/acmeHunter2pass/.test(JSON.stringify(s)))
   assert.equal(JSON.stringify(w.host.data().storage), before)
   assert.deepEqual(w.refusals, [])
   await w.deactivate()
