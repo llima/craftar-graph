@@ -46,7 +46,7 @@ import { readRepoIcons, readBots, readBotAvatar, fetchFavicon, newAvatarCache, n
 
 export const COLLAPSED_KEY = 'collapsed'
 
-/** The Canvas asks every 5 s; it counts as open until 20 s after its last request (spec 64 §7.4). */
+/** The Canvas asks every 5 s; it counts as open until 20 s after its last request (a build choice). */
 export const CANVAS_WATCH_MS = 20_000
 
 /** Whether a Canvas asked within the last CANVAS_WATCH_MS. */
@@ -121,6 +121,10 @@ export function setHomeForTests(home: string | null): void {
 
 let canvasConsolesRef: CanvasConsoles | null = null
 export function canvasConsolesForTests(): CanvasConsoles | null { return canvasConsolesRef }
+
+let pollDueRef: number | null = null
+/** For tests: when the periodic refresh is due, or null when none is armed. */
+export function pollDueForTests(): number | null { return pollDueRef }
 
 let faviconGetterOverride: HttpGet | null = null
 /** For tests: replace the favicon getter. */
@@ -373,8 +377,10 @@ export default function activate(orca: OrcaWorkerApi): void {
   function schedulePoll(): void {
     if (disposed || !isWatching()) return
     if (pollTimer) clearTimeout(pollTimer)
+    pollDueRef = Date.now() + refreshSeconds * 1000
     pollTimer = setTimeout(async () => {
       pollTimer = null
+      pollDueRef = null
       if (!disposed && isWatching()) {
         await refresh()
         schedulePoll()
@@ -430,7 +436,8 @@ export default function activate(orca: OrcaWorkerApi): void {
     orca.panels.handle('graph.canvas', async (input) => {
       const inp = (input ?? {}) as { fresh?: boolean }
       lastCanvasWatch = Date.now()
-      schedulePoll()
+      // The Canvas asks every 5 s: arm the periodic refresh only when none is pending, never push it back
+      if (!pollTimer) schedulePoll()
       if (inp.fresh || !tree) await refresh()
       consoles.wake()
       const tr = tree ?? { projects: [], agents: {} }
