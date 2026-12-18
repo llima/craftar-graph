@@ -81,22 +81,13 @@ test('no shown sentence outside the dictionary in the modules that build panel t
     'accounts.ts:acct:',
     'accounts.ts:craftar-graph||',
     'accounts.ts:org:',
-    'agy.ts:.gemini',
     'agy.ts:agy:',
-    'agy.ts:antigravity{,-cli}',
-    'agy.ts:conversations',
-    'agy.ts:dir',
-    'agy.ts:node:sqlite',
     'cleanup.ts:refs/heads/',
     'cost.ts:task:',
     'panel.tsx:: ${reset ? ',
     'panel.tsx:cg.cleanup.keep.',
     'panel.tsx:cg.cleanup.merge.',
     'panel.tsx:project:',
-    'sources.ts:orca orchestration worker-list',
-    'sources.ts:orca terminal list',
-    'sources.ts:orca worktree ps',
-    'stuck.ts:worktree ps',
     'view.ts:project:',
     'view.ts:sub::',
     'view.ts:waiting:',
@@ -106,7 +97,7 @@ test('no shown sentence outside the dictionary in the modules that build panel t
     const lines = readFileSync(join(import.meta.dirname, f), 'utf8').split('\n')
     lines.forEach((line, i) => {
       const code = line.replace(/\/\/.*$/, '')
-      if (/^\s*\*|orca\.log\(|throw new Error\(|import /.test(code)) return
+      if (/^\s*\*|^\s*\/\*\*|orca\.log\(|throw new Error\(|import /.test(code)) return
       for (const m of code.matchAll(/'([A-Z][a-z]+(?: [A-Za-z]+)*[^']*)'/g)) {
         if (!NAMES.test(m[1])) bad.push(`${f}:${i + 1}: ${m[1]}`)
       }
@@ -128,7 +119,5 @@ test('no shown sentence outside the dictionary in the modules that build panel t
       }
     })
   }
-  // Print the allow list in the report
-  console.log('ALLOWED_TEMPLATES:', [...ALLOWED_TEMPLATES].sort().join(', '))
   assert.deepEqual(bad, [])
 })

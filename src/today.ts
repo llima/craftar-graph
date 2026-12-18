@@ -10,7 +10,7 @@
 
 import type { Tree, TreeAgent } from './types'
 import type { Account } from './accounts'
-import type { CleanupRow } from './cleanup'
+import type { CleanupRow, CleanupMerge } from './cleanup'
 import { maskSecrets } from './console'
 import { stuckText } from './stuck'
 import { t } from './i18n'
@@ -25,7 +25,7 @@ const MAX_ENTRIES = 20
 const FINISHED_MS = 24 * 60 * 60 * 1000
 
 export type TodayKind = 'waiting' | 'stuck' | 'done' | 'cleanup' | 'limit'
-export type CleanupRowSummary = { name: string; idleDays: number | null; merge: string | null; outcome: string | null }
+export type CleanupRowSummary = { name: string; idleDays: number | null; merge: CleanupMerge | null; outcome: string | null }
 export type TodayEntry = { kind: TodayKind; id: string; at: number; title: string; line: string; agentId: string | null; worktreeKey?: string; row?: CleanupRowSummary }
 export type Digest = {
   since: number
