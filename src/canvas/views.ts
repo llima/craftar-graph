@@ -214,7 +214,7 @@ export function feedHtml(cards: FeedCard[], digest: Digest | null, entries: Toda
   // Waiting for you section
   parts.push(`<div class="sec">Waiting for you <span class="n">${cards.filter((c) => c.type === 'waits for an answer').length}</span></div>`)
   for (const card of cards) {
-    const typeClass = card.type === 'waits for an answer' ? 'attn' : 'attn'
+    const typeClass = 'attn' // both card kinds need the person (the mockup's c-type attn)
     // Build the from chip: icon + agent name + "this computer"
     const fromChip = `<span class="c-from">${icon(card.engine)}<b>${esc(card.agent)}</b><span>this computer</span></span>`
     const whyHtml = card.why ? `<p class="c-note">${esc(card.why)}</p>` : ''
