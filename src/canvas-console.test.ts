@@ -37,7 +37,11 @@ test('G12: agent read passes only as agent read --id <session> --limit <1..100>'
     ['agent', 'read', '--id', 'acme; touch /tmp/x', '--limit', '60'],
     ['agent', 'read', '--id', 'a'.repeat(201), '--limit', '60'],
     ['agent', 'send', '--id', 'acme', '--text', 'hi'],
-    ['terminal', 'send', '--terminal', 'term_acme1', '--text', 'hi', '--enter'],
+    ['terminal', 'send', '--terminal', 'term_acme1', '--text', 'hi'],
+    ['terminal', 'send', '--terminal', 'term_acme1', '--text', 'hi', '--now'],
+    ['terminal', 'send', '--terminal', 'acme1', '--text', 'hi', '--enter'],
+    ['agent', 'send', '--id', 'orca_session_id:acme', '--text', 'hi', '--interrupt'],
+    ['agent', 'send', '--id', 'orca_session_id:acme', '--text', 'hi', '--environment', 'acme-box'],
     ['agent', 'list'],
   ]) assert.throws(() => assertAllowed(args), /not allowed/, args.join(' '))
 })
