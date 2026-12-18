@@ -54,6 +54,8 @@ const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/
  *   workspace cleanup preview (no flags)
  *   terminal switch --terminal <handle> (handle must match pattern, nothing else)
  *   agent read --id <session> --limit <1..100> (the Canvas's console lines, spec 64 G12), local only
+ *   repo list (no flags, spec 64 G19)
+ *   bot list (no flags, spec 64 G17)
  */
 export function assertAllowed(args: string[]): void {
   if (args.length === 0) {
@@ -115,6 +117,16 @@ export function assertAllowed(args: string[]): void {
     if (!SESSION_ID_RE.test(id) || !/^\d{1,3}$/.test(limit) || Number(limit) < 1 || Number(limit) > 100) {
       throw new Error(`command not allowed: ${head}`)
     }
+    return
+  }
+
+  // repo list (no flags, spec 64 G19)
+  if (args[0] === 'repo' && args[1] === 'list' && args.length === 2) {
+    return
+  }
+
+  // bot list (no flags, spec 64 G17)
+  if (args[0] === 'bot' && args[1] === 'list' && args.length === 2) {
     return
   }
 
