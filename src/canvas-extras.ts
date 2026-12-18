@@ -1,6 +1,6 @@
 // Craftar Graph's Canvas extras (spec 64 G17, G19): repo icons, bots, bot avatars and favicons, all in memory only.
 
-import { lstatSync, readFileSync } from 'node:fs'
+import { lstatSync, openSync, readSync, closeSync } from 'node:fs'
 import { join } from 'node:path'
 import { get } from 'node:https'
 import type { CliRunner } from './sources'
@@ -95,6 +95,7 @@ export function newAvatarCache(): AvatarCache {
  * Reads a bot's avatar from ~/.orca/bots/<slug>/avatar.png.
  * Returns a data:image/png;base64,... URI or null on any failure.
  * Caches by path and mtimeMs, re-reads only when mtime changes.
+ * Reads at most 262145 bytes; returns null when more than 262144 were read.
  */
 export function readBotAvatar(home: string, name: string, cache: AvatarCache): string | null {
   const slug = slugOf(name)
@@ -116,10 +117,9 @@ export function readBotAvatar(home: string, name: string, cache: AvatarCache): s
     const botStat = lstatSync(botDir)
     if (!botStat.isDirectory() || botStat.isSymbolicLink()) return null
 
-    // Check the file is a regular file, not a link, at most 262144 bytes
+    // Check the file is a regular file, not a link
     const fileStat = lstatSync(file)
     if (!fileStat.isFile() || fileStat.isSymbolicLink()) return null
-    if (fileStat.size > 262144) return null
 
     // Check cache
     const cached = cache.get(file)
@@ -127,9 +127,22 @@ export function readBotAvatar(home: string, name: string, cache: AvatarCache): s
       return cached.data
     }
 
-    // Read and encode
-    const buf = readFileSync(file)
-    const data = `data:image/png;base64,${buf.toString('base64')}`
+    // Read at most 262145 bytes; return null when more than 262144 were read
+    const maxRead = 262145
+    const buf = Buffer.allocUnsafe(maxRead)
+    let fd: number | null = null
+    let bytesRead: number
+    try {
+      fd = openSync(file, 'r')
+      bytesRead = readSync(fd, buf, 0, maxRead, 0)
+    } finally {
+      if (fd !== null) closeSync(fd)
+    }
+
+    // If more than 262144 bytes were read, return null
+    if (bytesRead > 262144) return null
+
+    const data = `data:image/png;base64,${buf.subarray(0, bytesRead).toString('base64')}`
     cache.set(file, { mtimeMs: fileStat.mtimeMs, data })
     return data
   } catch {
@@ -239,6 +252,7 @@ function processResponse(resp: { status: number; contentType: string | null; bod
  * Rejects immediately when maxBytes is exceeded (does not wait for end).
  * Rejects on response aborted or close before end, so its promise always settles.
  * Never follows redirects itself (returns the status and location).
+ * Has an overall deadline timer that calls doReject when the timeoutMs elapses.
  */
 export const httpsGet: HttpGet = (url, opts) => {
   return new Promise((resolve, reject) => {
@@ -246,16 +260,36 @@ export const httpsGet: HttpGet = (url, opts) => {
     let settled = false
     let totalBytes = 0
     const chunks: Buffer[] = []
+    let deadlineTimer: ReturnType<typeof setTimeout> | null = null
 
     const doReject = (err: Error): void => {
       if (settled) return
       settled = true
+      if (deadlineTimer !== null) {
+        clearTimeout(deadlineTimer)
+        deadlineTimer = null
+      }
       if (!destroyed) {
         destroyed = true
         req.destroy()
       }
       reject(err)
     }
+
+    const doResolve = (result: { status: number; location: string | null; contentType: string | null; body: Buffer }): void => {
+      if (settled) return
+      settled = true
+      if (deadlineTimer !== null) {
+        clearTimeout(deadlineTimer)
+        deadlineTimer = null
+      }
+      resolve(result)
+    }
+
+    // Overall deadline timer
+    deadlineTimer = setTimeout(() => {
+      doReject(new Error('deadline exceeded'))
+    }, opts.timeoutMs)
 
     const req = get(url, { timeout: opts.timeoutMs }, (res) => {
       const status = res.statusCode ?? 0
@@ -273,9 +307,7 @@ export const httpsGet: HttpGet = (url, opts) => {
       })
 
       res.on('end', () => {
-        if (settled) return
-        settled = true
-        resolve({ status, location, contentType, body: Buffer.concat(chunks) })
+        doResolve({ status, location, contentType, body: Buffer.concat(chunks) })
       })
 
       res.on('error', (err) => {
