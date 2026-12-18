@@ -6,7 +6,8 @@
 // portions of the Software. Full text in LICENSE.
 
 // Craftar Graph worker: builds a snapshot of the tree by reading from Orca and serves it to the side panel.
-// It sends nothing except `terminal switch` on a click. Ported from Swarm Graph, cut to what Craftar Graph needs.
+// It writes nothing but the text the person sends from a Canvas drawer (graph.chat.send), and
+// runs `terminal switch` on a click. Ported from Swarm Graph, cut to what Craftar Graph needs.
 
 import type { OrcaWorkerApi, Disposable } from 'orca/worker'
 import { homedir } from 'node:os'
@@ -27,6 +28,9 @@ import {
   setOwnPluginKey,
   getOwnPluginKey,
   openPanel,
+  checkSendText,
+  sendToChat,
+  sendToTerminal,
   type CliRunner,
 } from './sources'
 import { readRunHandles, expandHome, nodeRunFs, type RunFs } from './runs'
@@ -547,6 +551,74 @@ export default function activate(orca: OrcaWorkerApi): void {
         return { ok: true }
       } catch (e) {
         return { ok: false, message: shortError(e) }
+      }
+    })
+  )
+
+  // One send in flight per agent id
+  const sendingTo = new Set<string>()
+
+  disposables.push(
+    orca.panels.handle('graph.chat.send', async (input) => {
+      // Validate tree is loaded
+      if (!tree) {
+        return { ok: false, message: t('cg.worker.noTree') }
+      }
+
+      // Validate input
+      if (!input || typeof input !== 'object' || Array.isArray(input)) {
+        return { ok: false, message: t('cg.worker.invalidInput') }
+      }
+      const inp = input as Record<string, unknown>
+      if (typeof inp.id !== 'string') {
+        return { ok: false, message: t('cg.worker.invalidInput') }
+      }
+      const id = inp.id
+
+      // Validate text
+      const text = inp.text
+      const reason = checkSendText(text)
+      if (reason !== null) {
+        return { ok: false, message: t(reason) }
+      }
+
+      // Find agent in current tree only (never refresh, never use handle/session from input)
+      const agent = tree.agents[id]
+      if (!agent || !agent.handle) {
+        return { ok: false, message: t('cg.worker.agentNotFound') }
+      }
+
+      // Determine kind from handle
+      const handle = agent.handle
+      const isTerminal = handle.startsWith('term_')
+      const isChat = handle.startsWith('orca_session_id:')
+
+      if (!isTerminal && !isChat) {
+        return { ok: false, message: t('cg.worker.agentNotFound') }
+      }
+
+      // A terminal agent whose agentType is 'unknown' is not recognized
+      if (isTerminal && agent.agentType === 'unknown') {
+        return { ok: false, message: t('cg.chat.notRecognized') }
+      }
+
+      // One send in flight per agent id
+      if (sendingTo.has(id)) {
+        return { ok: false, message: t('cg.chat.busy') }
+      }
+
+      sendingTo.add(id)
+      try {
+        if (isChat) {
+          await sendToChat(run, handle, text as string)
+        } else {
+          await sendToTerminal(run, handle, text as string)
+        }
+        return { ok: true }
+      } catch {
+        return { ok: false, message: t('cg.chat.notConfirmed') }
+      } finally {
+        sendingTo.delete(id)
       }
     })
   )
