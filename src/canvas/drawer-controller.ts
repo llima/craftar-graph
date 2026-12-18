@@ -53,6 +53,7 @@ export function createDrawerController(deps: Deps): {
   /** Why a drawer offers no reply box, said from the moment it opens; null when it can send. */
   function cannotSendLine(card: ChatCard): string | null {
     if (drawerActions(card).send) return null
+    if (card.kind === 'chat') return t('cg.chat.chatNotYet')
     return t(card.handle === null ? 'cg.chat.noSession' : 'cg.chat.noAgent')
   }
 

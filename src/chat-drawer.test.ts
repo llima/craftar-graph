@@ -58,7 +58,7 @@ test('criterion 23: Enter sends once what was typed, to that card; Shift+Enter d
 test('criterion 23: a second press while sending, an empty or refused text sends nothing more', async () => {
   let release!: (v: unknown) => void
   const { c, requests, last } = rig({ 'graph.chat.send': () => new Promise((r) => { release = r }) })
-  c.open(chat)
+  c.open(term)
   await tick()
   c.send()
   c.input('')
@@ -66,13 +66,13 @@ test('criterion 23: a second press while sending, an empty or refused text sends
   c.input('--now')
   c.send()
   assert.equal(last()?.error, 'A message cannot start with "-": Orca would read it as an option.')
-  c.input('Hello acme chat')
+  c.input('Hello acme agent')
   c.send()
   c.send()
   c.key({ key: 'Enter', shiftKey: false })
   release({ ok: true })
   await tick()
-  assert.deepEqual(requests.filter((r) => r[0] === 'graph.chat.send'), [['graph.chat.send', { id: 'structured-agent-session-s1:x', text: 'Hello acme chat' }]])
+  assert.deepEqual(requests.filter((r) => r[0] === 'graph.chat.send'), [['graph.chat.send', { id: 'tA:l', text: 'Hello acme agent' }]])
 })
 
 test('criterion 23: a failed send keeps the text, says why and is not retried', async () => {

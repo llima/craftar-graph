@@ -36,7 +36,8 @@ export const isUnknownEngine = (engine: string | null | undefined): boolean =>
 export function drawerActions(card: ChatCard): { send: boolean; openInOrca: boolean } {
   const terminal = card.kind === 'terminal'
   return {
-    send: card.handle !== null && !(terminal && isUnknownEngine(card.engine)),
+    // Only a terminal agent gets the drawer's Send; replying in a chat waits until its form is measured in Orca
+    send: terminal && card.handle !== null && !isUnknownEngine(card.engine),
     openInOrca: terminal && !card.bot,
   }
 }

@@ -6,7 +6,7 @@ What is ported: the Orca CLI runner and its allow list, the tree model, the mask
 
 What is left out: Swarm Graph's cards inbox, bot asks, option buttons, pins, renaming, the model summary, other machines, and every write but the drawer's send.
 
-**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` from the Open session button, Enter or a drawer's Open in Orca, `plugin open` of its own panel), and one write: the text the person types in a Canvas drawer and sends, to that drawer's own session (`agent send` for a chat, `terminal send ... --enter` for a terminal agent). Outside Orca it reads only the craftar run handles, Antigravity's token counts, the plan file or folder of `planPath`, the folder size walk of each Cleanup candidate, and each bot's `avatar.png`. The only network request the plugin makes is the favicon download (see Canvas below).
+**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` from the Open session button, Enter or a drawer's Open in Orca, `plugin open` of its own panel), and one write: the text the person types in a terminal agent's Canvas drawer and sends, to that agent's own terminal (`terminal send ... --enter`). A chat's drawer is read only for now. Outside Orca it reads only the craftar run handles, Antigravity's token counts, the plan file or folder of `planPath`, the folder size walk of each Cleanup candidate, and each bot's `avatar.png`. The only network request the plugin makes is the favicon download (see Canvas below).
 
 ## Install
 
@@ -34,7 +34,7 @@ The manifest asks for exactly six capabilities:
 - `history:read`: reads the token counts of past sessions.
 - `storage:own`: stores which sections are collapsed, nothing else.
 - `settings:own`: reads its own settings.
-- `terminal:send`: declared so that Orca's approval screen says the plugin types into terminals; the drawer's send goes through the Orca CLI (`agent send`, `terminal send`), which no capability gates, never through `terminal.sendText`.
+- `terminal:send`: declared so that Orca's approval screen says the plugin types into terminals; the drawer's send goes through the Orca CLI (`terminal send`), which no capability gates, never through `terminal.sendText`.
 
 Capabilities not asked for: `workspace:write`, `agent:launch`, `secrets:own`, any hook.
 
@@ -53,7 +53,7 @@ The plugin runs these read only commands through Orca's CLI (the one write, the 
 
 Read-only git, for Cleanup only: `git status`, `git log`, `git rev-list`, `git rev-parse`, in each workspace's own folder; any other git command is refused.
 
-One write, only when the person presses Send (or Enter) in a Canvas drawer: `agent send --id orca_session_id:<session> --text <text>` for a chat, `terminal send --terminal <handle> --text <text> --enter` for a terminal agent. Just before a terminal send it reads `worktree ps` again and sends only while the same recognized agent is still in that terminal, so typed text does not reach a shell the agent left before that read (the moment between that read and the send stays); otherwise it sends nothing and says so (a terminal agent's card, but not a bot's, still has Open in Orca). Never `--now`, `--interrupt`, `--environment` or a retry. The text is at most 4000 characters, has no control characters but newline and tab, does not start with "-", and is never stored or logged.
+One write, only when the person presses Send (or Enter) in a terminal agent's Canvas drawer: `terminal send --terminal <handle> --text <text> --enter`. Replying in a chat is not available yet: `agent send` is not on the allow list until its `--id` form is measured in Orca, and a chat's drawer is read only, with a line that says so. Just before a terminal send it reads `worktree ps` again and sends only while the same recognized agent is still in that terminal, so typed text does not reach a shell the agent left before that read (the moment between that read and the send stays); otherwise it sends nothing and says so (a terminal agent's card, but not a bot's, still has Open in Orca). Never `--now`, `--interrupt`, `--environment` or a retry. The text is at most 4000 characters, has no control characters but newline and tab, does not start with "-", and is never stored or logged.
 
 Files it reads outside Orca, read only:
 
@@ -85,7 +85,7 @@ The header numbers show working and waiting agent counts, tokens today, the busi
 
 Tasks shows each agent's progress when it has a `progress N%` mark in its last message. The Feed shows agents waiting for you and those marked stuck, the digest from Today's memory, and the Today entries; no option buttons.
 
-Clicking an agent's card opens its drawer: the header, the conversation the console already read (masked, kept in memory only, tool runs folded, with the time of that read), and a box to reply. Send (or Enter) sends the typed text once to that session; nothing is sent on open, close or refresh. Open in Orca focuses a terminal agent's terminal. A bot's card sends the same way, with no Open in Orca; a bot listed with no session has no drawer. A terminal Orca does not see as an agent offers only Open in Orca (a bot's card on such a terminal offers neither, and says why). When the card's agent moves to another session, the drawer says so, reads and sends nothing more, and is opened again from the card.
+Clicking an agent's card opens its drawer: the header, the conversation the console already read (masked, kept in memory only, tool runs folded, with the time of that read), and, for a terminal agent, a box to reply. Send (or Enter) sends the typed text once to that agent's terminal; nothing is sent on open, close or refresh. A chat's drawer, a bot's chat card included, is read only for now and says so. Open in Orca focuses a terminal agent's terminal. A bot's terminal card sends the same way, with no Open in Orca; a bot listed with no session has no drawer. A terminal Orca does not see as an agent offers only Open in Orca (a bot's card on such a terminal offers neither, and says why). When the card's agent moves to another session, the drawer says so, reads and sends nothing more, and is opened again from the card.
 
 The four nav buttons (Direction, Accounts, Cleanup, Tokens) are shown but do nothing on click; their sections are in the Craftar Graph panel (Mod+Alt+G).
 

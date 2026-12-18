@@ -191,7 +191,7 @@ test('G14: a failed read does not replace the reason a drawer cannot send', asyn
     request: async () => ({ ok: false, message: 'agent not found' }),
     render: (s) => { last = s },
   })
-  c.open({ ...term, kind: 'chat', handle: null })
+  c.open({ ...term, handle: null })
   await tick()
   assert.equal((last as DrawerState | null)?.error, 'Orca gives no session for this card, so there is nothing to reply to here.')
   c.open({ ...term, engine: 'unknown' })
