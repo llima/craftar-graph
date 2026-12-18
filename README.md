@@ -6,7 +6,7 @@ What is ported: the Orca CLI runner and its allow list, the tree model, the mask
 
 What is left out: canvas, cards, feed, bots, tasks, renaming, model summary, other machines, every write.
 
-**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The plugin runs only the read only commands listed below plus `terminal switch` on a click.
+**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` on a click, `plugin open` of its own panel).
 
 ## Capabilities
 
@@ -15,8 +15,8 @@ The manifest asks for exactly five capabilities:
 - `workspace:read`: lists the workspaces and their paths.
 - `agent:read`: reads the agent states in each workspace.
 - `history:read`: reads the token counts of past sessions.
-- `storage:own`: stores the collapsed sections and plugin state.
-- `settings:own`: reads and writes the plugin settings only.
+- `storage:own`: stores which sections are collapsed, nothing else.
+- `settings:own`: reads its own settings.
 
 Capabilities not asked for: `workspace:write`, `agent:launch`, `terminal:send`, `secrets:own`, any hook.
 
