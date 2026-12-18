@@ -44,6 +44,28 @@ const TERM_HANDLE_RE = /^term_[A-Za-z0-9_-]+$/
 /** A session id: starts with a letter or digit, then letters, digits, _ . : -, at most 200. */
 const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/
 
+/** Session id pattern for agent send: orca_session_id: followed by alphanumerics, underscores and hyphens. */
+const SEND_SESSION_ID_RE = /^orca_session_id:[A-Za-z0-9_-]+$/
+
+/** Control characters that are not allowed in send text. */
+const CONTROL_CHAR_RE = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/
+
+/** Maximum length of a send text. */
+export const SEND_TEXT_MAX = 4000
+
+/**
+ * Validates text for sending. Returns null if valid, else the strings.ts key of the reason.
+ * Checked in order: not a string or empty after trim (cg.chat.empty), length > 4000 (cg.chat.tooLong),
+ * control characters (cg.chat.control), starts with dash (cg.chat.dash).
+ */
+export function checkSendText(text: unknown): string | null {
+  if (typeof text !== 'string' || text.trim() === '') return 'cg.chat.empty'
+  if (text.length > SEND_TEXT_MAX) return 'cg.chat.tooLong'
+  if (CONTROL_CHAR_RE.test(text)) return 'cg.chat.control'
+  if (text.charAt(0) === '-') return 'cg.chat.dash'
+  return null
+}
+
 /**
  * Validates that args match the read only allow list. Throws if not allowed.
  * Allowed commands:
@@ -56,6 +78,8 @@ const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/
  *   agent read --id <session> --limit <1..100> (the Canvas's console lines, spec 64 G12), local only
  *   repo list (no flags, spec 64 G19)
  *   bot list (no flags, spec 64 G17)
+ *   agent send --id <session> --text <text> (session must match orca_session_id pattern, text validated)
+ *   terminal send --terminal <handle> --text <text> --enter (handle must match pattern, text validated)
  */
 export function assertAllowed(args: string[]): void {
   if (args.length === 0) {
@@ -133,6 +157,40 @@ export function assertAllowed(args: string[]): void {
   // plugin open <own key> --panel tree
   if (args[0] === 'plugin' && args[1] === 'open') {
     if (args.length !== 5 || args[2] !== currentPluginKey || args[3] !== '--panel' || args[4] !== 'tree') {
+      throw new Error(`command not allowed: ${head}`)
+    }
+    return
+  }
+
+  // agent send --id <session> --text <text>
+  if (args[0] === 'agent' && args[1] === 'send') {
+    if (args.length !== 6 || args[2] !== '--id' || args[4] !== '--text') {
+      throw new Error(`command not allowed: ${head}`)
+    }
+    const sessionId = args[3]
+    if (!SEND_SESSION_ID_RE.test(sessionId)) {
+      throw new Error(`command not allowed: ${head}`)
+    }
+    const text = args[5]
+    const reason = checkSendText(text)
+    if (reason !== null) {
+      throw new Error(`command not allowed: ${head}`)
+    }
+    return
+  }
+
+  // terminal send --terminal <handle> --text <text> --enter
+  if (args[0] === 'terminal' && args[1] === 'send') {
+    if (args.length !== 7 || args[2] !== '--terminal' || args[4] !== '--text' || args[6] !== '--enter') {
+      throw new Error(`command not allowed: ${head}`)
+    }
+    const handle = args[3]
+    if (!TERM_HANDLE_RE.test(handle)) {
+      throw new Error(`command not allowed: ${head}`)
+    }
+    const text = args[5]
+    const reason = checkSendText(text)
+    if (reason !== null) {
       throw new Error(`command not allowed: ${head}`)
     }
     return
@@ -303,4 +361,14 @@ export async function switchTerminal(run: CliRunner, handle: string): Promise<vo
 /** Open the plugin's panel. */
 export async function openPanel(run: CliRunner, key: string): Promise<void> {
   await run(['plugin', 'open', key, '--panel', 'tree'], 5_000)
+}
+
+/** Send a message to a chat session. One call, no retry. */
+export async function sendToChat(run: CliRunner, sessionId: string, text: string): Promise<void> {
+  await run(['agent', 'send', '--id', sessionId, '--text', text], 15_000)
+}
+
+/** Send a message to a terminal agent. One call, no retry. */
+export async function sendToTerminal(run: CliRunner, handle: string, text: string): Promise<void> {
+  await run(['terminal', 'send', '--terminal', handle, '--text', text, '--enter'], 15_000)
 }
