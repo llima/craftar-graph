@@ -1,0 +1,135 @@
+// Ported from Swarm Graph 0.4.0 by purp1le (https://github.com/purp1le/orca-swarm-graph), src/strings.ts, MIT:
+// Copyright (c) 2026 purp1le
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+// documentation files (the "Software"), to deal in the Software without restriction, subject to the conditions of the
+// MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
+// portions of the Software. Full text in LICENSE.
+
+// The dictionary: every interface string in English. Keys are grouped by area; `t(key, vars)` looks them up.
+// `{name}` is a value; `{n|one|other}` picks a plural form, `#` inside a form is the number.
+// SG keys kept where SG has the same text, new keys prefixed `cg.*` for Craftar Graph.
+
+export const STRINGS: Record<string, string> = {
+  // --- Stuck marks (from SG addonb-strings.ts, keys ab.*) ---
+  'ab.stuck': 'Stuck',
+  'ab.idle': 'no activity for {m|# min|# min}',
+  'ab.permission': 'waiting on a permission request for {m|# min|# min}',
+  'ab.loop': 'going in circles: the same thing {n|# time|# times}{what}',
+
+  // --- Filter (from SG addonb-panel.tsx) ---
+  'ab.filterAll': 'All',
+  'ab.filterNeeds': 'Waiting',
+  'ab.filterStuck': 'Stuck',
+  'ab.filterLabel': 'Show',
+  'ab.noneStuck': 'Nobody is stuck',
+  'ab.noneNeeds': 'Nobody is waiting for you',
+
+  // --- Time formats (from SG panel.tsx) ---
+  'ab.min': '{m} min',
+  'ab.h': '{h} h',
+  'ab.hmin': '{h} h {m} min',
+
+  // --- Craftar Graph strings (cg.*) ---
+
+  // Panel sections
+  'cg.section.today': 'Today',
+  'cg.section.direction': 'Direction',
+  'cg.section.cost': 'Cost',
+  'cg.section.account': 'Account',
+  'cg.section.cleanup': 'Cleanup',
+  'cg.section.agents': 'Agents',
+
+  // Empty states
+  'cg.empty.noPlans': 'No plans found',
+  'cg.empty.noTokenData': 'No token data',
+  'cg.empty.noAccounts': 'No accounts',
+  'cg.empty.scanning': 'Scanning...',
+  'cg.empty.noWorkspaces': 'No workspaces',
+  'cg.empty.noAgents': 'No agents running in Orca',
+
+  // Actions
+  'cg.action.openSession': 'Open session',
+
+  // Notes
+  'cg.cleanup.note': 'Removes nothing: remove a workspace in Orca yourself.',
+
+  // Details labels
+  'cg.detail.description': 'Description',
+  'cg.detail.task': 'Task',
+  'cg.detail.state': 'State',
+  'cg.detail.link': 'Link',
+  'cg.detail.worktree': 'Worktree',
+  'cg.detail.tool': 'Tool',
+  'cg.detail.stuck': 'Stuck',
+
+  // State texts
+  'cg.state.since': '{state} since {m} min',
+  'cg.state.stuck': 'stuck',
+  'cg.state.subagent': 'subagent',
+
+  // Link texts
+  'cg.link.coordinates': 'coordinates {n} agents',
+  'cg.link.alsoClaimedBy': 'also claimed by {runs}',
+
+  // View texts
+  'cg.view.waiting': 'Waiting: {title}',
+  'cg.view.in': 'in {worktree}',
+
+  // Today section
+  'cg.today.since': 'since {time}: {parts}',
+  'cg.today.working': '{n} working',
+  'cg.today.waiting': '{n} waiting',
+  'cg.today.done': '{n} done',
+  'cg.today.stuck': '{n} stuck',
+  'cg.today.tokens': '{tokens} tokens',
+  'cg.today.tokensPartial': '{tokens} tokens (partial)',
+  'cg.today.tightest': 'tightest {label} {pct}%',
+  'cg.today.waitingForYou': 'waiting for you',
+  'cg.today.finished': 'finished',
+  'cg.today.staleWorkspace': 'stale workspace',
+  'cg.today.limitUsed': '{window}: {pct}% used',
+
+  // Worker messages
+  'cg.worker.noTree': 'no tree loaded',
+  'cg.worker.invalidInput': 'invalid input',
+  'cg.worker.agentNotFound': 'agent not found',
+  'cg.worker.noHandle': 'agent has no terminal handle',
+  'cg.worker.chatSession': 'This is a chat session with no terminal tab: open it from Orca.',
+  'cg.worker.refreshed': 'refreshed ({n} agents)',
+
+  // Direction section
+  'cg.direction.notSet': 'No plan file set',
+  'cg.direction.notFound': 'No file or folder at the plan path',
+  'cg.direction.noGoal': 'No goal or items found in the plan',
+  'cg.direction.unreadable': 'The plan file could not be read',
+
+  // Cost section
+  'cg.cost.unavailable': 'Session history is not available',
+
+  // Account section
+  'cg.account.active': 'active',
+  'cg.account.inactive': 'inactive',
+  'cg.account.left': '{left}% left',
+  'cg.account.resets': 'resets {time}',
+  'cg.account.runsOut': 'runs out in {time}',
+  'cg.account.exhausted': 'exhausted',
+  'cg.account.runsOutMin': 'runs out in {m} min',
+  'cg.account.runsOutH': 'runs out in {h}h {m}m',
+  'cg.account.runsOutDays': 'runs out in {d} days',
+
+  // Cleanup section
+  'cg.cleanup.idleDays': 'idle {d} days',
+  'cg.cleanup.keep.main': 'main branch',
+  'cg.cleanup.keep.folder': 'not a git workspace',
+  'cg.cleanup.keep.pinned': 'pinned',
+  'cg.cleanup.keep.live': 'agent running',
+  'cg.cleanup.keep.terminal': 'terminal open',
+  'cg.cleanup.keep.recent': 'active recently',
+  'cg.cleanup.keep.dirty': 'uncommitted changes',
+  'cg.cleanup.keep.unknown': 'cannot be identified',
+  'cg.cleanup.keep.orca': 'Orca keeps it',
+  'cg.cleanup.merge.merged': 'merged',
+  'cg.cleanup.merge.pr-merged': 'PR merged',
+  'cg.cleanup.merge.pr-closed': 'PR closed',
+  'cg.cleanup.merge.ahead': 'ahead of main',
+}
