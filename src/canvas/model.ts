@@ -643,6 +643,17 @@ export type HeaderNumbers = {
   cost: string | null
 }
 
+/** When the window runs out at this pace, from the forecast rows: "in ~18 h", or null when it lasts past its reset. */
+function runsOutOf(forecast: unknown, accountKey: string, windowLabel: string): string | null {
+  const rows = (forecast as { rows?: { key: string; windows: { label: string; exhaustAt: number | null; beforeReset: boolean }[] }[] } | null)?.rows
+  const w = rows?.find((r) => r.key === accountKey)?.windows.find((x) => x.label === windowLabel)
+  if (!w || !w.beforeReset || typeof w.exhaustAt !== 'number') return null
+  const ms = w.exhaustAt - Date.now()
+  if (ms <= 0) return 'now'
+  const h = Math.round(ms / 3_600_000)
+  return h >= 48 ? `in ~${Math.round(h / 24)} d` : h >= 1 ? `in ~${h} h` : `in ~${Math.max(1, Math.round(ms / 60_000))} min`
+}
+
 export function headerNumbers(s: {
   tree: Tree
   tokensToday: { total: number | null; since: number | null }
@@ -679,12 +690,10 @@ export function headerNumbers(s: {
             }
           }
         }
-        // Extract runsOut from forecast if it has that property
-        const fc = s.accounts.forecast as { runsOut?: string | null } | null
         busiest = {
           label: `${account.label} \u00b7 ${window.label}`,
           pct: window.used,
-          runsOut: fc?.runsOut ?? null,
+          runsOut: runsOutOf(s.accounts.forecast, account.key, window.label),
           resets,
         }
       }
