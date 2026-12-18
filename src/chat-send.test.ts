@@ -113,7 +113,7 @@ test('G14: a terminal Orca does not see as a running agent gets no send', async 
   const w = await ready()
   const r = (await w.request('graph.chat.send', { id: 'tU:l', text: TEXT, shown: 'term_u', shownSession: null })) as { ok: boolean; message?: string }
   assert.equal(r.ok, false)
-  assert.equal(r.message, 'Orca does not see a running agent in this terminal. Use Open in Orca.')
+  assert.equal(r.message, 'Orca does not see a running agent in this terminal. Nothing was sent.')
   assert.deepEqual(sends(), [])
   await w.deactivate()
 })

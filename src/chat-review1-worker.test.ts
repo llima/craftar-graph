@@ -41,7 +41,8 @@ test('G14: a terminal with an empty or differently written unknown type is not a
   for (const id of ['tE:l', 'tK:l']) {
     const r = (await w.request('graph.chat.send', { id, text: TEXT })) as { ok: boolean; message?: string }
     assert.equal(r.ok, false, id)
-    assert.match(r.message ?? '', /Open in Orca/)
+    assert.match(r.message ?? '', /Nothing was sent/)
+    assert.ok(!/Open in Orca/.test(r.message ?? ''), 'a bot card has no such button')
   }
   assert.deepEqual(sends(), [])
   await w.deactivate()

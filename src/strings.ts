@@ -172,7 +172,7 @@ export const STRINGS: Record<string, string> = {
   'cg.chat.moved': 'This card now shows another session. Close the drawer and open the card again.',
   'cg.chat.agentGone': 'This terminal no longer holds the agent this drawer opened. Nothing was sent.',
   'cg.chat.checkFailed': 'Could not check that the agent is still in this terminal. Nothing was sent.',
-  'cg.chat.notRecognized': 'Orca does not see a running agent in this terminal. Use Open in Orca.',
+  'cg.chat.notRecognized': 'Orca does not see a running agent in this terminal. Nothing was sent.',
   'cg.chat.busy': 'A message to this session is still being sent.',
   'cg.chat.notConfirmed': 'Not confirmed. Check the session in Orca before sending again.',
 }

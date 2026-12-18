@@ -48,7 +48,7 @@ test('G14: a terminal Orca does not see as an agent sends nothing and says why',
   c.send()
   await tick()
   assert.deepEqual(requests.map((r) => r[0]), ['graph.chat.read'])
-  assert.match(last()?.error ?? '', /Open in Orca/)
+  assert.match(last()?.error ?? '', /Nothing was sent/)
 })
 
 test('G14: a new snapshot refreshes the open card and keeps the draft; a vanished agent closes the drawer', async () => {
