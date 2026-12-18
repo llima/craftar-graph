@@ -26,6 +26,7 @@ function acme(): void {
     ] })] },
     'terminal list': { terminals: [terminal('term_c', 'tC', 'l'), terminal('term_a', 'tA', 'l')] },
     'orchestration worker-list': { workers: [] },
+    'account list': { claude: { accounts: [], activeAccountId: null }, rateLimits: {} },
   }
   const root = tempDir()
   mkdirSync(join(root, '2026-12-17-acme'))
@@ -45,7 +46,7 @@ test('the snapshot builds the tree from the stub and the run directory, with rea
   assert.equal(s.tree.agents['tA:l'].parentId, 'tC:l')
   assert.equal(s.tree.agents['tA:l'].source, 'craftar-run')
   const heads = new Set(calls.map((a) => `${a[0]} ${a[1]}`))
-  assert.deepEqual([...heads].sort(), ['orchestration worker-list', 'terminal list', 'worktree ps'])
+  assert.deepEqual([...heads].sort(), ['account list', 'orchestration worker-list', 'terminal list', 'worktree ps'])
   assert.ok(w.posts.some((p) => p.event === 'graph.changed'))
   assert.deepEqual(w.refusals, [])
   await w.deactivate()

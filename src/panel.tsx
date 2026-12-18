@@ -17,20 +17,29 @@ import {
 import type { Tree as TreeModel } from './types'
 import type { Direction, PlanInfo } from './direction'
 import type { CostView, CostItem } from './cost'
+import type { Account } from './accounts'
+import type { ForecastView, ForecastRow, WindowForecast } from './forecast'
+import type { CleanupRow, CleanupKeep, CleanupMerge } from './cleanup'
+import { CLEANUP_KEEP_TEXT, CLEANUP_MERGE_TEXT } from './cleanup'
 import { viewItems, openTarget, details } from './view'
 
 type Snapshot = {
   tree: TreeModel
   at: number | null
   error: string | null
-  direction: Direction
-  cost: CostView
-  tokensToday: { total: number | null; since: number | null }
+  direction?: Direction
+  cost?: CostView
+  tokensToday?: { total: number | null; since: number | null }
+  accounts?: { list: Account[]; forecast: ForecastView | null; error: string | null }
 }
+
+type CleanupScan = { rows: CleanupRow[]; at: number | null; error: string | null }
 
 const snapshotAtom = atom<Snapshot | null>(null)
 const collapsedAtom = atom<Record<string, boolean>>({})
 const selectedAtom = atom<string | null>(null)
+const cleanupAtom = atom<CleanupScan | null>(null)
+const cleanupLoadingAtom = atom<boolean>(false)
 
 async function loadSnapshot(): Promise<void> {
   try {
@@ -70,6 +79,18 @@ async function handleOpen(id: string): Promise<void> {
     await plugin.request('graph.open', { id })
   } catch {
     // Ignore errors opening
+  }
+}
+
+async function loadCleanup(): Promise<void> {
+  set(cleanupLoadingAtom, true)
+  try {
+    const scan = (await plugin.request('graph.cleanup.scan', {})) as CleanupScan
+    set(cleanupAtom, scan)
+  } catch (e) {
+    set(cleanupAtom, { rows: [], at: null, error: e instanceof Error ? e.message : String(e) })
+  } finally {
+    set(cleanupLoadingAtom, false)
   }
 }
 
@@ -216,10 +237,223 @@ function CostSection(props: { cost: CostView; tokensToday: { total: number | nul
   )
 }
 
+function formatResetTime(resetsAt: number | null, now: number): string {
+  if (!resetsAt) return ''
+  const ms = resetsAt - now
+  if (ms <= 0) return 'now'
+  const h = Math.floor(ms / 3600_000)
+  const m = Math.floor((ms % 3600_000) / 60_000)
+  if (h < 24) {
+    const hours = String(Math.floor(resetsAt / 3600_000) % 24).padStart(2, '0')
+    const mins = String(Math.floor(resetsAt / 60_000) % 60).padStart(2, '0')
+    return `${hours}:${mins}`
+  }
+  const d = new Date(resetsAt)
+  return `${d.getMonth() + 1}/${d.getDate()}`
+}
+
+function forecastText(wf: WindowForecast, now: number): string | null {
+  if (wf.exhaustAt === null) return null
+  if (wf.exhaustAt <= now) return 'exhausted'
+  const ms = wf.exhaustAt - now
+  const h = Math.floor(ms / 3600_000)
+  const m = Math.floor((ms % 3600_000) / 60_000)
+  if (h < 1) return `runs out in ${m} min`
+  if (h < 24) return `runs out in ${h}h ${m}m`
+  const days = Math.ceil(ms / 86400_000)
+  return `runs out in ${days} days`
+}
+
+function AccountSection(props: {
+  accounts: { list: Account[]; forecast: ForecastView | null; error: string | null }
+  collapsed: Record<string, boolean>
+  onToggle: (key: string, open: boolean) => void
+}) {
+  const { accounts, collapsed, onToggle } = props
+  const isOpen = !collapsed['section:account']
+  const now = Date.now()
+
+  if (accounts.error) {
+    return (
+      <Collapsible
+        title="Account"
+        open={isOpen}
+        onChange={(open: boolean) => onToggle('section:account', open)}
+      >
+        <Stack gap="sm">
+          <Callout tone="warning">{accounts.error}</Callout>
+        </Stack>
+      </Collapsible>
+    )
+  }
+
+  if (accounts.list.length === 0) {
+    return (
+      <Collapsible
+        title="Account"
+        open={isOpen}
+        onChange={(open: boolean) => onToggle('section:account', open)}
+      >
+        <Stack gap="sm">
+          <EmptyState title="No accounts" icon="user" />
+        </Stack>
+      </Collapsible>
+    )
+  }
+
+  const items: Array<{ label: string; value: string }> = []
+  for (const a of accounts.list) {
+    // Label with active status
+    const activeText = a.active ? 'active' : 'inactive'
+    items.push({ label: a.label, value: activeText })
+    // Windows
+    for (const w of a.windows) {
+      const left = 100 - w.used
+      const reset = formatResetTime(w.resetsAt, now)
+      items.push({ label: '', value: `${w.label}: ${left}% left${reset ? `, resets ${reset}` : ''}` })
+    }
+    // Forecast if available
+    if (accounts.forecast) {
+      const row = accounts.forecast.rows.find((r) => r.key === a.key)
+      if (row) {
+        const wf = row.windows[row.main]
+        const ft = forecastText(wf, now)
+        if (ft) items.push({ label: '', value: ft })
+      }
+    }
+  }
+
+  return (
+    <Collapsible
+      title="Account"
+      open={isOpen}
+      onChange={(open: boolean) => onToggle('section:account', open)}
+    >
+      <Stack gap="sm">
+        <KeyValue items={items} />
+      </Stack>
+    </Collapsible>
+  )
+}
+
+function formatIdleDays(lastActive: number | null, now: number): string {
+  if (!lastActive) return 'unknown'
+  const days = Math.floor((now - lastActive) / 86400_000)
+  return `${days}`
+}
+
+function CleanupSection(props: {
+  cleanup: CleanupScan | null
+  loading: boolean
+  collapsed: Record<string, boolean>
+  onToggle: (key: string, open: boolean) => void
+  onOpen: () => void
+}) {
+  const { cleanup, loading, collapsed, onToggle, onOpen } = props
+  // Cleanup section is closed by default
+  const isOpen = collapsed['section:cleanup'] === false
+  const now = Date.now()
+
+  const handleChange = (open: boolean) => {
+    onToggle('section:cleanup', open)
+    if (open && !cleanup && !loading) {
+      onOpen()
+    }
+  }
+
+  if (!isOpen) {
+    return (
+      <Collapsible
+        title="Cleanup"
+        open={false}
+        onChange={handleChange}
+      >
+        <Stack gap="sm" />
+      </Collapsible>
+    )
+  }
+
+  if (loading) {
+    return (
+      <Collapsible
+        title="Cleanup"
+        open={true}
+        onChange={handleChange}
+      >
+        <Stack gap="sm">
+          <EmptyState title="Scanning..." icon="refresh-cw" />
+        </Stack>
+      </Collapsible>
+    )
+  }
+
+  if (cleanup?.error) {
+    return (
+      <Collapsible
+        title="Cleanup"
+        open={true}
+        onChange={handleChange}
+      >
+        <Stack gap="sm">
+          <Callout tone="warning">{cleanup.error}</Callout>
+        </Stack>
+      </Collapsible>
+    )
+  }
+
+  const rows = cleanup?.rows ?? []
+  if (rows.length === 0) {
+    return (
+      <Collapsible
+        title="Cleanup"
+        open={true}
+        onChange={handleChange}
+      >
+        <Stack gap="sm">
+          <EmptyState title="No workspaces" icon="folder" />
+        </Stack>
+      </Collapsible>
+    )
+  }
+
+  // Candidates first (keep === null), then kept with reason
+  const candidates = rows.filter((r) => r.keep === null)
+  const kept = rows.filter((r) => r.keep !== null)
+
+  const items: Array<{ label: string; value: string }> = []
+
+  for (const r of candidates) {
+    const days = formatIdleDays(r.lastActive, now)
+    const merge = r.merge ? CLEANUP_MERGE_TEXT[r.merge] : ''
+    items.push({ label: r.name, value: `idle ${days} days${merge ? `, ${merge}` : ''}` })
+  }
+
+  for (const r of kept) {
+    const reason = r.keep ? CLEANUP_KEEP_TEXT[r.keep] : 'unknown'
+    items.push({ label: r.name, value: reason })
+  }
+
+  items.push({ label: '', value: 'Removes nothing: remove a workspace in Orca yourself.' })
+
+  return (
+    <Collapsible
+      title="Cleanup"
+      open={true}
+      onChange={handleChange}
+    >
+      <Stack gap="sm">
+        <KeyValue items={items} />
+      </Stack>
+    </Collapsible>
+  )
+}
+
 export default function Panel() {
   const snapshot = read(snapshotAtom)
   const collapsed = read(collapsedAtom)
   const selected = read(selectedAtom)
+  const cleanup = read(cleanupAtom)
+  const cleanupLoading = read(cleanupLoadingAtom)
 
   // Show error callout if there is one
   if (snapshot?.error) {
@@ -309,6 +543,20 @@ export default function Panel() {
           onToggle={handleSectionToggle}
         />
       )}
+      {snapshot.accounts && (
+        <AccountSection
+          accounts={snapshot.accounts}
+          collapsed={collapsed}
+          onToggle={handleSectionToggle}
+        />
+      )}
+      <CleanupSection
+        cleanup={cleanup}
+        loading={cleanupLoading}
+        collapsed={collapsed}
+        onToggle={handleSectionToggle}
+        onOpen={() => void loadCleanup()}
+      />
     </Stack>
   )
 }

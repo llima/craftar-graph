@@ -10,6 +10,7 @@
 
 import type { OrcaWorkerApi, Disposable } from 'orca/worker'
 import { homedir } from 'node:os'
+import { existsSync } from 'node:fs'
 import type { Tree, RawWorktreeWithPR } from './types'
 import { buildTree } from './model'
 import { maskSecrets } from './console'
@@ -31,6 +32,10 @@ import { readDirection, type Direction } from './direction'
 import { costView, type CostView, type CostSession } from './cost'
 import { parsePrice } from './price'
 import { matchSessions, updateDay, todayTotal, type RawSession, type TokenDay } from './tokens'
+import { collectAccounts, type Account } from './accounts'
+import { recordSamples, forecastView, type SampleStore, type ForecastView } from './forecast'
+import { scanLocal, cachedSize, clampDays, type CleanupRow, type ScanDeps } from './cleanup'
+import { realGit } from './git'
 import { fileURLToPath } from 'node:url'
 
 export const COLLAPSED_KEY = 'collapsed'
@@ -42,6 +47,7 @@ export type Snapshot = {
   direction: Direction
   cost: CostView
   tokensToday: { total: number | null; since: number | null }
+  accounts: { list: Account[]; forecast: ForecastView | null; error: string | null }
 }
 
 /** Clamps refresh interval: below 10 becomes 10, above 600 becomes 600, non-number becomes 20. */
@@ -112,12 +118,28 @@ export default function activate(orca: OrcaWorkerApi): void {
   let planPath = ''
   let pricePerMillion = ''
   let cliPath: string | null = null
+  let cleanupIdleDays = 7
 
   // History cache
   let historyCache: RawSession[] | null = null
   let historyCacheAt = 0
   const HISTORY_CACHE_MS = 60_000
   let tokenDay: TokenDay | null = null
+
+  // Account state: cached for 60s, raw never leaves the parsing function
+  let accountList: Account[] = []
+  let accountError: string | null = null
+  let accountCacheAt = 0
+  const ACCOUNT_CACHE_MS = 60_000
+  let sampleStore: SampleStore = {}
+
+  // Cleanup state: cached for 5 min
+  let cleanupRows: CleanupRow[] | null = null
+  let cleanupAt: number | null = null
+  let cleanupError: string | null = null
+  let cleanupCacheAt = 0
+  const CLEANUP_CACHE_MS = 5 * 60_000
+  let cleanupScanning = false
 
   // Timers
   let eventTimer: ReturnType<typeof setTimeout> | null = null
@@ -136,6 +158,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       planPath = typeof s.planPath === 'string' ? s.planPath.trim() : ''
       pricePerMillion = typeof s.pricePerMillion === 'string' ? s.pricePerMillion.trim() : ''
       cliPath = findOrcaCli(typeof s.orcaCli === 'string' ? s.orcaCli : '', process.env.PATH ?? '')
+      cleanupIdleDays = clampDays(s.cleanupIdleDays)
     } catch {
       // Settings unavailable: defaults stand.
     }
@@ -228,6 +251,22 @@ export default function activate(orca: OrcaWorkerApi): void {
       treeError = maskSecrets(shortError(e))
     }
 
+    // Read accounts (cached for 60s), raw answer never leaves the parsing function
+    if (now - accountCacheAt >= ACCOUNT_CACHE_MS) {
+      try {
+        const raw = await run(['account', 'list'], 10_000)
+        // Parse immediately, raw is not stored or logged
+        accountList = collectAccounts(raw)
+        accountError = null
+        accountCacheAt = now
+        // Update samples for forecast
+        const { store, changed } = recordSamples(sampleStore, accountList, now)
+        if (changed) sampleStore = store
+      } catch (e) {
+        accountError = maskSecrets(shortError(e))
+      }
+    }
+
     orca.panels.post('graph.changed', {})
   }
 
@@ -284,6 +323,11 @@ export default function activate(orca: OrcaWorkerApi): void {
         direction,
         cost,
         tokensToday,
+        accounts: {
+          list: accountList,
+          forecast: accountList.length > 0 ? forecastView(sampleStore, accountList, Date.now()) : null,
+          error: accountError,
+        },
       } as Snapshot
     })
   )
@@ -348,6 +392,42 @@ export default function activate(orca: OrcaWorkerApi): void {
       }
       await orca.storage.set(COLLAPSED_KEY, result)
       return result
+    })
+  )
+
+  // Cleanup scan handler: runs only when the section is opened, at most once per 5 min
+  const sizeProbe = cachedSize()
+  disposables.push(
+    orca.panels.handle('graph.cleanup.scan', async () => {
+      const now = Date.now()
+      // Return cached if fresh
+      if (cleanupRows !== null && now - cleanupCacheAt < CLEANUP_CACHE_MS) {
+        return { rows: cleanupRows, at: cleanupAt, error: cleanupError }
+      }
+      // Avoid concurrent scans
+      if (cleanupScanning) {
+        return { rows: cleanupRows ?? [], at: cleanupAt, error: cleanupError }
+      }
+      cleanupScanning = true
+      try {
+        await loadSettings()
+        const deps: ScanDeps = {
+          run,
+          git: realGit,
+          size: sizeProbe,
+          exists: existsSync,
+          now: () => Date.now(),
+        }
+        cleanupRows = await scanLocal(deps, cleanupIdleDays)
+        cleanupAt = Date.now()
+        cleanupError = null
+        cleanupCacheAt = Date.now()
+      } catch (e) {
+        cleanupError = maskSecrets(shortError(e))
+      } finally {
+        cleanupScanning = false
+      }
+      return { rows: cleanupRows ?? [], at: cleanupAt, error: cleanupError }
     })
   )
 

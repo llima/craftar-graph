@@ -30,6 +30,8 @@ The plugin runs these commands through Orca's CLI (read only):
 - `account list`: reads account limits.
 - `workspace cleanup preview`: previews workspaces to clean up.
 
+Read-only git, for Cleanup only: `git status`, `git log`, `git rev-list`, `git rev-parse`, in each workspace's own folder; any other git command is refused.
+
 The actions it can take:
 
 - `terminal switch`: brings a terminal forward when you click it.
