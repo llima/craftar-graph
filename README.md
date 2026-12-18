@@ -76,6 +76,8 @@ Open the Canvas from Orca's `+` menu or the command palette ("Craftar Graph Canv
 
 The header numbers show working and waiting agent counts, tokens today, and the busiest account window. The console lines on each card come from `agent read`, masked and kept in memory only, read only while a Canvas is open (8 sessions a pass, 3 at once, not again within 25 s).
 
+Tasks shows each agent's progress when it has a `progress N%` mark in its last message. The Feed shows agents waiting for you and those marked stuck, the digest from Today's memory, and the Today entries; no option buttons.
+
 Canvas reads while open:
 
 - `repo list`: displayName, badgeColor and repoIcon only; path, hooks, remote and git user never leave.
