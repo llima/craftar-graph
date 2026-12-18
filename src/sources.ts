@@ -185,17 +185,19 @@ export async function readDispatches(run: CliRunner): Promise<RawDispatch[]> {
 /** Read terminals from `orca terminal list`. */
 export async function readTerminals(run: CliRunner): Promise<RawTerminal[]> {
   const r = (await run(['terminal', 'list', '--limit', '500', '--include-visual-layouts'], 10_000)) as {
-    terminals?: { handle?: string; title?: string; agentIdentity?: string | null; worktreePath?: string | null }[]
+    terminals?: { handle?: string; tabId?: string; leafId?: string; worktreeId?: string | null; title?: string; agentIdentity?: string | null; worktreePath?: string | null }[]
     visualLayouts?: unknown
   }
   const tabs = tabTitles(r.visualLayouts)
   return (r.terminals ?? [])
-    .filter((t) => typeof t.handle === 'string')
+    .filter((t) => typeof t.handle === 'string' && typeof t.tabId === 'string' && typeof t.leafId === 'string')
     .map((t) => ({
       handle: t.handle as string,
-      title: tabs.get(t.handle as string) ?? String(t.title ?? ''),
-      agent: t.agentIdentity ?? null,
+      tabId: t.tabId as string,
+      leafId: t.leafId as string,
+      worktreeId: t.worktreeId ?? null,
       worktreePath: t.worktreePath ?? null,
+      title: tabs.get(t.handle as string) ?? String(t.title ?? ''),
     }))
 }
 

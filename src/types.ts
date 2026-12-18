@@ -1,5 +1,14 @@
 // Types for raw data from Orca CLI responses.
 
+/** Subagent from `orca worktree ps --json`. */
+export type RawSubagent = {
+  id: string
+  agentType: string
+  description: string | null
+  state: string
+  startedAt: number | null
+}
+
 /** Agent from `orca worktree ps --json`. */
 export type RawAgent = {
   paneKey?: string | null
@@ -18,7 +27,8 @@ export type RawAgent = {
   toolInput?: string | null
   stateStartedAt?: number | null
   updatedAt?: number | null
-  subagents?: RawAgent[]
+  hasLivePty?: boolean
+  subagents?: RawSubagent[]
 }
 
 /** Worktree from `orca worktree ps --json`. */
@@ -49,7 +59,72 @@ export type RawDispatch = {
 /** Terminal from `orca terminal list --json`. */
 export type RawTerminal = {
   handle: string
-  title: string
-  agent: string | null
+  tabId: string
+  leafId: string
+  worktreeId: string | null
   worktreePath: string | null
+  title: string
+}
+
+// Tree model types
+
+export type EdgeSource = 'orca' | 'orchestration' | 'craftar-run' | 'none'
+
+export type NodeState = 'working' | 'waiting' | 'done'
+
+export type TreeSubagent = {
+  id: string
+  agentType: string
+  description: string | null
+  state: NodeState
+  startedAt: number | null
+}
+
+export type TreeAgent = {
+  id: string                 // the paneKey
+  handle: string | null      // the address (term_...)
+  role: 'coordinator' | 'agent' | 'child'   // coordinator: has children by orchestration or craftar run; child: under its parent by parentPaneKey; else agent
+  agentType: string
+  shellLabel: string
+  state: NodeState
+  stateSince: number | null
+  title: string              // cleanText(taskTitle) ?? cleanText(displayName) ?? workspaceLabel(worktree)
+  description: string | null // masked cleanText(taskTitle) ?? masked first line of prompt
+  tool: string | null
+  toolInput: string | null   // toolInput masked, shortCommand applied, at most 240 chars
+  project: string | null
+  worktreeId: string
+  worktreeLabel: string
+  parentId: string | null
+  source: EdgeSource         // how it got its parent; 'none' when it has neither parent nor children
+  run: string | null         // the craftar run name, when source is 'craftar-run' (or for its coordinator)
+  alsoClaimedBy: string[]    // other craftar runs whose handles map to this pane
+  children: string[]         // ids, sorted by state (waiting, working, done) then title
+  subagents: TreeSubagent[]
+}
+
+export type TreeWorktree = {
+  id: string
+  label: string
+  branch: string | null
+  path: string | null
+  isMain: boolean
+  roots: string[]
+}
+
+export type TreeProject = {
+  name: string
+  worktrees: TreeWorktree[]
+  waiting: string[]
+}
+
+export type Tree = {
+  projects: TreeProject[]
+  agents: Record<string, TreeAgent>
+}
+
+export type RunHandles = {
+  run: string
+  coordinator: string | null
+  agents: string[]
 }

@@ -1,0 +1,481 @@
+// Ported from Swarm Graph 0.4.0 by purp1le (https://github.com/purp1le/orca-swarm-graph), src/model.ts, MIT:
+// Copyright (c) 2026 purp1le
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+// documentation files (the "Software"), to deal in the Software without restriction, subject to the conditions of the
+// MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
+// portions of the Software. Full text in LICENSE.
+
+// Tree model for the Craftar Graph panel. Ported from Swarm Graph, cut to what Craftar Graph needs.
+
+import type {
+  EdgeSource,
+  NodeState,
+  RawWorktree,
+  RawTerminal,
+  RawDispatch,
+  RawAgent,
+  RunHandles,
+  Tree,
+  TreeAgent,
+  TreeProject,
+  TreeWorktree,
+  TreeSubagent,
+} from './types'
+import { maskSecrets, shortCommand, shortPath } from './console'
+
+export { type EdgeSource, type NodeState, type TreeAgent, type TreeProject, type TreeWorktree, type TreeSubagent, type Tree, type RunHandles } from './types'
+
+export const SOURCE_LABEL: Record<EdgeSource, string> = {
+  orca: 'Orca',
+  orchestration: 'Orca orchestration',
+  'craftar-run': 'craftar run',
+  none: 'no recorded link',
+}
+
+const STATE_ORDER: Record<NodeState, number> = { waiting: 0, working: 1, done: 2 }
+
+const SHELL_LABELS: Record<string, string> = {
+  claude: 'Claude Code',
+  codex: 'Codex',
+  antigravity: 'Antigravity',
+  gemini: 'Gemini CLI',
+  opencode: 'OpenCode',
+  opencode2: 'OpenCode',
+  cursor: 'Cursor',
+  copilot: 'Copilot',
+  droid: 'Droid',
+  grok: 'Grok',
+  devin: 'Devin',
+  kiro: 'Kiro',
+  'qwen-code': 'Qwen Code',
+  kimi: 'Kimi',
+  pi: 'Pi'
+}
+
+/** Shell label for an agent type; unknown when none. */
+export function shellLabel(shell: string | null | undefined): string {
+  if (!shell) return 'unknown'
+  return SHELL_LABELS[shell] ?? shell.charAt(0).toUpperCase() + shell.slice(1)
+}
+
+const TEXT_LIMIT = 700
+
+/** Squashes whitespace and trims; from an orchestrator prompt, keeps only the task. */
+export function cleanText(text: string | null | undefined, limit = TEXT_LIMIT): string | null {
+  if (!text) return null
+  let t = String(text)
+  const task = t.indexOf('=== TASK ===')
+  if (task >= 0) t = t.slice(task + '=== TASK ==='.length)
+  // Orchestration mail: remove the service header and Subject.
+  t = t.replace(/─{2,}\s*From:[\s\S]*?─{2,}/g, ' ').replace(/(^|\s)Subject:\s*/g, '$1')
+  t = t.replace(/\s+/g, ' ').trim()
+  if (!t) return null
+  return t.length > limit ? t.slice(0, limit - 1).trimEnd() + '…' : t
+}
+
+/** Keys, tokens and e-mail addresses never reach a card. */
+const masked = (text: string | null | undefined): string | null => (text ? maskSecrets(String(text)) : null)
+
+const GENERIC_BRANCHES = new Set(['main', 'master', 'head', 'trunk', 'develop'])
+
+/** Workspace label; for a main branch, adds the project so "main" is not nameless. */
+export function workspaceLabel(wt: { displayName?: string | null; repo?: string | null }): string {
+  const name = (wt.displayName ?? '').trim()
+  const repo = (wt.repo ?? '').trim()
+  if (!name) return repo || 'workspace'
+  if (repo && GENERIC_BRANCHES.has(name.toLowerCase())) return `${repo} · ${name}`
+  return name
+}
+
+/** Map raw state string to NodeState. */
+export function mapState(state: string | null | undefined): NodeState {
+  if (state === 'working') return 'working'
+  if (state === 'blocked' || state === 'waiting') return 'waiting'
+  return 'done'
+}
+
+const STRUCTURED_PREFIX = 'structured-agent-session-'
+
+/** Extract session id from a paneKey. */
+export function sessionFromPaneKey(paneKey: string): string | null {
+  if (!paneKey.startsWith(STRUCTURED_PREFIX)) return null
+  const rest = paneKey.slice(STRUCTURED_PREFIX.length)
+  const colon = rest.indexOf(':')
+  return colon >= 0 ? rest.slice(0, colon) : rest
+}
+
+/** Check if setting child's parent to parent would create a cycle. */
+export function createsCycle(childId: string, parentId: string, getParent: (id: string) => string | null): boolean {
+  let cur: string | null = parentId
+  for (let i = 0; cur && i < 50; i++) {
+    if (cur === childId) return true
+    cur = getParent(cur)
+  }
+  return false
+}
+
+type Built = {
+  id: string
+  paneKey: string
+  address: string | null
+  orcaSessionId: string | null
+  parentPaneKey: string | null
+  hasLivePty: boolean
+  agentType: string
+  state: NodeState
+  stateSince: number | null
+  taskTitle: string | null
+  displayName: string | null
+  prompt: string | null
+  toolName: string | null
+  toolInput: string | null
+  worktreeId: string
+  worktreeLabel: string
+  project: string | null
+  branch: string | null
+  path: string | null
+  isMain: boolean
+  subagents: TreeSubagent[]
+  // Computed during edge resolution
+  parentId: string | null
+  source: EdgeSource
+  role: 'coordinator' | 'agent' | 'child'
+  run: string | null
+  alsoClaimedBy: string[]
+  children: string[]
+}
+
+export function buildTree(input: {
+  worktrees: RawWorktree[]
+  terminals: RawTerminal[]
+  dispatches: RawDispatch[]
+  runs: RunHandles[]
+}): Tree {
+  // Build terminal handle to paneKey map
+  const handleToPane = new Map<string, string>()
+  for (const t of input.terminals) {
+    handleToPane.set(t.handle, `${t.tabId}:${t.leafId}`)
+  }
+
+  // Build all agents from worktrees
+  const agents: Built[] = []
+  const byPaneKey = new Map<string, Built>()
+  const byAddress = new Map<string, Built>()
+  const bySession = new Map<string, Built[]>()
+
+  for (const wt of input.worktrees) {
+    const wtLabel = workspaceLabel(wt)
+    const wtId = wt.worktreeId ?? 'unknown'
+    const project = wt.repo ?? null
+    const branch = wt.branch ?? null
+    const path = wt.path ?? null
+    const isMain = wt.isMainWorktree ?? false
+
+    for (const a of wt.agents ?? []) {
+      // Rule 1: skip agents without paneKey or with hasLivePty === false
+      if (!a.paneKey) continue
+      if (a.hasLivePty === false) continue
+
+      const subagents: TreeSubagent[] = (a.subagents ?? []).map((s) => ({
+        id: s.id,
+        agentType: s.agentType,
+        description: cleanText(masked(s.description)),
+        state: mapState(s.state),
+        startedAt: s.startedAt ?? null,
+      }))
+
+      const built: Built = {
+        id: a.paneKey,
+        paneKey: a.paneKey,
+        address: a.address ?? null,
+        orcaSessionId: a.orcaSessionId ?? null,
+        parentPaneKey: a.parentPaneKey ?? null,
+        hasLivePty: a.hasLivePty ?? true,
+        agentType: a.agentType ?? 'unknown',
+        state: mapState(a.state),
+        stateSince: a.stateStartedAt ?? null,
+        taskTitle: a.taskTitle ?? null,
+        displayName: a.displayName ?? null,
+        prompt: a.prompt ?? null,
+        toolName: a.toolName ?? null,
+        toolInput: a.toolInput ?? null,
+        worktreeId: wtId,
+        worktreeLabel: wtLabel,
+        project,
+        branch,
+        path,
+        isMain,
+        subagents,
+        // Will be set during edge resolution
+        parentId: null,
+        source: 'none',
+        role: 'agent',
+        run: null,
+        alsoClaimedBy: [],
+        children: [],
+      }
+      agents.push(built)
+      byPaneKey.set(built.paneKey, built)
+      if (built.address) byAddress.set(built.address, built)
+      if (built.orcaSessionId) {
+        const list = bySession.get(built.orcaSessionId) ?? []
+        list.push(built)
+        bySession.set(built.orcaSessionId, list)
+      }
+    }
+  }
+
+  // Helper to find agent by paneKey or session
+  const findByPaneKeyOrSession = (key: string): Built | undefined => {
+    const direct = byPaneKey.get(key)
+    if (direct) return direct
+    const sid = sessionFromPaneKey(key)
+    if (sid) {
+      const list = bySession.get(sid)
+      if (list && list.length > 0) return list[0]
+    }
+    return undefined
+  }
+
+  // Helper to find agent by address (term_...) or session id (orca_session_id:<sid>)
+  const findByAddressOrSession = (handle: string): Built | undefined => {
+    if (handle.startsWith('term_')) {
+      return byAddress.get(handle)
+    }
+    if (handle.startsWith('orca_session_id:')) {
+      const sid = handle.slice('orca_session_id:'.length)
+      const list = bySession.get(sid)
+      if (list && list.length > 0) return list[0]
+    }
+    return undefined
+  }
+
+  // Parent getter for cycle detection
+  const getParent = (id: string): string | null => byPaneKey.get(id)?.parentId ?? null
+
+  // Phase 1: Resolve parentPaneKey (source: orca)
+  for (const agent of agents) {
+    if (!agent.parentPaneKey) continue
+    if (agent.parentPaneKey.startsWith('peer:')) continue
+    const parent = findByPaneKeyOrSession(agent.parentPaneKey)
+    if (!parent || parent === agent) continue
+    if (createsCycle(agent.id, parent.id, getParent)) continue
+    agent.parentId = parent.id
+    agent.source = 'orca'
+    agent.role = 'child'
+  }
+
+  // Phase 2: Resolve orchestration worker-list (source: orchestration)
+  for (const d of input.dispatches) {
+    if (!d.coordinatedFrom) continue
+    // Find the worker by agentTerminalHandle or resource.terminalHandle
+    let worker: Built | undefined
+    if (d.agentTerminalHandle) {
+      worker = byAddress.get(d.agentTerminalHandle)
+    }
+    if (!worker && d.resource?.terminalHandle) {
+      worker = byAddress.get(d.resource.terminalHandle)
+    }
+    if (!worker) continue
+    // Skip if already has parent
+    if (worker.parentId) continue
+
+    // Find the coordinator
+    const coordinator = findByAddressOrSession(d.coordinatedFrom)
+    if (!coordinator || coordinator === worker) continue
+    if (createsCycle(worker.id, coordinator.id, getParent)) continue
+
+    worker.parentId = coordinator.id
+    worker.source = 'orchestration'
+  }
+
+  // Phase 3: Resolve craftar runs (source: craftar-run)
+  // Sort runs by name so last one wins for conflicts
+  const sortedRuns = [...input.runs].sort((a, b) => a.run.localeCompare(b.run))
+
+  // Track claims for alsoClaimedBy
+  const claims = new Map<string, { run: string; coordId: string }[]>()
+
+  for (const run of sortedRuns) {
+    // Find coordinator
+    if (!run.coordinator) continue
+    const coordPane = handleToPane.get(run.coordinator)
+    if (!coordPane) continue
+    const coordinator = byPaneKey.get(coordPane)
+    if (!coordinator) continue
+
+    // Set run name on coordinator
+    coordinator.run = run.run
+
+    // Process agent handles
+    for (const handle of run.agents) {
+      const agentPane = handleToPane.get(handle)
+      if (!agentPane) continue
+      const agent = byPaneKey.get(agentPane)
+      if (!agent || agent === coordinator) continue
+
+      // Track claim
+      const existing = claims.get(agent.id) ?? []
+      existing.push({ run: run.run, coordId: coordinator.id })
+      claims.set(agent.id, existing)
+    }
+  }
+
+  // Apply claims: last run wins
+  for (const [agentId, agentClaims] of claims) {
+    const agent = byPaneKey.get(agentId)
+    if (!agent) continue
+    // Skip if already has parent
+    if (agent.parentId) continue
+
+    // Last claim wins (runs were sorted by name)
+    const winner = agentClaims[agentClaims.length - 1]
+    const coordinator = byPaneKey.get(winner.coordId)
+    if (!coordinator || coordinator === agent) continue
+    if (createsCycle(agent.id, coordinator.id, getParent)) continue
+
+    agent.parentId = coordinator.id
+    agent.source = 'craftar-run'
+    agent.run = winner.run
+
+    // Other claims go to alsoClaimedBy
+    agent.alsoClaimedBy = agentClaims
+      .filter((c) => c.run !== winner.run)
+      .map((c) => c.run)
+      .sort()
+  }
+
+  // Phase 4: Set role to coordinator for agents with children from orchestration or craftar-run
+  const childrenMap = new Map<string, string[]>()
+  for (const agent of agents) {
+    if (agent.parentId && (agent.source === 'orchestration' || agent.source === 'craftar-run')) {
+      const list = childrenMap.get(agent.parentId) ?? []
+      list.push(agent.id)
+      childrenMap.set(agent.parentId, list)
+    }
+  }
+  for (const [parentId] of childrenMap) {
+    const parent = byPaneKey.get(parentId)
+    if (parent) parent.role = 'coordinator'
+  }
+
+  // Phase 5: Collect all children and sort them
+  for (const agent of agents) {
+    if (agent.parentId) {
+      const parent = byPaneKey.get(agent.parentId)
+      if (parent) parent.children.push(agent.id)
+    }
+  }
+  // Sort children by state (waiting, working, done) then title
+  for (const agent of agents) {
+    agent.children.sort((a, b) => {
+      const childA = byPaneKey.get(a)
+      const childB = byPaneKey.get(b)
+      if (!childA || !childB) return 0
+      const stateOrder = STATE_ORDER[childA.state] - STATE_ORDER[childB.state]
+      if (stateOrder !== 0) return stateOrder
+      const titleA = cleanText(childA.taskTitle) ?? cleanText(childA.displayName) ?? childA.worktreeLabel
+      const titleB = cleanText(childB.taskTitle) ?? cleanText(childB.displayName) ?? childB.worktreeLabel
+      return titleA.localeCompare(titleB)
+    })
+  }
+
+  // Build TreeAgent records
+  const agentsMap: Record<string, TreeAgent> = {}
+  for (const b of agents) {
+    const title = cleanText(masked(b.taskTitle)) ?? cleanText(masked(b.displayName)) ?? b.worktreeLabel
+    const description = cleanText(masked(b.taskTitle)) ?? (b.prompt ? cleanText(masked(b.prompt.split('\n')[0])) : null)
+
+    // Apply toolInput processing
+    let toolInput: string | null = null
+    if (b.toolInput) {
+      let processed = shortCommand(masked(b.toolInput) ?? '')
+      if (!processed) processed = shortPath(masked(b.toolInput) ?? '')
+      if (processed.length > 240) processed = processed.slice(0, 239) + '…'
+      toolInput = processed || null
+    }
+
+    agentsMap[b.id] = {
+      id: b.id,
+      handle: b.address,
+      role: b.role,
+      agentType: b.agentType,
+      shellLabel: shellLabel(b.agentType),
+      state: b.state,
+      stateSince: b.stateSince,
+      title,
+      description,
+      tool: b.toolName,
+      toolInput,
+      project: b.project,
+      worktreeId: b.worktreeId,
+      worktreeLabel: b.worktreeLabel,
+      parentId: b.parentId,
+      source: b.source,
+      run: b.run,
+      alsoClaimedBy: b.alsoClaimedBy,
+      children: b.children,
+      subagents: b.subagents,
+    }
+  }
+
+  // Build projects and worktrees
+  const projectMap = new Map<string, { worktrees: Map<string, TreeWorktree>; agents: Built[] }>()
+
+  for (const b of agents) {
+    const projectName = b.project ?? b.worktreeLabel
+    let proj = projectMap.get(projectName)
+    if (!proj) {
+      proj = { worktrees: new Map(), agents: [] }
+      projectMap.set(projectName, proj)
+    }
+    proj.agents.push(b)
+
+    let wt = proj.worktrees.get(b.worktreeId)
+    if (!wt) {
+      wt = {
+        id: b.worktreeId,
+        label: b.worktreeLabel,
+        branch: b.branch,
+        path: b.path,
+        isMain: b.isMain,
+        roots: [],
+      }
+      proj.worktrees.set(b.worktreeId, wt)
+    }
+  }
+
+  // Find roots: agents with no parent that belong to this worktree
+  for (const [, proj] of projectMap) {
+    for (const [wtId, wt] of proj.worktrees) {
+      wt.roots = proj.agents
+        .filter((b) => b.worktreeId === wtId && !b.parentId)
+        .map((b) => b.id)
+    }
+  }
+
+  // Build waiting list for each project
+  const projects: TreeProject[] = []
+  for (const [name, proj] of [...projectMap].sort((a, b) => a[0].localeCompare(b[0]))) {
+    // Sort worktrees: main first, then by label
+    const worktrees = [...proj.worktrees.values()].sort((a, b) => {
+      if (a.isMain !== b.isMain) return a.isMain ? -1 : 1
+      return a.label.localeCompare(b.label)
+    })
+
+    // Waiting agents: coordinators first, then by stateSince ascending
+    const waiting = proj.agents
+      .filter((b) => b.state === 'waiting')
+      .sort((a, b) => {
+        const aIsCoord = a.role === 'coordinator' ? 0 : 1
+        const bIsCoord = b.role === 'coordinator' ? 0 : 1
+        if (aIsCoord !== bIsCoord) return aIsCoord - bIsCoord
+        return (a.stateSince ?? Infinity) - (b.stateSince ?? Infinity)
+      })
+      .map((b) => b.id)
+
+    projects.push({ name, worktrees, waiting })
+  }
+
+  return { projects, agents: agentsMap }
+}

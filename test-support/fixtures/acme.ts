@@ -1,5 +1,60 @@
 // Hand written synthetic test data for acme projects.
 
+import type { RawWorktree, RawAgent, RawTerminal } from '../../src/types'
+
+// Builder for raw agents with acme defaults.
+export function agent(over: Partial<RawAgent> = {}): RawAgent {
+  return {
+    paneKey: over.paneKey ?? 'tA:l1',
+    address: over.address ?? 'term_acme1',
+    orcaSessionId: over.orcaSessionId ?? null,
+    parentPaneKey: over.parentPaneKey ?? null,
+    state: over.state ?? 'working',
+    workingMode: over.workingMode ?? null,
+    agentType: over.agentType ?? 'claude',
+    prompt: over.prompt ?? null,
+    taskTitle: over.taskTitle ?? null,
+    displayName: over.displayName ?? null,
+    conversationName: over.conversationName ?? null,
+    lastAssistantMessage: over.lastAssistantMessage ?? null,
+    toolName: over.toolName ?? null,
+    toolInput: over.toolInput ?? null,
+    stateStartedAt: over.stateStartedAt ?? null,
+    updatedAt: over.updatedAt ?? null,
+    hasLivePty: over.hasLivePty ?? true,
+    subagents: over.subagents ?? undefined,
+  }
+}
+
+// Builder for raw worktrees with acme defaults.
+export function worktree(over: Partial<RawWorktree> = {}): RawWorktree {
+  return {
+    worktreeId: over.worktreeId ?? 'wt-main',
+    repo: over.repo ?? 'acme-portal',
+    displayName: over.displayName ?? 'main',
+    branch: over.branch ?? 'main',
+    isMainWorktree: over.isMainWorktree ?? true,
+    path: over.path ?? '/home/acme/acme-portal',
+    bot: over.bot ?? null,
+    botHome: over.botHome ?? undefined,
+    status: over.status ?? null,
+    address: over.address ?? null,
+    agents: over.agents ?? [],
+  }
+}
+
+// Builder for raw terminals (handle, tabId, leafId).
+export function terminal(handle: string, tabId: string, leafId: string): RawTerminal {
+  return {
+    handle,
+    tabId,
+    leafId,
+    worktreeId: 'wt-main',
+    worktreePath: '/home/acme/acme-portal',
+    title: 'Claude Code',
+  }
+}
+
 export const acmeWorktrees = {
   id: 'x',
   ok: true,
