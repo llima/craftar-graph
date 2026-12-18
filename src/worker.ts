@@ -1,14 +1,290 @@
-// Craftar Graph worker: registers commands and handles panel requests.
-import type { OrcaWorkerApi } from 'orca/worker'
+// Ported from Swarm Graph 0.4.0 by purp1le (https://github.com/purp1le/orca-swarm-graph), src/worker.ts, MIT:
+// Copyright (c) 2026 purp1le
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+// documentation files (the "Software"), to deal in the Software without restriction, subject to the conditions of the
+// MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
+// portions of the Software. Full text in LICENSE.
+
+// Craftar Graph worker: builds a snapshot of the tree by reading from Orca and serves it to the side panel.
+// It sends nothing except `terminal switch` on a click. Ported from Swarm Graph, cut to what Craftar Graph needs.
+
+import type { OrcaWorkerApi, Disposable } from 'orca/worker'
+import { homedir } from 'node:os'
+import type { Tree } from './types'
+import { buildTree } from './model'
+import { maskSecrets } from './console'
+import { findOrcaCli } from './orca-cli'
+import {
+  makeCliRunner,
+  readWorktrees,
+  readTerminals,
+  readDispatches,
+  switchTerminal,
+  type CliRunner,
+} from './sources'
+import { readRunHandles, expandHome, nodeRunFs, type RunFs } from './runs'
+
+export const COLLAPSED_KEY = 'collapsed'
+
+export type Snapshot = { tree: Tree; at: number | null; error: string | null }
+
+/** Clamps refresh interval: below 10 becomes 10, above 600 becomes 600, non-number becomes 20. */
+export function clampRefresh(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return 20
+  const rounded = Math.round(v)
+  if (rounded < 10) return 10
+  if (rounded > 600) return 600
+  return rounded
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((r) => {
+    const t = setTimeout(r, ms)
+    ;(t as { unref?: () => void }).unref?.()
+  })
+}
+
+/** Error message shortened and whitespace collapsed. */
+export function shortError(e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e)
+  return m.replace(/\s+/g, ' ').slice(0, 200)
+}
+
+let runnerOverride: CliRunner | null = null
+/** For tests: replace the CLI runner. */
+export function setCliRunnerForTests(r: CliRunner | null): void {
+  runnerOverride = r
+}
+
+let runFsOverride: RunFs | null = null
+/** For tests: replace the filesystem for run handles. */
+export function setRunFsForTests(fs: RunFs | null): void {
+  runFsOverride = fs
+}
+
+let homeOverride: string | null = null
+/** For tests: replace the home directory. */
+export function setHomeForTests(home: string | null): void {
+  homeOverride = home
+}
 
 export default function activate(orca: OrcaWorkerApi): void {
-  orca.commands.register('craftar-graph.open', () => {
-    // Show the panel if the worker API offers it; for now, nothing.
-    return undefined
-  })
+  let disposed = false
+  const disposables: Disposable[] = []
 
-  orca.commands.register('craftar-graph.refresh', () => {
-    // Refresh does nothing yet.
-    return undefined
+  // State
+  let tree: Tree | null = null
+  let treeAt: number | null = null
+  let treeError: string | null = null
+  let refreshing: Promise<void> | null = null
+  let pendingRefresh = false
+  let lastWatch = 0
+  let refreshSeconds = 20
+  let craftarRuns = true
+  let craftarRunsDir = '~/.local/share/craftar/orchestration/runs'
+  let cliPath: string | null = null
+
+  // Timers
+  let eventTimer: ReturnType<typeof setTimeout> | null = null
+  let pollTimer: ReturnType<typeof setTimeout> | null = null
+
+  const getHome = (): string => homeOverride ?? homedir()
+
+  async function loadSettings(): Promise<void> {
+    try {
+      const s = (await orca.settings.get()) as Record<string, unknown>
+      refreshSeconds = clampRefresh(s.refreshSeconds)
+      craftarRuns = s.craftarRuns !== false
+      if (typeof s.craftarRunsDir === 'string' && s.craftarRunsDir.trim()) {
+        craftarRunsDir = s.craftarRunsDir.trim()
+      }
+      cliPath = findOrcaCli(typeof s.orcaCli === 'string' ? s.orcaCli : '', process.env.PATH ?? '')
+    } catch {
+      // Settings unavailable: defaults stand.
+    }
+  }
+
+  const run: CliRunner = async (args, t) => {
+    if (runnerOverride) return runnerOverride(args, t)
+    return makeCliRunner(() => cliPath)(args, t)
+  }
+
+  async function doRefresh(): Promise<void> {
+    await loadSettings()
+    const now = Date.now()
+
+    try {
+      const [worktrees, terminals, dispatches] = await Promise.all([
+        readWorktrees(run),
+        readTerminals(run),
+        readDispatches(run).catch(() => []), // Failed dispatches count as none, not as failure
+      ])
+
+      let runs: Awaited<ReturnType<typeof readRunHandles>> = []
+      if (craftarRuns) {
+        const dir = expandHome(craftarRunsDir, getHome())
+        runs = readRunHandles(dir, runFsOverride ?? nodeRunFs)
+      }
+
+      tree = buildTree({ worktrees, terminals, dispatches, runs })
+      treeAt = now
+      treeError = null
+    } catch (e) {
+      // Keep last tree on error, set error message
+      treeError = maskSecrets(shortError(e))
+    }
+
+    orca.panels.post('graph.changed', {})
+  }
+
+  /** One read at a time: concurrent calls share the in-flight promise, with one more pending at most. */
+  function refresh(): Promise<void> {
+    if (refreshing) {
+      pendingRefresh = true
+      return refreshing
+    }
+
+    refreshing = doRefresh().finally(() => {
+      refreshing = null
+      if (pendingRefresh && !disposed) {
+        pendingRefresh = false
+        void refresh()
+      }
+    })
+
+    return refreshing
+  }
+
+  const isWatching = (): boolean => Date.now() - lastWatch < 2 * refreshSeconds * 1000
+
+  function schedulePoll(): void {
+    if (disposed || !isWatching()) return
+    if (pollTimer) clearTimeout(pollTimer)
+    pollTimer = setTimeout(async () => {
+      pollTimer = null
+      if (!disposed && isWatching()) {
+        await refresh()
+        schedulePoll()
+      }
+    }, refreshSeconds * 1000)
+    ;(pollTimer as { unref?: () => void }).unref?.()
+  }
+
+  // Panel handlers
+  disposables.push(
+    orca.panels.handle('graph.snapshot', async (input: { fresh?: boolean; watching?: boolean } | undefined) => {
+      const inp = input ?? {}
+      if (inp.watching !== false) {
+        lastWatch = Date.now()
+        schedulePoll()
+      }
+
+      if (inp.fresh || !tree) {
+        await refresh()
+      }
+
+      return { tree: tree ?? { projects: [], agents: {} }, at: treeAt, error: treeError } as Snapshot
+    })
+  )
+
+  disposables.push(
+    orca.panels.handle('graph.open', async (input: { id: string }) => {
+      // Find the agent in current tree; never refresh, never re-read tree
+      if (!tree) {
+        return { ok: false, message: 'no tree loaded' }
+      }
+
+      const agent = tree.agents[input.id]
+      if (!agent) {
+        return { ok: false, message: 'agent not found' }
+      }
+
+      if (!agent.handle) {
+        return { ok: false, message: 'agent has no terminal handle' }
+      }
+
+      try {
+        await switchTerminal(run, agent.handle)
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, message: shortError(e) }
+      }
+    })
+  )
+
+  disposables.push(
+    orca.panels.handle('graph.collapsed.get', async () => {
+      try {
+        const stored = await orca.storage.get(COLLAPSED_KEY)
+        if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+          return stored as Record<string, boolean>
+        }
+      } catch {
+        // Storage unavailable: return empty
+      }
+      return {}
+    })
+  )
+
+  disposables.push(
+    orca.panels.handle('graph.collapsed.set', async (input: { sections: Record<string, boolean> }) => {
+      // Keep only string keys of at most 100 chars with boolean values, at most 200 keys
+      const result: Record<string, boolean> = {}
+      let count = 0
+      for (const [key, value] of Object.entries(input.sections)) {
+        if (typeof key !== 'string' || key.length > 100) continue
+        if (typeof value !== 'boolean') continue
+        if (count >= 200) break
+        result[key] = value
+        count++
+      }
+      await orca.storage.set(COLLAPSED_KEY, result)
+      return result
+    })
+  )
+
+  // Event handlers
+  function onEvent(): void {
+    if (disposed) return
+    if (eventTimer) clearTimeout(eventTimer)
+    eventTimer = setTimeout(() => {
+      eventTimer = null
+      void refresh()
+    }, 500)
+    ;(eventTimer as { unref?: () => void }).unref?.()
+  }
+
+  disposables.push(orca.events.on('agent.status.changed', onEvent))
+  disposables.push(orca.events.on('workspace.created', onEvent))
+  disposables.push(orca.events.on('workspace.removed', onEvent))
+
+  // Commands
+  disposables.push(
+    orca.commands.register('craftar-graph.refresh', async () => {
+      await refresh()
+      const count = tree ? Object.keys(tree.agents).length : 0
+      return `refreshed (${count} agents)`
+    })
+  )
+
+  disposables.push(
+    orca.commands.register('craftar-graph.open', () => {
+      orca.log('open: not available yet')
+      return undefined
+    })
+  )
+
+  // Dispose handler
+  disposeHandlers.push(() => {
+    disposed = true
+    if (eventTimer) clearTimeout(eventTimer)
+    if (pollTimer) clearTimeout(pollTimer)
+    for (const d of disposables) d.dispose()
   })
+}
+
+const disposeHandlers: (() => void)[] = []
+
+export function deactivate(): void {
+  while (disposeHandlers.length) disposeHandlers.pop()?.()
 }
