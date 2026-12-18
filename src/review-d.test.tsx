@@ -93,3 +93,29 @@ test('the Today row belongs only to its own selection', async () => {
   await view.settled()
   assert.equal(view.find({ text: /20 days/ }), null, 'another workspace never shows that row')
 })
+
+test('a workspace that leaves the tree never shows another entry\'s row', async () => {
+  let tree = T
+  const h = mockHost({ requests: {
+    'graph.snapshot': () => ({ tree, at: 1, error: null, today: { digest: { since: 1, workers: { working: 1, waiting: 1, done: 0 }, stuck: 0, tokens: { spent: null, partial: false }, tightest: null },
+      entries: [{ kind: 'cleanup', id: 'wt-old', at: 1, title: 'feat/acme-old', line: 'ready to remove', agentId: null, worktreeKey: 'wt:wt-old',
+        row: { name: 'feat/acme-old', idleDays: 20, merge: 'merged', outcome: null } }] } }),
+    'graph.collapsed.get': () => ({}),
+    'graph.collapsed.set': () => ({ ok: true }),
+    'graph.cleanup.scan': () => ({ rows: [], at: 1, error: null }),
+    'graph.open': () => ({ ok: true }),
+  } as never })
+  view = await mount(panel, { host: h })
+  await view.press({ text: /ready to remove/ })
+  await view.settled()
+  await view.selectItem(view.find({ label: 'Agents' })!, 'wt:wt-main')
+  await view.settled()
+  // The selected workspace leaves the tree; another workspace keeps the tree drawn.
+  tree = buildTree({
+    worktrees: [worktree({ worktreeId: 'wt-other', path: '/home/acme/acme-other', agents: [agent({ paneKey: 'tZ:l', address: 'term_z', taskTitle: 'Other acme' })] })],
+    terminals: [terminal('term_z', 'tZ', 'l')], dispatches: [], runs: [],
+  })
+  await view.post('graph.changed', {})
+  await view.settled()
+  assert.equal(view.find({ text: /20 days/ }), null, 'the removed workspace shows nothing of wt-old')
+})
