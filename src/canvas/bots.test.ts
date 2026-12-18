@@ -65,7 +65,7 @@ test('G17: a Bots region on top with one card per listed bot; a bot worktree is 
   assert.equal(botNodes[1].look, 'done')
 })
 
-test('G17: a bot card shows its avatar, or the mockup letter avatar, its chat count, and paused', () => {
+test('G17: a bot card shows its avatar, else its engine mark as the mockup draws it, its chat count, and paused', () => {
   const { tree, extras } = acme()
   const l = layoutCanvas(tree, {}, extras)
   const [desk, night] = l.nodes.filter((n) => n.size === 'bot')
@@ -75,7 +75,7 @@ test('G17: a bot card shows its avatar, or the mockup letter avatar, its chat co
   assert.match(a, /z-bot/)
   const b = cardHtml(night)
   assert.doesNotMatch(b, /<img class="sicon bota"/)
-  assert.match(b, />A</) // letter avatar
+  assert.match(b, /<svg class="sicon"[^>]*aria-label="Codex"/) // no avatar: the engine mark, as the mockup
   assert.match(b, /paused/)
 })
 
