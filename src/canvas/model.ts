@@ -11,6 +11,7 @@ import type { Tree, TreeAgent, TreeSubagent, NodeState } from '../types'
 import type { LogLine } from '../canvas-console'
 import type { Account } from '../accounts'
 import { formatMoney, type Price } from '../price'
+import type { CanvasSnapshot } from '../worker'
 
 export type CanvasCard = {
   id: string
@@ -122,27 +123,9 @@ function tileOf(tile: TileInfo): { w: number; h: number; cols: number[] } {
   return { w: Math.max(cw, SZ.agent[0]) + 2 * PAD, h: ht, cols }
 }
 
-/** Collect all agents in a worktree by following roots and their children recursively */
-function collectWorktreeAgents(wt: { roots: string[] }, tree: Tree): TreeAgent[] {
-  const result: TreeAgent[] = []
-  const visited = new Set<string>()
-
-  function visit(id: string): void {
-    if (visited.has(id)) return
-    visited.add(id)
-    const agent = tree.agents[id]
-    if (!agent) return
-    result.push(agent)
-    for (const childId of agent.children) {
-      visit(childId)
-    }
-  }
-
-  for (const rootId of wt.roots) {
-    visit(rootId)
-  }
-
-  return result
+/** Collect all agents whose worktreeId matches the given worktree id */
+function collectWorktreeAgents(wtId: string, tree: Tree): TreeAgent[] {
+  return Object.values(tree.agents).filter((a) => a.worktreeId === wtId)
 }
 
 export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>): { regions: Region[]; nodes: CanvasNode[]; edges: Edge[]; width: number; height: number } {
@@ -158,7 +141,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>): { reg
     const idleItems: { id: string; branch: string }[] = []
 
     for (const wt of project.worktrees) {
-      const wtAgents = collectWorktreeAgents(wt, tree)
+      const wtAgents = collectWorktreeAgents(wt.id, tree)
       if (wtAgents.length === 0) {
         // No agents: fold into idle
         idleItems.push({ id: wt.id, branch: wt.branch ?? wt.label })
@@ -168,15 +151,15 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>): { reg
       // Find coordinator (first agent with role coordinator)
       const coord = wtAgents.find((a) => a.role === 'coordinator') ?? null
 
-      // Columns: agents that are not coordinators and not children (workers)
+      // Columns: agents that are not the first coordinator and not role 'child'
+      // (a second coordinator is also a column)
       const columns: { agent: TreeAgent; workers: TreeAgent[] }[] = []
       for (const a of wtAgents) {
-        if (a.role === 'coordinator') continue
-        if (a.role === 'child') continue
-        // Workers are role child agents under this agent
-        const workers = a.children
-          .map((id) => tree.agents[id])
-          .filter((c): c is TreeAgent => c != null && c.role === 'child')
+        if (a === coord) continue // skip the first coordinator (it's on top)
+        if (a.role === 'child') continue // child agents are workers, not columns
+        // Workers are role 'child' agents whose parentId is this agent (wherever they are)
+        const workers = Object.values(tree.agents)
+          .filter((c) => c.role === 'child' && c.parentId === a.id)
         columns.push({ agent: a, workers })
       }
 
@@ -304,13 +287,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>): { reg
         })
 
         // Edge from coordinator to agent (run)
-        if (tile.coord) {
-          edges.push({
-            from: tile.coord.id,
-            to: col.agent.id,
-            kind: col.agent.source === 'craftar-run' ? 'run' : 'link',
-          })
-        }
+        // NOTE: edges are now created after all nodes are placed
 
         // Workers below
         const ww = col.workers.length * (SZ.worker[0] + WG) - WG
@@ -334,11 +311,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>): { reg
           })
 
           // Edge from agent to worker (link)
-          edges.push({
-            from: col.agent.id,
-            to: worker.id,
-            kind: worker.source === 'craftar-run' ? 'run' : 'link',
-          })
+          // NOTE: edges are now created after all nodes are placed
         }
 
         ox += colW + GX
@@ -383,6 +356,19 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>): { reg
 
   const width = px > 0 ? px - 80 : 0
   const height = Math.max(...regions.filter((r) => r.kind === 'project').map((r) => r.h), 0)
+
+  // Create edges: one edge per drawn agent whose parentId is drawn
+  const drawnIds = new Set(nodes.map((n) => n.card.id))
+  for (const node of nodes) {
+    const agent = tree.agents[node.card.id]
+    if (agent && agent.parentId && drawnIds.has(agent.parentId)) {
+      edges.push({
+        from: agent.parentId,
+        to: agent.id,
+        kind: agent.source === 'craftar-run' ? 'run' : 'link',
+      })
+    }
+  }
 
   return { regions, nodes, edges, width, height }
 }
@@ -458,4 +444,8 @@ export function headerNumbers(s: {
     totalTokens,
     cost,
   }
+}
+
+export function headerOf(s: CanvasSnapshot): HeaderNumbers {
+  return headerNumbers({ tree: s.tree, tokensToday: s.tokensToday, accounts: s.accounts, cost: s.cost })
 }
