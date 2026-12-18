@@ -78,6 +78,9 @@ export function cleanText(text: string | null | undefined, limit = TEXT_LIMIT): 
 /** Keys, tokens and e-mail addresses never reach a card. */
 const masked = (text: string | null | undefined): string | null => (text ? maskSecrets(String(text)) : null)
 
+/** Caps text at 2000 characters after masking. */
+const cappedMessage = (text: string | null): string | null => (text && text.length > 2000 ? text.slice(0, 2000) : text)
+
 const GENERIC_BRANCHES = new Set(['main', 'master', 'head', 'trunk', 'develop'])
 
 /** Workspace label; for a main branch, adds the project so "main" is not nameless. */
@@ -484,7 +487,7 @@ export function buildTree(input: {
       alsoClaimedBy: b.alsoClaimedBy.map((r) => masked(r) ?? r),
       children: b.children,
       subagents: b.subagents,
-      lastMessage: masked(b.lastAssistantMessage),
+      lastMessage: cappedMessage(masked(b.lastAssistantMessage)),
     }
   }
 
