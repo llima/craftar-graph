@@ -6,7 +6,7 @@ What is ported: the Orca CLI runner and its allow list, the tree model, the mask
 
 What is left out: canvas, cards, feed of agent cards, bots, tasks, renaming, model summary, other machines, every write.
 
-**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` on a click, `plugin open` of its own panel). Outside Orca it reads only the craftar run handles and Antigravity's token counts, described below.
+**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` on a click, `plugin open` of its own panel). Outside Orca it reads only the craftar run handles, Antigravity's token counts, the plan file or folder of `planPath` and the folder size walk of each Cleanup candidate.
 
 ## Capabilities
 
@@ -39,13 +39,13 @@ Files it reads outside Orca, read only:
 
 The actions it can take:
 
-- `terminal switch`: brings a terminal forward when you click it.
+- `terminal switch`: brings a terminal forward from the Open session button or Enter.
 - `plugin open <its own key> --panel tree`: opens the panel, run by the status bar item and the keybinding.
 
 ## Status
 
 In development, coded, not run in Orca.
 
-A Kiro run started without a terminal tab does not appear in Orca's `worktree ps`, so the panel cannot show it.
+Not measured: whether a Kiro run started without a terminal tab appears in Orca's `worktree ps`.
 
 Whether a dispatch made with `orchestration dispatch` to an open tab is listed with `coordinatedFrom` was not measured; craftar runs are linked by their handle files either way.

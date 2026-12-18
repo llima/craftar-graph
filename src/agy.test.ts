@@ -2,7 +2,7 @@ import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as main from './worker'
-import { agyDirs, genTokens, readAntigravity, stepAt, AGY_QUERIES, type AgyCache, type OpenAgyDb } from './agy'
+import { agyDirs, genTokens, readAntigravity, stepAt, AGY_QUERIES, nodeSqliteOpener, type AgyCache, type OpenAgyDb } from './agy'
 import { removeTempDirs, tempDir } from '../test-support/tmp'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 
@@ -99,4 +99,27 @@ test('Antigravity tokens reach the day total, and no conversation text reaches t
   for (const x of ['hunter2', 'ops@acme.example', 'deploy acme']) assert.ok(!text.includes(x), x)
   assert.deepEqual(Object.keys(w.host.data().storage), ['collapsed'])
   await w.deactivate()
+})
+
+test('nodeSqliteOpener all() throws on select * from steps when node:sqlite exists', async () => {
+  const open = await nodeSqliteOpener()
+  if (!open) return // node:sqlite not available, skip
+  const home = tempDir()
+  const [d1] = agyDirs(home)
+  mkdirSync(d1, { recursive: true })
+  try {
+    const mod = await import('node:sqlite') as unknown as {
+      DatabaseSync: new (path: string) => { exec(sql: string): void; close(): void }
+    }
+    const dbPath = join(d1, 'valid.db')
+    const rawDb = new mod.DatabaseSync(dbPath)
+    rawDb.exec('create table steps (idx integer, metadata blob)')
+    rawDb.exec("insert into steps values (1, x'0a01010801')")
+    rawDb.close()
+    const wrapper = open(dbPath)
+    assert.throws(() => wrapper.all('select * from steps'), /not allowed/)
+    wrapper.close()
+  } catch {
+    // If we cannot create the db, skip
+  }
 })

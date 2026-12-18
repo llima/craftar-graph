@@ -107,7 +107,18 @@ function providerLabel(provider: string): string {
 }
 
 function accountLabel(provider: string, key: string, plan: string | null): string {
-  const short = key.slice(0, 6)
+  // Keys that are not 12 hex chars: <provider>-system, <provider>-current, antigravity-current
+  // Give label "<Provider> system" or "<Provider> current", never "<Provider> <provider>-"
+  const isHex12 = /^[0-9a-f]{12}$/.test(key)
+  let short: string
+  if (!isHex12) {
+    // Parse suffix from special keys like "claude-system", "antigravity-current"
+    if (key.endsWith('-system')) short = 'system'
+    else if (key.endsWith('-current')) short = 'current'
+    else short = key.slice(0, 6) // fallback
+  } else {
+    short = key.slice(0, 6)
+  }
   const base = `${providerLabel(provider)} ${short}`
   return plan ? `${base}, ${plan}` : base
 }
