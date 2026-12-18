@@ -78,13 +78,13 @@ Measured on a live Orca (2026-12-18): a worker of a local `orchestration dispatc
 
 Open the Canvas from Orca's `+` menu or the command palette ("Craftar Graph Canvas"). The untitled tab is never saved by the plugin; nothing is written to the workspace.
 
-The header numbers show working and waiting agent counts, tokens today, and the busiest account window. The console lines on each card come from `agent read`, masked and kept in memory only, read only while a Canvas is open (8 sessions a pass, 3 at once, not again within 25 s).
+The header numbers show working and waiting agent counts, tokens today, and the busiest account window. The console lines on each card come from `agent read`, masked and kept in memory only, read only while a Canvas is open, on a 15 s pass (8 sessions a pass, 3 at once, not again within 25 s). The Canvas counts as open until 20 s after its last request; it asks every 5 s.
 
 Tasks shows each agent's progress when it has a `progress N%` mark in its last message. The Feed shows agents waiting for you and those marked stuck, the digest from Today's memory, and the Today entries; no option buttons.
 
-The four nav buttons (Direction, Accounts, Cleanup, Tokens) are shown but do nothing on click; each opens its section in the Craftar Graph panel (Mod+Alt+G).
+The four nav buttons (Direction, Accounts, Cleanup, Tokens) are shown but do nothing on click; their sections are in the Craftar Graph panel (Mod+Alt+G).
 
-Canvas reads while open:
+Canvas reads while open, `repo list` and `bot list` at most once each per `refreshSeconds`:
 
 - `repo list`: displayName, badgeColor and repoIcon only; path, hooks, remote and git user never leave.
 - `bot list`: id, name, agent, paused and chats only.
