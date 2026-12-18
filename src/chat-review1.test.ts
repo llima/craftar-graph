@@ -101,3 +101,16 @@ test('G14: a new agent session under the same terminal marks the drawer moved', 
   await tick()
   assert.deepEqual(requests.map((r) => r[0]), ['graph.chat.read'])
 })
+
+test('G14: the drawer names the session it was opened on in each read and send', async () => {
+  const { c, requests } = rig()
+  c.open({ ...term, session: 'sa' })
+  await tick()
+  c.input('Hello acme')
+  c.send()
+  await tick()
+  assert.deepEqual(requests, [
+    ['graph.chat.read', { id: 'tA:l', session: 'sa' }],
+    ['graph.chat.send', { id: 'tA:l', text: 'Hello acme', shown: 'term_a', shownSession: 'sa' }],
+  ])
+})

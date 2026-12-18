@@ -232,7 +232,7 @@ export function createDrawer(
 
     // Send button disabled state
     const reason = checkSendText(state.text)
-    sendBtn.disabled = reason !== null || state.inFlight
+    sendBtn.disabled = reason !== null || state.inFlight || state.moved === true
 
     // Error
     errDiv.textContent = state.error ?? ''

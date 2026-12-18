@@ -56,7 +56,8 @@ export function createDrawerController(deps: Deps): {
 
   function doRead(cardId: string): void {
     readingCardId = cardId
-    request('graph.chat.read', { id: cardId })
+    const session = state.card?.id === cardId ? state.card.session : undefined
+    request('graph.chat.read', { id: cardId, ...(session !== undefined ? { session } : {}) })
       .then((r) => {
         const res = r as { ok: boolean; at?: number | null; messages?: ConvMessage[]; message?: string }
         // Ignore if the card changed while reading
@@ -188,7 +189,13 @@ export function createDrawerController(deps: Deps): {
       emit()
 
       const shown = state.card.handle
-      request('graph.chat.send', { id: cardId, text, ...(typeof shown === 'string' ? { shown } : {}) })
+      const shownSession = state.card.session
+      request('graph.chat.send', {
+        id: cardId,
+        text,
+        ...(typeof shown === 'string' ? { shown } : {}),
+        ...(shownSession !== undefined ? { shownSession } : {}),
+      })
         .then((r) => {
           const res = r as { ok: boolean; message?: string }
           if (res.ok) {
