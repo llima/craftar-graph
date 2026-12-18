@@ -656,6 +656,11 @@ export default function activate(orca: OrcaWorkerApi): void {
         return { ok: false, message: t('cg.worker.agentNotFound') }
       }
 
+      // A chat's address must hold the session the drawer reads, or the text could reach another one
+      if (isChat && handle !== `orca_session_id:${agent.orcaSessionId ?? ''}`) {
+        return { ok: false, message: t('cg.chat.moved') }
+      }
+
       // A terminal agent whose agentType is empty or unknown is not recognized
       if (isTerminal && isUnknownEngine(agent.agentType)) {
         return { ok: false, message: t('cg.chat.notRecognized') }
