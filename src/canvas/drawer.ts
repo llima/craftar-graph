@@ -8,7 +8,7 @@
 // The chat drawer of the approved Canvas mockup (2026-12-18), spec 64 G14. DOM through textContent only.
 
 import { createDrawerController, type DrawerState } from './drawer-controller'
-import { headerOf, composeOf, readAtLabel, drawerActions } from '../chat'
+import { headerOf, composeOf, readAtLabel, drawerActions, convKey } from '../chat'
 import { checkSendText } from '../send-text'
 import { cardOf, type CanvasCard } from './model'
 import type { CanvasSnapshot } from '../canvas-types'
@@ -146,43 +146,11 @@ export function createDrawer(
     controller.send()
   })
 
-  function render(state: DrawerState): void {
-    // Show/hide
-    if (state.open) {
-      aside.style.top = `${Math.max(0, topOf())}px`
-      aside.classList.add('show')
-    } else {
-      aside.classList.remove('show')
-    }
+  // What the conversation box last showed
+  let shownKey = ''
+  let shownCardId: string | null = null
 
-    // Card-based class
-    if (state.card?.kind === 'chat') {
-      aside.classList.add('is-chat')
-    } else {
-      aside.classList.remove('is-chat')
-    }
-
-    // Header
-    if (state.card) {
-      const h = headerOf(state.card)
-      sicon.textContent = h.engine.charAt(0).toUpperCase()
-      nameB.textContent = h.name
-      // The mockup's state classes: waiting reads as needs
-      stb.className = `stb ${state.card.state === 'waiting' ? 'needs' : state.card.state}`
-      // Update the text node after the dot
-      stbText.textContent = ' ' + h.state
-      wtl.textContent = h.where
-
-      // Open in Orca visibility
-      const info = composeOf(state.card.kind)
-      const can = drawerActions(state.card)
-      openInOrcaBtn.style.display = can.openInOrca ? '' : 'none'
-      compose.style.display = can.send ? '' : 'none'
-      textarea.placeholder = info.placeholder
-      hint.textContent = info.hint
-    }
-
-    // Conversation
+  function drawConversation(state: DrawerState): void {
     conv.textContent = ''
     for (const item of state.items) {
       if (item.kind === 'message') {
@@ -220,6 +188,62 @@ export function createDrawer(
       timeEl.textContent = `${hh}:${mm}`
       sentDiv.appendChild(timeEl)
       conv.appendChild(sentDiv)
+    }
+  }
+
+  function render(state: DrawerState): void {
+    // Show/hide
+    if (state.open) {
+      aside.style.top = `${Math.max(0, topOf())}px`
+      aside.classList.add('show')
+    } else {
+      aside.classList.remove('show')
+    }
+
+    // Card-based class
+    if (state.card?.kind === 'chat') {
+      aside.classList.add('is-chat')
+    } else {
+      aside.classList.remove('is-chat')
+    }
+
+    // Header
+    if (state.card) {
+      const h = headerOf(state.card)
+      sicon.textContent = h.engine.charAt(0).toUpperCase()
+      nameB.textContent = h.name
+      // The mockup's state classes: waiting reads as needs
+      stb.className = `stb ${state.card.state === 'waiting' ? 'needs' : state.card.state}`
+      // Update the text node after the dot
+      stbText.textContent = ' ' + h.state
+      wtl.textContent = h.where
+
+      // Open in Orca visibility
+      const info = composeOf(state.card.kind)
+      const can = drawerActions(state.card)
+      openInOrcaBtn.style.display = can.openInOrca ? '' : 'none'
+      compose.style.display = can.send ? '' : 'none'
+      textarea.placeholder = info.placeholder
+      hint.textContent = info.hint
+    }
+
+    // Conversation: redrawn only when what it shows changed, keeping the scroll and the open tool groups
+    const key = convKey(state)
+    if (key !== shownKey) {
+      const sameCard = shownCardId !== null && shownCardId === (state.card?.id ?? null)
+      const atBottom = conv.scrollHeight - conv.scrollTop - conv.clientHeight < 8
+      const scrollTop = conv.scrollTop
+      const openGroups = new Set<number>()
+      conv.querySelectorAll('details.tools').forEach((d, i) => { if ((d as HTMLDetailsElement).open) openGroups.add(i) })
+      drawConversation(state)
+      if (sameCard) {
+        conv.querySelectorAll('details.tools').forEach((d, i) => { if (openGroups.has(i)) (d as HTMLDetailsElement).open = true })
+        conv.scrollTop = atBottom ? conv.scrollHeight : scrollTop
+      } else {
+        conv.scrollTop = conv.scrollHeight
+      }
+      shownKey = key
+      shownCardId = state.card?.id ?? null
     }
 
     // Read time

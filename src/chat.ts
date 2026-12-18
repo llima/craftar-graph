@@ -143,3 +143,12 @@ export function readAtLabel(at: number | null): string {
   const mm = String(d.getMinutes()).padStart(2, '0')
   return `Read at ${hh}:${mm}`
 }
+
+/**
+ * What the drawer's conversation shows, as one key: the card, the items, the sent echoes and the read time. The drawer
+ * redraws the conversation only when it changes, so a keystroke or a header refresh keeps the scroll and the open
+ * tool groups.
+ */
+export function convKey(s: { card: { id: string } | null; items: ChatItem[]; sent: { text: string; at: number }[]; at: number | null }): string {
+  return JSON.stringify([s.card?.id ?? null, s.items, s.sent, s.at])
+}
