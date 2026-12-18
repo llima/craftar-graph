@@ -177,3 +177,19 @@ test('a dispatched worker linked by parentPaneKey is marked Orca orchestration a
   assert.equal(t.agents['tC:l1'].role, 'coordinator')
   assert.deepEqual([...t.agents['tC:l1'].children].sort(), ['tR:l1', 'tW:l1'])
 })
+
+test('a parentPaneKey child stays Orca when worker-list does not name it, or names it with coordinatedFrom', () => {
+  const t = buildTree({ ...empty, worktrees: [worktree({ agents: [
+    agent({ paneKey: 'tC:l1', address: 'term_coord' }),
+    agent({ paneKey: 'tN:l1', address: 'term_none', parentPaneKey: 'tC:l1' }),
+    agent({ paneKey: 'tQ:l1', address: 'term_peer', parentPaneKey: 'tC:l1' }),
+  ] })], dispatches: [
+    { dispatchId: 'd1', taskId: 'task_1', runId: 'run_1', agentTerminalHandle: 'term_peer', coordinatedFrom: 'acme-peer', resource: null },
+  ] })
+  for (const id of ['tN:l1', 'tQ:l1']) {
+    assert.equal(t.agents[id].parentId, 'tC:l1')
+    assert.equal(sourceLabel(t.agents[id].source), 'Orca')
+    assert.equal(t.agents[id].role, 'child')
+  }
+  assert.equal(t.agents['tC:l1'].role, 'agent')
+})
