@@ -29,6 +29,7 @@ import type { Digest, TodayEntry } from './today'
 import { digestLine } from './today'
 import { CLEANUP_KEEP_TEXT, CLEANUP_MERGE_TEXT } from './cleanup'
 import { viewItems, openTarget, details, type ViewFilter } from './view'
+import { maskSecrets } from './console'
 
 type Snapshot = {
   tree: TreeModel
@@ -64,9 +65,9 @@ async function loadSnapshot(): Promise<void> {
     set(snapshotAtom, {
       tree: { projects: [], agents: {} },
       at: null,
-      error: e instanceof Error ? e.message : String(e),
+      error: maskSecrets(e instanceof Error ? e.message : String(e)),
       direction: { path: '', plans: [], error: null },
-      cost: { workspaces: [], tasks: [], price: null, money: {}, error: null },
+      cost: { workspaces: [], tasks: [], price: null, money: {}, note: null, error: null },
       tokensToday: { total: null, since: null },
     })
   }
@@ -103,7 +104,7 @@ async function loadCleanup(): Promise<void> {
     const scan = (await plugin.request('graph.cleanup.scan', {})) as CleanupScan
     set(cleanupAtom, scan)
   } catch (e) {
-    set(cleanupAtom, { rows: [], at: null, error: e instanceof Error ? e.message : String(e) })
+    set(cleanupAtom, { rows: [], at: null, error: maskSecrets(e instanceof Error ? e.message : String(e)) })
   } finally {
     set(cleanupLoadingAtom, false)
   }
@@ -305,14 +306,13 @@ function formatResetTime(resetsAt: number | null, now: number): string {
   if (!resetsAt) return ''
   const ms = resetsAt - now
   if (ms <= 0) return 'now'
+  const d = new Date(resetsAt)
   const h = Math.floor(ms / 3600_000)
-  const m = Math.floor((ms % 3600_000) / 60_000)
   if (h < 24) {
-    const hours = String(Math.floor(resetsAt / 3600_000) % 24).padStart(2, '0')
-    const mins = String(Math.floor(resetsAt / 60_000) % 60).padStart(2, '0')
+    const hours = String(d.getHours()).padStart(2, '0')
+    const mins = String(d.getMinutes()).padStart(2, '0')
     return `${hours}:${mins}`
   }
-  const d = new Date(resetsAt)
   return `${d.getMonth() + 1}/${d.getDate()}`
 }
 

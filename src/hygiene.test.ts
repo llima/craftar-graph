@@ -5,7 +5,7 @@ import { join, relative } from 'node:path'
 
 const ROOT = join(import.meta.dirname, '..')
 // Files ported from Swarm Graph: each keeps purp1le's notice. Later slices add to this list.
-const PORTED = ['src/sources.ts', 'src/console.ts', 'src/model.ts', 'src/worker.ts', 'src/plan.ts', 'src/tokens.ts', 'src/cost.ts', 'src/price.ts', 'src/direction.ts', 'src/accounts.ts', 'src/forecast.ts', 'src/git.ts', 'src/cleanup.ts', 'src/stuck.ts', 'src/agy.ts', 'src/today.ts']
+const PORTED = ['src/sources.ts', 'src/console.ts', 'src/model.ts', 'src/worker.ts', 'src/plan.ts', 'src/tokens.ts', 'src/cost.ts', 'src/price.ts', 'src/direction.ts', 'src/accounts.ts', 'src/forecast.ts', 'src/git.ts', 'src/cleanup.ts', 'src/stuck.ts', 'src/agy.ts', 'src/today.ts', 'src/types.ts']
 
 function files(dir: string): string[] {
   const out: string[] = []

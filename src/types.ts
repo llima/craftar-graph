@@ -1,3 +1,10 @@
+// Ported from Swarm Graph 0.4.0 by purp1le (https://github.com/purp1le/orca-swarm-graph), src/model.ts (types), MIT:
+// Copyright (c) 2026 purp1le
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+// documentation files (the "Software"), to deal in the Software without restriction, subject to the conditions of the
+// MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
+// portions of the Software. Full text in LICENSE.
+
 // Types for raw data from Orca CLI responses.
 
 /** Subagent from `orca worktree ps --json`. */

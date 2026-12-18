@@ -72,6 +72,6 @@ export function readDirection(path: string): Direction {
       error: plans.length === 0 ? 'No goal or items found in the plan' : null,
     }
   } catch (e) {
-    return { path: maskedPath, plans: [], error: `Failed to read the plan: ${(e as Error).message}` }
+    return { path: maskedPath, plans: [], error: 'The plan file could not be read' }
   }
 }

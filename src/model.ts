@@ -297,8 +297,8 @@ export function buildTree(input: {
   }
 
   // Phase 3: Resolve craftar runs (source: craftar-run)
-  // Sort runs by name so last one wins for conflicts
-  const sortedRuns = [...input.runs].sort((a, b) => a.run.localeCompare(b.run))
+  // Sort runs by name (code point order) so last one wins for conflicts
+  const sortedRuns = [...input.runs].sort((a, b) => a.run < b.run ? -1 : a.run > b.run ? 1 : 0)
 
   // Track claims for alsoClaimedBy
   const claims = new Map<string, { run: string; coordId: string }[]>()
@@ -416,16 +416,16 @@ export function buildTree(input: {
       stuck: null,
       title,
       description,
-      tool: b.toolName,
+      tool: masked(b.toolName),
       toolInput,
-      project: b.project,
+      project: masked(b.project),
       worktreeId: b.worktreeId,
       worktreeSelector: b.worktreeSelector,
       worktreeLabel: masked(b.worktreeLabel) ?? b.worktreeLabel,
       parentId: b.parentId,
       source: b.source,
-      run: b.run,
-      alsoClaimedBy: b.alsoClaimedBy,
+      run: masked(b.run),
+      alsoClaimedBy: b.alsoClaimedBy.map((r) => masked(r) ?? r),
       children: b.children,
       subagents: b.subagents,
     }
@@ -435,7 +435,7 @@ export function buildTree(input: {
   const projectMap = new Map<string, { worktrees: Map<string, TreeWorktree>; agents: Built[] }>()
 
   for (const b of agents) {
-    const projectName = b.project ?? (masked(b.worktreeLabel) ?? b.worktreeLabel)
+    const projectName = masked(b.project) ?? (masked(b.worktreeLabel) ?? b.worktreeLabel)
     let proj = projectMap.get(projectName)
     if (!proj) {
       proj = { worktrees: new Map(), agents: [] }
@@ -487,7 +487,7 @@ export function buildTree(input: {
       })
       .map((b) => b.id)
 
-    projects.push({ name, worktrees, waiting })
+    projects.push({ name: masked(name) ?? name, worktrees, waiting })
   }
 
   return { projects, agents: agentsMap }
