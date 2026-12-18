@@ -11,6 +11,7 @@ import type { OrcaFrameApi } from 'orca/frame'
 import type { CanvasSnapshot } from '../canvas-types'
 import { layoutCanvas, headerOf, cardOf, type Edge } from './model'
 import { esc, regionHtml, cardHtml, kpisHtml, mstripHtml } from './render'
+import { canvasErrorText } from './app-text'
 import { createDrawer, type Drawer } from './drawer'
 import { LEGEND_HTML, BAR } from './icons'
 import { taskRows, tasksHtml, feedCards, feedHtml } from './views'
@@ -227,10 +228,10 @@ export function startApp(orca: OrcaFrameApi): void {
   async function refresh(fresh: boolean): Promise<void> {
     try {
       const s = await orca.plugin.request('graph.canvas', { fresh }) as CanvasSnapshot
-      sayError(s.error ? `Could not read Orca: ${s.error}` : null)
+      sayError(canvasErrorText(s.error))
       renderSnapshot(s)
     } catch (e) {
-      sayError(`Could not read Orca: ${e instanceof Error ? e.message : String(e)}`)
+      sayError(canvasErrorText(e))
     }
   }
 
@@ -253,7 +254,7 @@ export function startApp(orca: OrcaFrameApi): void {
     legendBtn.setAttribute('aria-expanded', String(on))
   }
 
-  // Nav buttons: disabled in the Canvas, they work from the panel only
+  // Nav buttons: inert in the Canvas (spec 64 §7.3); their sections are in the panel
   const navDirection = $('navDirection') as HTMLButtonElement
   const navAccounts = $('navAccounts') as HTMLButtonElement
   const navCleanup = $('navCleanup') as HTMLButtonElement
