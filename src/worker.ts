@@ -656,9 +656,9 @@ export default function activate(orca: OrcaWorkerApi): void {
         return { ok: false, message: t('cg.chat.notRecognized') }
       }
 
-      // The drawer names the session it shows; a card whose agent moved to another session sends nothing.
+      // The drawer names the session it shows; a send that names none, or another than the tree's, sends nothing.
       // The target is still the tree's, never the input's.
-      if (inp.shown !== undefined && inp.shown !== handle) {
+      if (inp.shown !== handle) {
         return { ok: false, message: t('cg.chat.moved') }
       }
 

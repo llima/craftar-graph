@@ -45,7 +45,7 @@ async function ready() {
 test('criterion 23: a terminal agent gets terminal send with --enter, once, and nothing is stored', async () => {
   const w = await ready()
   const before = JSON.stringify(w.host.data().storage)
-  const r = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT })) as { ok: boolean }
+  const r = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT, shown: 'term_a' })) as { ok: boolean }
   assert.equal(r.ok, true)
   assert.deepEqual(calls, [['terminal', 'send', '--terminal', 'term_a', '--text', TEXT, '--enter']])
   assert.equal(JSON.stringify(w.host.data().storage), before)
@@ -57,7 +57,7 @@ test('criterion 23: a terminal agent gets terminal send with --enter, once, and 
 
 test('criterion 23: a chat gets agent send with its own session, once', async () => {
   const w = await ready()
-  const r = (await w.request('graph.chat.send', { id: 'structured-agent-session-s1:x', text: 'Hello acme chat' })) as { ok: boolean }
+  const r = (await w.request('graph.chat.send', { id: 'structured-agent-session-s1:x', text: 'Hello acme chat', shown: 'orca_session_id:s1' })) as { ok: boolean }
   assert.equal(r.ok, true)
   assert.deepEqual(calls, [['agent', 'send', '--id', 'orca_session_id:s1', '--text', 'Hello acme chat']])
   await w.deactivate()
@@ -74,7 +74,7 @@ test('criterion 23: no send on a refresh, a snapshot or an open', async () => {
 
 test('criterion 23: the session comes from the tree, never from the input', async () => {
   const w = await ready()
-  await w.request('graph.chat.send', { id: 'tA:l', text: TEXT, handle: 'term_u', session: 'orca_session_id:zz', terminal: 'term_zz' })
+  await w.request('graph.chat.send', { id: 'tA:l', text: TEXT, shown: 'term_a', handle: 'term_u', session: 'orca_session_id:zz', terminal: 'term_zz' })
   assert.deepEqual(sends(), [['terminal', 'send', '--terminal', 'term_a', '--text', TEXT, '--enter']])
   await w.deactivate()
 })
@@ -100,7 +100,7 @@ test('criterion 23: a refused text sends nothing and says why', async () => {
     [42, 'Type a message first.'],
   ]
   for (const [text, message] of cases) {
-    const r = (await w.request('graph.chat.send', { id: 'tA:l', text } as never)) as { ok: boolean; message?: string }
+    const r = (await w.request('graph.chat.send', { id: 'tA:l', text, shown: 'term_a' } as never)) as { ok: boolean; message?: string }
     assert.equal(r.ok, false)
     assert.equal(r.message, message)
   }
@@ -110,7 +110,7 @@ test('criterion 23: a refused text sends nothing and says why', async () => {
 
 test('G14: a terminal Orca does not see as a running agent gets no send', async () => {
   const w = await ready()
-  const r = (await w.request('graph.chat.send', { id: 'tU:l', text: TEXT })) as { ok: boolean; message?: string }
+  const r = (await w.request('graph.chat.send', { id: 'tU:l', text: TEXT, shown: 'term_u' })) as { ok: boolean; message?: string }
   assert.equal(r.ok, false)
   assert.equal(r.message, 'Orca does not see a running agent in this terminal. Use Open in Orca.')
   assert.deepEqual(sends(), [])
@@ -120,7 +120,7 @@ test('G14: a terminal Orca does not see as a running agent gets no send', async 
 test('G14: a failed send is not retried and its error never comes back with the text', async () => {
   const w = await ready()
   failSend = new Error(`agent_unknown: could not deliver "${TEXT}"`)
-  const r = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT })) as { ok: boolean; message?: string }
+  const r = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT, shown: 'term_a' })) as { ok: boolean; message?: string }
   assert.equal(r.ok, false)
   assert.equal(r.message, 'Not confirmed. Check the session in Orca before sending again.')
   assert.equal(sends().length, 1)
@@ -132,16 +132,16 @@ test('G14: one send in flight per session', async () => {
   const w = await ready()
   let release!: () => void
   hold = new Promise<void>((r) => { release = r })
-  const first = w.request('graph.chat.send', { id: 'tA:l', text: TEXT })
+  const first = w.request('graph.chat.send', { id: 'tA:l', text: TEXT, shown: 'term_a' })
   await new Promise((r) => setTimeout(r, 20))
-  const second = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT })) as { ok: boolean; message?: string }
+  const second = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT, shown: 'term_a' })) as { ok: boolean; message?: string }
   assert.equal(second.ok, false)
   assert.equal(second.message, 'A message to this session is still being sent.')
   release()
   assert.equal(((await first) as { ok: boolean }).ok, true)
   assert.equal(sends().length, 1)
   hold = null
-  const third = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT })) as { ok: boolean }
+  const third = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT, shown: 'term_a' })) as { ok: boolean }
   assert.equal(third.ok, true, 'the lock is released')
   assert.equal(sends().length, 2)
   await w.deactivate()

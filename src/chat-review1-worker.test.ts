@@ -10,7 +10,7 @@ main.setCliRunnerForTests(async (args) => {
   calls.push(args)
   const key = `${args[0]} ${args[1]}`
   if (key === 'worktree ps') return { worktrees: [worktree({ agents: [
-    agent({ paneKey: 'tA:l', address: 'term_a', taskTitle: 'Build acme' }),
+    agent({ paneKey: 'tA:l', address: 'term_a', orcaSessionId: 'sa', taskTitle: 'Build acme' }),
     agent({ paneKey: 'tE:l', address: 'term_e', taskTitle: 'Empty type acme', agentType: '' }),
     agent({ paneKey: 'tK:l', address: 'term_k', taskTitle: 'Capital type acme', agentType: 'Unknown' }),
   ] })] }
@@ -20,7 +20,7 @@ main.setCliRunnerForTests(async (args) => {
   if (key === 'agent send' || key === 'terminal send') return { accepted: true }
   throw new Error(`unexpected ${key}`)
 })
-afterEach(async () => { calls.length = 0; await removeTempDirs() })
+afterEach(async () => { calls.length = 0; main.setConversationSourceForTests(null); await removeTempDirs() })
 
 function host() {
   return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: '', refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } })
@@ -55,5 +55,27 @@ test('G14: a send whose shown session is no longer the card\'s sends nothing; th
   const same = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT, shown: 'term_a' })) as { ok: boolean }
   assert.equal(same.ok, true)
   assert.deepEqual(sends(), [['terminal', 'send', '--terminal', 'term_a', '--text', TEXT, '--enter']])
+  await w.deactivate()
+})
+
+test('G14: a send that does not name the session the drawer shows sends nothing', async () => {
+  const w = await ready()
+  const r = (await w.request('graph.chat.send', { id: 'tA:l', text: TEXT })) as { ok: boolean }
+  assert.equal(r.ok, false)
+  assert.deepEqual(sends(), [])
+  await w.deactivate()
+})
+
+test('G14 §9: a tool state reaches the drawer masked', async () => {
+  main.setConversationSourceForTests({
+    conversationOf: () => ({ at: 1, messages: [{ role: 'tool', name: 'Bash', text: '', state: 'failed token=abcd1234efgh5678ijkl for ops@acme.example' }] }),
+    prioritize: () => {},
+  })
+  const w = await ready()
+  const r = (await w.request('graph.chat.read', { id: 'tA:l' })) as { ok: boolean; messages: { state?: string }[] }
+  assert.equal(r.ok, true)
+  assert.ok(r.messages[0].state, 'the state is kept')
+  assert.ok(!r.messages[0].state?.includes('abcd1234efgh5678ijkl'), 'the token is masked')
+  assert.ok(!r.messages[0].state?.includes('ops@acme.example'), 'the address is masked')
   await w.deactivate()
 })
