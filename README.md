@@ -14,13 +14,14 @@ What is left out: canvas, cards, feed of agent cards, bots, tasks, renaming, mod
 orca-ide plugin install llima/craftar-graph
 ```
 
-On Windows and macOS the CLI is `orca`. Orca installs it as `llima.craftar-graph` from the repository's `v<version>` tags and asks
-you to approve its access first.
+You need Orca 1.4.312 or later. On Windows and macOS the CLI is `orca`. Orca installs it as `llima.craftar-graph` and asks you to
+approve its access first. It installs from the repository's `v<version>` tags; while the repository has none, it takes the default
+branch.
 
 ## Releases
 
 A `v<version>` tag is a release. `.github/workflows/release.yml` makes it after `ci` passes on `main` with a version not yet
-tagged, and only once the repository's owner approves the run in the protected `orca-release` environment; with no such
+tagged, and only once the repository's owner approves the run in the `orca-release` environment, which the owner sets up with a required reviewer and `main` only; with no such
 environment, or one that requires no reviewer, it releases nothing. A tag by hand or a catalog entry is the owner's decision.
 
 ## Capabilities
@@ -61,7 +62,7 @@ The actions it can take:
 
 ## Status
 
-0.1.0 merged and run in the owner's Orca; not tagged.
+0.1.0 merged; installed in the owner's Orca on 2026-12-18. Not yet run on a synthetic `acme` workspace in Orca.
 
 Not measured: whether a Kiro run started without a terminal tab appears in Orca's `worktree ps`.
 
