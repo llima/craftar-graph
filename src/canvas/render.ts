@@ -94,14 +94,10 @@ export function cardHtml(node: CanvasNode): string {
 
   const logHtml = node.log.map(lineHtml).join('')
 
-  // Icon: avatar for bots, or for bots without avatar a letter avatar, else engine icon
+  // Icon: avatar for bots, else engine icon (the mockup has no letter avatar)
   let iconHtml: string
   if (node.avatar) {
     iconHtml = `<img class="sicon bota" src="${esc(node.avatar)}" alt="" title="${esc(c.name)}">`
-  } else if (node.size === 'bot') {
-    // Letter avatar for bots without avatar
-    const letter = c.name.charAt(0).toUpperCase()
-    iconHtml = `<span class="sicon bota letters">${esc(letter)}</span>`
   } else {
     iconHtml = icon(c.engine)
   }
