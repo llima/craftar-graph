@@ -131,6 +131,7 @@ export const STRINGS: Record<string, string> = {
   'cg.cleanup.idleDays': 'idle {d} days',
   'cg.cleanup.detail.workspace': 'Workspace',
   'cg.cleanup.detail.idle': 'Idle',
+  'cg.cleanup.detail.days': '{n} days',
   'cg.cleanup.detail.merge': 'Merge',
   'cg.cleanup.detail.outcome': 'Outcome',
 

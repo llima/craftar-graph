@@ -512,7 +512,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     orca.commands.register('craftar-graph.refresh', async () => {
       await refresh()
       const count = tree ? Object.keys(tree.agents).length : 0
-      return `refreshed (${count} agents)`
+      return t('cg.worker.refreshed', { n: count })
     })
   )
 

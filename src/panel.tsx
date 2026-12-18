@@ -655,7 +655,7 @@ export default function Panel() {
         const days = row.lastActive ? Math.floor((now - row.lastActive) / 86400_000) : null
         detailItems = [
           { label: t('cg.cleanup.detail.workspace'), value: row.name },
-          { label: t('cg.cleanup.detail.idle'), value: days !== null ? `${days} days` : t('ab.unknown') },
+          { label: t('cg.cleanup.detail.idle'), value: days !== null ? t('cg.cleanup.detail.days', { n: days }) : t('ab.unknown') },
         ]
         if (row.merge) {
           detailItems.push({ label: t('cg.cleanup.detail.merge'), value: t(`cg.cleanup.merge.${row.merge}`) })

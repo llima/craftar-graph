@@ -90,6 +90,32 @@ test('no shown sentence outside the dictionary in the modules that build panel t
       for (const m of code.matchAll(/`([A-Z][a-z]+ [^`$]*)/g)) {
         if (!NAMES.test(m[1].split(' ')[0])) bad.push(`${f}:${i + 1}: ${m[1]}`)
       }
+      // Template literals with lowercase words (3+ letters) outside ${...}, unless code-only.
+      // Exemptions: paths (/), keys (: prefixes), CSS (px, %), term_ handles, -- flags, json suffix,
+      // CLI commands (worktree, terminal, orchestration, account, workspace, graph, plugin),
+      // key patterns (project:, wt:, task:, waiting:, sub:, section:, acct:, org:, limit:),
+      // double bars (||), select queries, config keys, folder names (antigravity, conversations, dir),
+      // and curly brace shell patterns ({,-}).
+      for (const m of code.matchAll(/`([^`]*)`/g)) {
+        const stripped = m[1].replace(/\$\{[^}]*\}/g, '')
+        if (/\b[a-z]{3,}\b/.test(stripped)) {
+          // Skip code-only patterns
+          if (/[/.]/.test(stripped)) continue // paths and object keys
+          if (/term_/.test(stripped)) continue // terminal handles
+          if (/--/.test(stripped)) continue // CLI flags
+          if (/\d(px|%)/.test(stripped)) continue // CSS
+          if (/\.json/.test(stripped)) continue // json files
+          if (/:/.test(stripped)) continue // key prefixes (project:, wt:, etc.)
+          if (/\|\|/.test(stripped)) continue // logical operators
+          if (/select |from |where /.test(stripped)) continue // SQL
+          if (/worktree|terminal|orchestration|account|workspace|graph|plugin|cleanup/.test(stripped)) continue // CLI commands
+          if (/antigravity|conversations|gemini/.test(stripped)) continue // folder names
+          if (/\{[^}]*\}/.test(stripped)) continue // shell patterns like {,-cli}
+          if (/^-[a-z]+$/.test(stripped.trim())) continue // config suffixes like -system
+          if (/^\s*[a-z]{1,4}\s*$/.test(stripped)) continue // short variable names like dir
+          bad.push(`${f}:${i + 1}: template: ${stripped.slice(0, 60)}`)
+        }
+      }
     })
   }
   assert.deepEqual(bad, [])
