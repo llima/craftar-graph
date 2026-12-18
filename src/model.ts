@@ -376,7 +376,7 @@ export function buildTree(input: {
       if (stateOrder !== 0) return stateOrder
       const titleA = cleanText(childA.taskTitle) ?? cleanText(childA.displayName) ?? childA.worktreeLabel
       const titleB = cleanText(childB.taskTitle) ?? cleanText(childB.displayName) ?? childB.worktreeLabel
-      return titleA.localeCompare(titleB)
+      return titleA < titleB ? -1 : titleA > titleB ? 1 : 0
     })
   }
 
@@ -456,11 +456,11 @@ export function buildTree(input: {
 
   // Build waiting list for each project
   const projects: TreeProject[] = []
-  for (const [name, proj] of [...projectMap].sort((a, b) => a[0].localeCompare(b[0]))) {
+  for (const [name, proj] of [...projectMap].sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)) {
     // Sort worktrees: main first, then by label
     const worktrees = [...proj.worktrees.values()].sort((a, b) => {
       if (a.isMain !== b.isMain) return a.isMain ? -1 : 1
-      return a.label.localeCompare(b.label)
+      return a.label < b.label ? -1 : a.label > b.label ? 1 : 0
     })
 
     // Waiting agents: coordinators first, then by stateSince ascending
