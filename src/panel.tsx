@@ -295,7 +295,7 @@ function AccountSection(props: {
         onChange={(open: boolean) => onToggle('section:account', open)}
       >
         <Stack gap="sm">
-          <EmptyState title="No accounts" icon="user" />
+          <EmptyState title="No accounts" icon="gauge" />
         </Stack>
       </Collapsible>
     )
@@ -381,7 +381,7 @@ function CleanupSection(props: {
         onChange={handleChange}
       >
         <Stack gap="sm">
-          <EmptyState title="Scanning..." icon="refresh-cw" />
+          <EmptyState title="Scanning..." icon="refresh" />
         </Stack>
       </Collapsible>
     )
