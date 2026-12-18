@@ -83,10 +83,10 @@ export const LEGEND_HTML = `
       <span class="note">Project: the icon and name Orca shows in its sidebar. Inside it, one tile per worktree, each its own team: coordinator, agents, workers, subagents.</span>
       <span class="note">Tiles are ordered by attention: who needs you first (orange bell), then the most recent activity. Worktrees with no activity fold into one dashed row.</span>
       <span class="note">The tile header is Orca's worktree row: bell, branch, host, and the agents with their state (wave working, check done, dotted waiting, bubble needs you), +N past four.</span>
-      <span class="note">A bot shows its own icon, as in Orca's Bots list (the avatar.png in the bot's folder); these acme icons are invented.</span>
+      <span class="note">A bot shows its own icon, as in Orca's Bots list (the avatar.png in the bot's folder), else its engine mark.</span>
       <h4 class="add">Craftar Graph adds</h4>
       <span><svg viewBox="0 0 24 8"><path class="run" d="M0 4h24"/></svg>craftar run: coordinator to its agents</span>
       <span class="note">A worker card is smaller, sits under its parent, has a stripe in its engine colour and says whose worker it is. Claude subagents (Task, Explore) show as a dashed strip inside the parent card.</span>
-      <span class="note">Card titles come from each agent's own conversationName (COORDENADOR, AGENT 1 ...). A card with no name falls back to workspace · branch.</span>
+      <span class="note">Card titles come from each agent's own conversationName (for example AGENT 1). A card with no name falls back to workspace · branch.</span>
       <span class="note">Drag to pan, wheel to zoom, click a card to select.</span>
     `

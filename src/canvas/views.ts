@@ -9,7 +9,7 @@ import { maskSecrets } from '../console'
 import { stuckText } from '../stuck'
 
 /**
- * Parses the progress from text: the LAST "progress N%" mark matching Swarm Graph's form.
+ * Parses the progress from text: the LAST "progress N%" mark, the form Swarm Graph's Tasks view reads (the rule only: this code is written here, not copied).
  * Case insensitive, optional ** around the word, optional :, spaces, a number, optional space, %.
  * Never a bare N% without the word. Clamped to 100. Returns null when no match or no text.
  */
