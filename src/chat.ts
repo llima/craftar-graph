@@ -1,0 +1,123 @@
+// Pure module for chat drawer types and helpers. No Node import, no DOM.
+
+export type ConvMessage = { role: 'user' | 'assistant' | 'tool'; text: string; name?: string; state?: string }
+
+export type Conversation = { at: number; messages: ConvMessage[] }
+
+export type ConversationSource = {
+  conversationOf(sessionId: string): Conversation | null
+  prioritize(sessionId: string): void
+}
+
+export type ChatCard = {
+  id: string
+  name: string
+  engine: string
+  state: 'working' | 'waiting' | 'done'
+  project: string | null
+  branch: string | null
+  kind: 'chat' | 'terminal'
+}
+
+export type ChatItem =
+  | { kind: 'message'; role: 'user' | 'assistant'; text: string }
+  | { kind: 'tools'; summary: string; lines: string[] }
+
+/**
+ * Groups conversation messages into ChatItems.
+ * Consecutive tool entries become one tools item; user and assistant entries are one message item each.
+ * Entries with empty text after trim are dropped.
+ */
+export function groupConversation(messages: ConvMessage[]): ChatItem[] {
+  const items: ChatItem[] = []
+  let toolBatch: ConvMessage[] = []
+
+  const flushTools = (): void => {
+    if (toolBatch.length === 0) return
+    const names: string[] = []
+    const lines: string[] = []
+    for (const m of toolBatch) {
+      const name = m.name ?? 'tool'
+      if (!names.includes(name)) names.push(name)
+      lines.push(`${name} ${m.text}`.trim())
+    }
+    const count = toolBatch.length
+    const summary = `${count} tool${count === 1 ? '' : 's'}: ${names.join(', ')}`
+    items.push({ kind: 'tools', summary, lines })
+    toolBatch = []
+  }
+
+  for (const m of messages) {
+    if (m.role === 'tool') {
+      toolBatch.push(m)
+    } else {
+      flushTools()
+      const text = m.text.trim()
+      if (text === '') continue
+      items.push({ kind: 'message', role: m.role, text: m.text })
+    }
+  }
+  flushTools()
+
+  return items
+}
+
+/**
+ * Builds the header info from a ChatCard.
+ * state: Working, Waiting for you, or Done.
+ * where: project and branch joined by middle dot, or whichever exists, or empty.
+ */
+export function headerOf(card: ChatCard): { name: string; engine: string; state: string; where: string } {
+  let state: string
+  switch (card.state) {
+    case 'working':
+      state = 'Working'
+      break
+    case 'waiting':
+      state = 'Waiting for you'
+      break
+    case 'done':
+      state = 'Done'
+      break
+  }
+
+  let where = ''
+  if (card.project && card.branch) {
+    where = `${card.project} \u00B7 ${card.branch}`
+  } else if (card.project) {
+    where = card.project
+  } else if (card.branch) {
+    where = card.branch
+  }
+
+  return { name: card.name, engine: card.engine, state, where }
+}
+
+/**
+ * Returns placeholder, hint and openInOrca flag for the compose area based on card kind.
+ */
+export function composeOf(kind: 'chat' | 'terminal'): { placeholder: string; hint: string; openInOrca: boolean } {
+  if (kind === 'terminal') {
+    return {
+      placeholder: 'Reply to this agent',
+      hint: "Goes to the agent's terminal only when you press Send. Enter sends, Shift+Enter breaks the line.",
+      openInOrca: true,
+    }
+  }
+  return {
+    placeholder: 'Reply in this chat',
+    hint: 'Goes to this chat only when you press Send. Enter sends, Shift+Enter breaks the line.',
+    openInOrca: false,
+  }
+}
+
+/**
+ * Formats the read time label. Returns empty string for null, else "Read at HH:MM" in local time.
+ */
+export function readAtLabel(at: number | null): string {
+  if (at === null) return ''
+  const d = new Date(at)
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  return `Read at ${hh}:${mm}`
+}

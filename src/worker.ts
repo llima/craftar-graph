@@ -48,6 +48,7 @@ import { fileURLToPath } from 'node:url'
 import { newTodayMemory, noteStates, buildDigest, todayEntries, type TodayMemory, type Digest, type TodayEntry } from './today'
 import { t } from './i18n'
 import { readRepoIcons, readBots, readBotAvatar, fetchFavicon, newAvatarCache, newFaviconCache, httpsGet, type RepoRow, type BotRow, type AvatarCache, type FaviconCache, type HttpGet } from './canvas-extras'
+import type { ConversationSource } from './chat'
 
 export const COLLAPSED_KEY = 'collapsed'
 
@@ -111,6 +112,12 @@ let runFsOverride: RunFs | null = null
 /** For tests: replace the filesystem for run handles. */
 export function setRunFsForTests(fs: RunFs | null): void {
   runFsOverride = fs
+}
+
+let conversations: ConversationSource | null = null
+/** For tests: replace the conversation source. */
+export function setConversationSourceForTests(source: ConversationSource | null): void {
+  conversations = source
 }
 
 let homeOverride: string | null = null
@@ -552,6 +559,50 @@ export default function activate(orca: OrcaWorkerApi): void {
       } catch (e) {
         return { ok: false, message: shortError(e) }
       }
+    })
+  )
+
+  disposables.push(
+    orca.panels.handle('graph.chat.read', async (input) => {
+      // Validate tree is loaded
+      if (!tree) {
+        return { ok: false, message: t('cg.worker.noTree') }
+      }
+
+      // Validate input
+      if (!input || typeof input !== 'object' || Array.isArray(input)) {
+        return { ok: false, message: t('cg.worker.invalidInput') }
+      }
+      const inp = input as Record<string, unknown>
+      if (typeof inp.id !== 'string') {
+        return { ok: false, message: t('cg.worker.invalidInput') }
+      }
+      const id = inp.id
+
+      // Find agent in current tree only
+      const agent = tree.agents[id]
+      if (!agent || !agent.orcaSessionId) {
+        return { ok: false, message: t('cg.worker.agentNotFound') }
+      }
+
+      // Prioritize the session once
+      conversations?.prioritize(agent.orcaSessionId)
+
+      // Get the conversation from memory
+      const conv = conversations?.conversationOf(agent.orcaSessionId)
+      if (!conv) {
+        return { ok: true, at: null, messages: [] }
+      }
+
+      // Mask secrets in each message
+      const messages = conv.messages.map((m) => ({
+        role: m.role,
+        text: maskSecrets(m.text),
+        ...(m.name !== undefined ? { name: maskSecrets(m.name) } : {}),
+        ...(m.state !== undefined ? { state: m.state } : {}),
+      }))
+
+      return { ok: true, at: conv.at, messages }
     })
   )
 
