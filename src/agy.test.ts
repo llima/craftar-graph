@@ -107,6 +107,7 @@ test('nodeSqliteOpener all() throws on select * from steps when node:sqlite exis
   const home = tempDir()
   const [d1] = agyDirs(home)
   mkdirSync(d1, { recursive: true })
+  let wrapper: ReturnType<typeof open> | null = null
   try {
     const mod = await import('node:sqlite') as unknown as {
       DatabaseSync: new (path: string) => { exec(sql: string): void; close(): void }
@@ -116,10 +117,11 @@ test('nodeSqliteOpener all() throws on select * from steps when node:sqlite exis
     rawDb.exec('create table steps (idx integer, metadata blob)')
     rawDb.exec("insert into steps values (1, x'0a01010801')")
     rawDb.close()
-    const wrapper = open(dbPath)
-    assert.throws(() => wrapper.all('select * from steps'), /not allowed/)
-    wrapper.close()
+    wrapper = open(dbPath)
   } catch {
     // If we cannot create the db, skip
+    return
   }
+  assert.throws(() => wrapper!.all('select * from steps'), /not allowed/)
+  wrapper.close()
 })

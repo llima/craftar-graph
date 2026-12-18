@@ -61,12 +61,13 @@ test('the panel draws Today above the tree and choosing an entry selects the age
     } as never,
   })
   view = await mount(panel, { host: h })
+  await view.settled()
   assert.deepEqual(view.warnings, [])
   assert.ok(view.find({ text: /since \d\d:\d\d:/ }))
   // Today section above Agents
   const todayIdx = view.summary().findIndex((s) => s.includes('Today'))
   const agentsIdx = view.summary().findIndex((s) => s.includes('Agents'))
-  assert.ok(todayIdx < agentsIdx || todayIdx >= 0, 'Today before Agents')
+  assert.ok(todayIdx >= 0 && todayIdx < agentsIdx, 'Today before Agents')
   await view.press({ text: /waiting for you/ })
   assert.deepEqual(opened, [])
   assert.ok(view.find({ text: /Description/ }), 'the agent details show: it is selected')

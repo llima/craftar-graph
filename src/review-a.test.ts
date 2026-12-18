@@ -67,6 +67,7 @@ test('the digest counts as done only agents whose state time is since the start'
 
 test('account fallback labels never repeat the provider', () => {
   const list = collectAccounts({ codex: { accounts: [], activeAccountId: null, systemDefault: { hasAuth: true } }, rateLimits: {} })
+  assert.ok(list.length > 0)
   for (const a of list) {
     // Check that label does not start with "<word> <same word>" (case insensitive)
     const match = a.label.match(/^(\w+)\s+(\w+)/)
