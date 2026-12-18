@@ -17,6 +17,20 @@ export type ChatCard = {
   project: string | null
   branch: string | null
   kind: 'chat' | 'terminal'
+  /** The card of a bot on the Canvas: the drawer sends as for any card, with no Open in Orca. */
+  bot?: boolean
+}
+
+/**
+ * What a drawer offers for a card. Send: always, but a terminal Orca does not see as an agent (engine unknown), which
+ * the worker refuses. Open in Orca: a terminal agent's card only, never a bot's.
+ */
+export function drawerActions(card: ChatCard): { send: boolean; openInOrca: boolean } {
+  const terminal = card.kind === 'terminal'
+  return {
+    send: !(terminal && card.engine === 'unknown'),
+    openInOrca: terminal && !card.bot,
+  }
 }
 
 export type ChatItem =

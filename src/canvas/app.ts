@@ -73,7 +73,7 @@ export function startApp(orca: OrcaFrameApi): void {
   const legendBtn = $('legendBtn') as HTMLButtonElement
   const drawerRoot = $('drawerRoot')
 
-  const drawer: Drawer = createDrawer(drawerRoot)
+  const drawer: Drawer = createDrawer(drawerRoot, undefined, () => $('stage').getBoundingClientRect().top)
 
   // State
   let z = 1
@@ -329,11 +329,12 @@ export function startApp(orca: OrcaFrameApi): void {
         drag.node.classList.add('sel')
         selectedId = id
 
-        // Open drawer for agents, but not for bot: cards
+        // Open the drawer for an agent's card; a listed bot with no session (a bot: id) has none to talk to
         if (!id.startsWith('bot:')) {
           const agent = snapshot.tree.agents[id]
           if (agent) {
-            drawer.open(cardOf(snapshot.tree, agent))
+            // A bot's card (its worktree's first agent) opens the same drawer, with no Open in Orca
+            drawer.open({ ...cardOf(snapshot.tree, agent), ...(drag.node.classList.contains('z-bot') ? { bot: true } : {}) })
           }
         }
       }

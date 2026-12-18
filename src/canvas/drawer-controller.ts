@@ -1,6 +1,6 @@
 // Controller for the chat drawer. No DOM, pure logic.
 
-import { groupConversation, type ChatCard, type ChatItem, type ConvMessage } from '../chat'
+import { drawerActions, groupConversation, type ChatCard, type ChatItem, type ConvMessage } from '../chat'
 import { checkSendText } from '../send-text'
 import { t } from '../i18n'
 
@@ -23,6 +23,7 @@ type Deps = {
 export function createDrawerController(deps: Deps): {
   open(card: ChatCard): void
   update(): void
+  sync(card: ChatCard | null): void
   close(): void
   input(text: string): void
   key(e: { key: string; shiftKey: boolean }): boolean
@@ -96,6 +97,18 @@ export function createDrawerController(deps: Deps): {
       doRead(state.card.id)
     },
 
+    /** A new snapshot: the open card with its new header, the draft kept; null when its agent is gone. */
+    sync(card: ChatCard | null): void {
+      if (!state.open || !state.card) return
+      if (card === null) {
+        this.close()
+        return
+      }
+      if (card.id !== state.card.id) return
+      state.card = { ...card, ...(state.card.bot ? { bot: true } : {}) }
+      emit()
+    },
+
     close(): void {
       state = {
         open: false,
@@ -128,6 +141,11 @@ export function createDrawerController(deps: Deps): {
     send(): void {
       if (!state.open || !state.card) return
       if (state.inFlight) return
+      if (!drawerActions(state.card).send) {
+        state.error = t('cg.chat.notRecognized')
+        emit()
+        return
+      }
 
       const reason = checkSendText(state.text)
       if (reason !== null) {
@@ -166,7 +184,7 @@ export function createDrawerController(deps: Deps): {
 
     openInOrca(): void {
       if (!state.open || !state.card) return
-      if (state.card.kind !== 'terminal') return
+      if (!drawerActions(state.card).openInOrca) return
       request('graph.open', { id: state.card.id }).catch(() => {
         // Open in Orca is a focus change only; a failure leaves the drawer as it is
       })

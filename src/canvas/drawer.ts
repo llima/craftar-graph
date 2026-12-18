@@ -1,16 +1,36 @@
-// DOM module for the chat drawer. Uses textContent only.
+// Ported from Swarm Graph 0.4.0 by purp1le (https://github.com/purp1le/orca-swarm-graph), editor/app.ts, MIT:
+// Copyright (c) 2026 purp1le
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+// documentation files (the "Software"), to deal in the Software without restriction, subject to the conditions of the
+// MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
+// portions of the Software. Full text in LICENSE.
+
+// The chat drawer of the approved Canvas mockup (2026-12-18), spec 64 G14. DOM through textContent only.
 
 import { createDrawerController, type DrawerState } from './drawer-controller'
-import { headerOf, composeOf, readAtLabel, type ChatCard } from '../chat'
+import { headerOf, composeOf, readAtLabel, drawerActions } from '../chat'
 import { checkSendText } from '../send-text'
+import { cardOf, type CanvasCard } from './model'
+import type { CanvasSnapshot } from '../canvas-types'
 
 declare const orca: { plugin: { request: <T>(name: string, input: unknown) => Promise<T> } }
+
+/** A card the drawer opens: a Canvas card, marked when it is a bot's. */
+export type DrawerCard = CanvasCard & { bot?: boolean }
+
+export type Drawer = {
+  open(card: DrawerCard): void
+  update(s: CanvasSnapshot): void
+  close(): void
+}
 
 export function createDrawer(
   root: HTMLElement,
   request: (name: string, input: unknown) => Promise<unknown> = (name, input) =>
-    orca.plugin.request(name as never, input as never)
-): { open(card: ChatCard): void; update(snapshot?: unknown): void; close(): void } {
+    orca.plugin.request(name as never, input as never),
+  /** Where the drawer's top edge goes, in pixels: under the Canvas header, as the mockup places it. */
+  topOf: () => number = () => 0
+): Drawer {
   // Build DOM structure
   const aside = document.createElement('aside')
   aside.className = 'chat'
@@ -129,6 +149,7 @@ export function createDrawer(
   function render(state: DrawerState): void {
     // Show/hide
     if (state.open) {
+      aside.style.top = `${Math.max(0, topOf())}px`
       aside.classList.add('show')
     } else {
       aside.classList.remove('show')
@@ -146,14 +167,17 @@ export function createDrawer(
       const h = headerOf(state.card)
       sicon.textContent = h.engine.charAt(0).toUpperCase()
       nameB.textContent = h.name
-      stb.className = `stb ${state.card.state}`
+      // The mockup's state classes: waiting reads as needs
+      stb.className = `stb ${state.card.state === 'waiting' ? 'needs' : state.card.state}`
       // Update the text node after the dot
       stbText.textContent = ' ' + h.state
       wtl.textContent = h.where
 
       // Open in Orca visibility
       const info = composeOf(state.card.kind)
-      openInOrcaBtn.style.display = info.openInOrca ? '' : 'none'
+      const can = drawerActions(state.card)
+      openInOrcaBtn.style.display = can.openInOrca ? '' : 'none'
+      compose.style.display = can.send ? '' : 'none'
       textarea.placeholder = info.placeholder
       hint.textContent = info.hint
     }
@@ -192,7 +216,8 @@ export function createDrawer(
       const d = new Date(s.at)
       const hh = String(d.getHours()).padStart(2, '0')
       const mm = String(d.getMinutes()).padStart(2, '0')
-      timeEl.textContent = `${hh}:${mm} \u00B7 sent`
+      // The styles add "sent to the terminal" or "sent to the chat"
+      timeEl.textContent = `${hh}:${mm}`
       sentDiv.appendChild(timeEl)
       conv.appendChild(sentDiv)
     }
@@ -215,11 +240,14 @@ export function createDrawer(
   }
 
   return {
-    open(card: ChatCard): void {
+    open(card: DrawerCard): void {
       controller.open(card)
     },
-    update(snapshot?: unknown): void {
-      // snapshot is ignored per spec
+    update(snapshot: CanvasSnapshot): void {
+      const open = controller.state().card
+      if (!open) return
+      const agent = snapshot.tree.agents[open.id]
+      controller.sync(agent ? cardOf(snapshot.tree, agent) : null)
       controller.update()
     },
     close(): void {
