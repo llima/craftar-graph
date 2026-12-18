@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { afterEach } from 'orca/testing'
 import { removeTempDirs } from '../test-support/tmp'
 import { stubOrcaCli } from '../test-support/stub-orca-cli'
-import { assertAllowed, checkSendText, makeCliRunner, sendToChat, sendToTerminal, SEND_TEXT_MAX } from './sources'
+import { assertAllowed, checkSendText, makeCliRunner, sendToTerminal, SEND_TEXT_MAX } from './sources'
 
 afterEach(removeTempDirs)
 const posix = { skip: process.platform === 'win32' }
@@ -11,14 +11,13 @@ const SID = 'orca_session_id:3540ecf3-47c3-4876-b825-81bf5d6b3595'
 const chat = (text: string) => ['agent', 'send', '--id', SID, '--text', text]
 const term = (text: string) => ['terminal', 'send', '--terminal', 'term_acme1', '--text', text, '--enter']
 
-test('G14: the two send forms pass the allow list', () => {
+test('G14: the terminal send form passes the allow list (agent send waits, ruled 2026-12-18)', () => {
   for (const args of [
-    chat('Run the acme tests again'),
     term('Run the acme tests again'),
-    chat('line one\nline two\twith a tab'),
+    term('line one\nline two\twith a tab'),
     term('- not first'.slice(2)),
-    chat('a'.repeat(4000)),
-    chat('use -x and --now inside the text'),
+    term('a'.repeat(4000)),
+    term('use -x and --now inside the text'),
   ]) assert.doesNotThrow(() => assertAllowed(args), args.slice(0, 3).join(' '))
   assert.equal(SEND_TEXT_MAX, 4000)
 })
@@ -88,13 +87,6 @@ test('G14: checkSendText names the reason', () => {
   assert.equal(checkSendText(' --now'), null)
 })
 
-test('G14: sendToChat runs agent send once through the CLI, by argument array', posix, async () => {
-  const s = stubOrcaCli()
-  const run = makeCliRunner(() => s.bin)
-  await sendToChat(run, SID, 'Run the acme tests; echo $HOME')
-  assert.deepEqual(s.calls(), [`agent send --id ${SID} --text Run the acme tests; echo $HOME --json`])
-})
-
 test('G14: sendToTerminal runs terminal send with --enter once', posix, async () => {
   const s = stubOrcaCli()
   const run = makeCliRunner(() => s.bin)
@@ -106,8 +98,7 @@ test('G14: a failed send is not retried', posix, async () => {
   const s = stubOrcaCli()
   const calls: string[][] = []
   const run = async (args: string[]) => { calls.push(args); throw new Error('agent_unknown') }
-  await assert.rejects(sendToChat(run, SID, 'hello acme'))
   await assert.rejects(sendToTerminal(run, 'term_acme1', 'hello acme'))
-  assert.equal(calls.length, 2)
+  assert.equal(calls.length, 1)
   assert.deepEqual(s.calls(), [])
 })

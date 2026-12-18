@@ -47,9 +47,6 @@ const TERM_HANDLE_RE = /^term_[A-Za-z0-9_-]+$/
 /** A session id: starts with a letter or digit, then letters, digits, _ . : -, at most 200. */
 const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/
 
-/** Session id pattern for agent send: orca_session_id: followed by alphanumerics, underscores and hyphens. */
-const SEND_SESSION_ID_RE = /^orca_session_id:[A-Za-z0-9_-]+$/
-
 /**
  * Validates that args match the read only allow list. Throws if not allowed.
  * Allowed commands:
@@ -62,7 +59,6 @@ const SEND_SESSION_ID_RE = /^orca_session_id:[A-Za-z0-9_-]+$/
  *   agent read --id <session> --limit <1..100> (the Canvas's console lines, spec 64 G12), local only
  *   repo list (no flags, spec 64 G19)
  *   bot list (no flags, spec 64 G17)
- *   agent send --id <session> --text <text> (session must match orca_session_id pattern, text validated)
  *   terminal send --terminal <handle> --text <text> --enter (handle must match pattern, text validated)
  */
 export function assertAllowed(args: string[]): void {
@@ -146,22 +142,8 @@ export function assertAllowed(args: string[]): void {
     return
   }
 
-  // agent send --id <session> --text <text>
-  if (args[0] === 'agent' && args[1] === 'send') {
-    if (args.length !== 6 || args[2] !== '--id' || args[4] !== '--text') {
-      throw new Error(`command not allowed: ${head}`)
-    }
-    const sessionId = args[3]
-    if (!SEND_SESSION_ID_RE.test(sessionId)) {
-      throw new Error(`command not allowed: ${head}`)
-    }
-    const text = args[5]
-    const reason = checkSendText(text)
-    if (reason !== null) {
-      throw new Error(`command not allowed: ${head}`)
-    }
-    return
-  }
+  // agent send is not admitted: replying in a chat waits until its --id form is measured in Orca (user's ruling,
+  // 2026-12-18); only terminal send below.
 
   // terminal send --terminal <handle> --text <text> --enter
   if (args[0] === 'terminal' && args[1] === 'send') {
@@ -347,29 +329,22 @@ export async function openPanel(run: CliRunner, key: string): Promise<void> {
   await run(['plugin', 'open', key, '--panel', 'tree'], 5_000)
 }
 
-/** The argument array of the drawer's send: agent send for a chat, terminal send with --enter for a terminal agent. */
-export function sendArgs(kind: 'chat' | 'terminal', target: string, text: string): string[] {
-  return kind === 'chat'
-    ? ['agent', 'send', '--id', target, '--text', text]
-    : ['terminal', 'send', '--terminal', target, '--text', text, '--enter']
+/** The argument array of the drawer's send: terminal send with --enter to a terminal agent (the only send form). */
+export function sendArgs(handle: string, text: string): string[] {
+  return ['terminal', 'send', '--terminal', handle, '--text', text, '--enter']
 }
 
 /** True when the allow list admits that send, checked before anything runs. Never throws, never names the text. */
-export function sendAdmitted(kind: 'chat' | 'terminal', target: string, text: string): boolean {
+export function sendAdmitted(handle: string, text: string): boolean {
   try {
-    assertAllowed(sendArgs(kind, target, text))
+    assertAllowed(sendArgs(handle, text))
     return true
   } catch {
     return false
   }
 }
 
-/** Send a message to a chat session. One call, no retry. */
-export async function sendToChat(run: CliRunner, sessionId: string, text: string): Promise<void> {
-  await run(sendArgs('chat', sessionId, text), 15_000)
-}
-
 /** Send a message to a terminal agent. One call, no retry. */
 export async function sendToTerminal(run: CliRunner, handle: string, text: string): Promise<void> {
-  await run(sendArgs('terminal', handle, text), 15_000)
+  await run(sendArgs(handle, text), 15_000)
 }

@@ -175,6 +175,7 @@ export const STRINGS: Record<string, string> = {
   'cg.chat.noSession': 'Orca gives no session for this card, so there is nothing to reply to here.',
   'cg.chat.noAgent': 'Orca does not see a running agent in this terminal, so there is nothing to reply to here.',
   'cg.chat.notAdmitted': 'Orca\'s send cannot reach this session from here. Nothing was sent.',
+  'cg.chat.chatNotYet': 'Replying in a chat is not available yet.',
   'cg.chat.notRecognized': 'Orca does not see a running agent in this terminal. Nothing was sent.',
   'cg.chat.busy': 'A message to this session is still being sent.',
   'cg.chat.notConfirmed': 'Not confirmed. Check the session in Orca before sending again.',

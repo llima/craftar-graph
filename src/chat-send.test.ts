@@ -56,11 +56,11 @@ test('criterion 23: a terminal agent gets terminal send with --enter, once, and 
   await w.deactivate()
 })
 
-test('criterion 23: a chat gets agent send with its own session, once', async () => {
+test('criterion 23, ruled 2026-12-18: a chat gets no send until agent send is measured in Orca', async () => {
   const w = await ready()
   const r = (await w.request('graph.chat.send', { id: 'structured-agent-session-s1:x', text: 'Hello acme chat', shown: 'orca_session_id:s1', shownSession: 's1' })) as { ok: boolean }
-  assert.equal(r.ok, true)
-  assert.deepEqual(calls, [['agent', 'send', '--id', 'orca_session_id:s1', '--text', 'Hello acme chat']])
+  assert.equal(r.ok, false)
+  assert.deepEqual(calls, [])
   await w.deactivate()
 })
 

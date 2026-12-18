@@ -29,7 +29,6 @@ import {
   getOwnPluginKey,
   openPanel,
   checkSendText,
-  sendToChat,
   sendToTerminal,
   sendAdmitted,
   type CliRunner,
@@ -657,9 +656,9 @@ export default function activate(orca: OrcaWorkerApi): void {
         return { ok: false, message: t('cg.worker.agentNotFound') }
       }
 
-      // A chat's address must hold the session the drawer reads, or the text could reach another one
-      if (isChat && handle !== `orca_session_id:${agent.orcaSessionId ?? ''}`) {
-        return { ok: false, message: t('cg.chat.moved') }
+      // Replying in a chat waits until agent send's --id form is measured in Orca (user's ruling, 2026-12-18)
+      if (isChat) {
+        return { ok: false, message: t('cg.chat.chatNotYet') }
       }
 
       // A terminal agent whose agentType is empty or unknown is not recognized
@@ -680,39 +679,33 @@ export default function activate(orca: OrcaWorkerApi): void {
       }
 
       // A form the allow list would refuse is said before anything runs, not after as "Not confirmed"
-      if (!sendAdmitted(isChat ? 'chat' : 'terminal', handle, text as string)) {
+      if (!sendAdmitted(handle, text as string)) {
         return { ok: false, message: t('cg.chat.notAdmitted') }
       }
 
       sendingTo.add(id)
       try {
-        if (!isChat) {
-          // Typed text with --enter reaches a shell if the agent has left its terminal since the last refresh: read
-          // worktree ps again just before, and send only while the same agent is still there and recognized
-          let fresh: Awaited<ReturnType<typeof readWorktrees>>
-          try {
-            fresh = await readWorktrees(run)
-          } catch {
-            return { ok: false, message: t('cg.chat.checkFailed') }
-          }
-          const now = fresh.flatMap((w) => w.agents ?? []).find((a) => a.paneKey === id)
-          if (
-            !now ||
-            now.hasLivePty === false ||
-            now.address !== handle ||
-            (now.orcaSessionId ?? null) !== (agent.orcaSessionId ?? null) ||
-            isUnknownEngine(now.agentType) ||
-            now.agentType !== agent.agentType
-          ) {
-            return { ok: false, message: t('cg.chat.agentGone') }
-          }
+        // Typed text with --enter reaches a shell if the agent has left its terminal since the last refresh: read
+        // worktree ps again just before, and send only while the same agent is still there and recognized
+        let fresh: Awaited<ReturnType<typeof readWorktrees>>
+        try {
+          fresh = await readWorktrees(run)
+        } catch {
+          return { ok: false, message: t('cg.chat.checkFailed') }
+        }
+        const now = fresh.flatMap((w) => w.agents ?? []).find((a) => a.paneKey === id)
+        if (
+          !now ||
+          now.hasLivePty === false ||
+          now.address !== handle ||
+          (now.orcaSessionId ?? null) !== (agent.orcaSessionId ?? null) ||
+          isUnknownEngine(now.agentType) ||
+          now.agentType !== agent.agentType
+        ) {
+          return { ok: false, message: t('cg.chat.agentGone') }
         }
         try {
-          if (isChat) {
-            await sendToChat(run, handle, text as string)
-          } else {
-            await sendToTerminal(run, handle, text as string)
-          }
+          await sendToTerminal(run, handle, text as string)
           return { ok: true }
         } catch {
           return { ok: false, message: t('cg.chat.notConfirmed') }

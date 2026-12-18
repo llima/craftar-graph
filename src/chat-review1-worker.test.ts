@@ -13,7 +13,7 @@ main.setCliRunnerForTests(async (args) => {
     agent({ paneKey: 'tA:l', address: 'term_a', orcaSessionId: 'sa', taskTitle: 'Build acme' }),
     agent({ paneKey: 'tE:l', address: 'term_e', taskTitle: 'Empty type acme', agentType: '' }),
     agent({ paneKey: 'tK:l', address: 'term_k', taskTitle: 'Capital type acme', agentType: 'Unknown' }),
-    agent({ paneKey: 'structured-agent-session-dot:x', address: 'orca_session_id:s.1', orcaSessionId: 's.1', taskTitle: 'Dotted acme chat' }),
+    agent({ paneKey: 'tD:l', address: 'term_d.1', taskTitle: 'Dotted acme terminal' }),
     agent({ paneKey: 'structured-agent-session-s9:x', address: 'orca_session_id:s9', orcaSessionId: 's1', taskTitle: 'Mismatched acme chat' }),
   ] })] }
   if (key === 'terminal list') return { terminals: [terminal('term_a', 'tA', 'l'), terminal('term_e', 'tE', 'l'), terminal('term_k', 'tK', 'l')] }
@@ -121,7 +121,7 @@ test('G14: a chat whose address does not hold the session the drawer reads sends
 
 test('G14: a session the send form does not admit is refused before anything runs, saying nothing was sent', async () => {
   const w = await ready()
-  const r = (await w.request('graph.chat.send', { id: 'structured-agent-session-dot:x', text: TEXT, shown: 'orca_session_id:s.1', shownSession: 's.1' })) as { ok: boolean; message?: string }
+  const r = (await w.request('graph.chat.send', { id: 'tD:l', text: TEXT, shown: 'term_d.1', shownSession: null })) as { ok: boolean; message?: string }
   assert.equal(r.ok, false)
   assert.match(r.message ?? '', /Nothing was sent/)
   assert.deepEqual(sends(), [])
