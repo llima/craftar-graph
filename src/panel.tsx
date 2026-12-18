@@ -54,11 +54,11 @@ const cleanupAtom = atom<CleanupScan | null>(null)
 const cleanupLoadingAtom = atom<boolean>(false)
 const filterAtom = atom<ViewFilter>('all')
 const FILTER_OPTIONS = [
-  { value: 'All', label: t('ab.filterAll') },
-  { value: 'Waiting', label: t('ab.filterNeeds') },
-  { value: 'Stuck', label: t('ab.filterStuck') },
+  { value: 'all', label: t('ab.filterAll') },
+  { value: 'waiting', label: t('ab.filterNeeds') },
+  { value: 'stuck', label: t('ab.filterStuck') },
 ] as const
-const FILTER_OF: Record<string, ViewFilter> = { All: 'all', Waiting: 'waiting', Stuck: 'stuck' }
+const FILTER_OF: Record<string, ViewFilter> = { all: 'all', waiting: 'waiting', stuck: 'stuck' }
 
 async function loadSnapshot(): Promise<void> {
   try {
@@ -659,7 +659,7 @@ export default function Panel() {
   const filterOptions = showFilter
     ? hasWaitingAgent(snapshot.tree)
       ? FILTER_OPTIONS
-      : FILTER_OPTIONS.filter((o) => o.value !== 'Waiting')
+      : FILTER_OPTIONS.filter((o) => o.value !== 'waiting')
     : []
 
   return (
@@ -676,7 +676,7 @@ export default function Panel() {
       {showFilter && (
         <Select
           label={t('ab.filterLabel')}
-          value={filterOptions.find((o) => FILTER_OF[o.value] === effectiveFilter)?.value ?? 'All'}
+          value={filterOptions.find((o) => FILTER_OF[o.value] === effectiveFilter)?.value ?? 'all'}
           options={filterOptions}
           onChange={(v: string) => set(filterAtom, FILTER_OF[v] ?? 'all')}
         />

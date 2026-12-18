@@ -9,6 +9,7 @@
 // No organization name, email, account id or subject ever leaves this file.
 
 import { createHash } from 'node:crypto'
+import { t } from './i18n'
 
 export type LimitWindow = { label: string; used: number; resetsAt: number | null }
 export type Account = { key: string; provider: string; label: string; active: boolean; plan: string | null; windows: LimitWindow[]; note: string | null }
@@ -18,7 +19,7 @@ const PROVIDER_LABEL: Record<string, string> = {
   codex: 'Codex',
   antigravity: 'Antigravity',
   gemini: 'Gemini',
-  opencodeGo: 'OpenCode Go',
+  opencodeGo: 'OpenCode',
   kimi: 'Kimi',
   minimax: 'MiniMax',
   grok: 'Grok',
@@ -41,10 +42,10 @@ type RawWindow = { usedPercent?: number; windowMinutes?: number; resetsAt?: numb
 
 function windowLabel(key: string, w: NonNullable<RawWindow>): string {
   const m = w.windowMinutes ?? 0
-  if (key === 'session') return 'Session'
-  if (key === 'fableWeekly') return 'Fable week'
-  if (m === 10080) return 'Week'
-  if (m === 43200 || key === 'monthly') return 'Month'
+  if (key === 'session') return t('cg.account.window.session')
+  if (key === 'fableWeekly') return t('cg.account.window.fableWeek')
+  if (m === 10080) return t('cg.account.window.week')
+  if (m === 43200 || key === 'monthly') return t('cg.account.window.month')
   if (m > 0 && m % 60 === 0) return `${m / 60}h`
   return key
 }

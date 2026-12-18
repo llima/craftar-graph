@@ -312,23 +312,3 @@ function short(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e)
   return m.replace(/\s+/g, ' ').slice(0, 200)
 }
-
-// English texts, no dash, every text masked (kept simple since they are user facing)
-export const CLEANUP_KEEP_TEXT: Record<CleanupKeep, string> = {
-  main: 'main branch',
-  folder: 'not a git workspace',
-  pinned: 'pinned',
-  live: 'agent running',
-  terminal: 'terminal open',
-  recent: 'active recently',
-  dirty: 'uncommitted changes',
-  unknown: 'cannot be identified',
-  orca: 'Orca keeps it',
-}
-
-export const CLEANUP_MERGE_TEXT: Record<Exclude<CleanupMerge, null>, string> = {
-  merged: 'merged',
-  'pr-merged': 'PR merged',
-  'pr-closed': 'PR closed',
-  ahead: 'ahead of main',
-}

@@ -2,7 +2,7 @@
 // This file is ours (not ported from Swarm Graph).
 
 import type { Tree, TreeAgent } from './types'
-import { SOURCE_LABEL } from './model'
+import { sourceLabel } from './model'
 import { stuckText } from './stuck'
 import { t } from './i18n'
 
@@ -229,7 +229,7 @@ export function details(key: string, tree: Tree, now: number): { label: string; 
     const childCount = agent.children.length
     linkValue = t('cg.link.coordinates', { n: childCount })
   } else {
-    linkValue = SOURCE_LABEL[agent.source]
+    linkValue = sourceLabel(agent.source)
     if (agent.run) {
       linkValue += ` (${agent.run})`
     }

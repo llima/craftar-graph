@@ -40,6 +40,7 @@ import { agyDirs, nodeSqliteOpener, readAntigravity, type AgyCache, type OpenAgy
 import { detectStuck, noteAction, stuckSettings, STUCK_DEFAULTS, type StuckSettings, type TrailStep } from './stuck'
 import { fileURLToPath } from 'node:url'
 import { newTodayMemory, noteStates, buildDigest, todayEntries, type TodayMemory, type Digest, type TodayEntry } from './today'
+import { t } from './i18n'
 
 export const COLLAPSED_KEY = 'collapsed'
 
@@ -121,7 +122,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   let treeAt: number | null = null
   let treeError: string | null = null
   let worktreesCache: RawWorktreeWithPR[] = []
-  let direction: Direction = { path: '', plans: [], error: 'No plan file set' }
+  let direction: Direction = { path: '', plans: [], error: t('cg.direction.notSet') }
   let cost: CostView = { workspaces: [], tasks: [], price: null, money: {}, note: null, error: null }
   let tokensToday: { total: number | null; since: number | null } = { total: null, since: null }
   let refreshing: Promise<void> | null = null
@@ -203,7 +204,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     if (planPath) {
       direction = readDirection(expandHome(planPath, getHome()))
     } else {
-      direction = { path: '', plans: [], error: 'No plan file set' }
+      direction = { path: '', plans: [], error: t('cg.direction.notSet') }
     }
 
     // Read history (cached for 60s)
@@ -404,7 +405,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
       // A chat session without a terminal tab: its handle is orca_session_id:..., not term_...
       if (!agent.handle.startsWith('term_')) {
-        return { ok: false, message: 'This is a chat session with no terminal tab: open it from Orca.' }
+        return { ok: false, message: t('cg.worker.chatSession') }
       }
 
       try {

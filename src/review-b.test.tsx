@@ -71,3 +71,22 @@ test('every text the panel shows comes from the dictionary', () => {
   assert.doesNotMatch(src, /\b(title|label|placeholder)="[^"]*[A-Za-z]/)
   for (const v of Object.values(STRINGS)) assert.doesNotMatch(v, /[\u2013\u2014]/)
 })
+
+test('no shown sentence outside the dictionary in the modules that build panel text', () => {
+  const files = ['panel.tsx', 'view.ts', 'today.ts', 'stuck.ts', 'cleanup.ts', 'cost.ts', 'direction.ts', 'worker.ts', 'accounts.ts', 'forecast.ts', 'model.ts']
+  const NAMES = /^(Claude|Claude Code|Codex|Antigravity|Gemini|Gemini CLI|Kimi|MiniMax|Grok|Cursor|Copilot|ZCode|Muse|DeepSeek|Orca|OpenCode|Droid|Devin|Kiro|Pi|Qwen Code|Qoder|CodeBuddy|Hermes|Mimo Code|Jcode|Omp|Prime Agent|Dsh|Shell)$/
+  const bad: string[] = []
+  for (const f of files) {
+    const lines = readFileSync(join(import.meta.dirname, f), 'utf8').split('\n')
+    lines.forEach((line, i) => {
+      const code = line.replace(/\/\/.*$/, '')
+      if (/^\s*\*|orca\.log\(|throw new Error\(|import /.test(code)) return
+      for (const m of code.matchAll(/'([A-Z][a-z]+(?: [A-Za-z]+)*[^']*)'/g)) {
+        if (!NAMES.test(m[1])) bad.push(`${f}:${i + 1}: ${m[1]}`)
+      }
+      // JSX text child: >Words< that is not part of an arrow (=>) or a comparison.
+      for (const m of code.matchAll(/(?<![=\-<])>\s*([A-Za-z][^<>{}=;()]*)<\//g)) bad.push(`${f}:${i + 1}: ${m[1]}`)
+    })
+  }
+  assert.deepEqual(bad, [])
+})

@@ -67,9 +67,12 @@ export const STRINGS: Record<string, string> = {
   'cg.state.stuck': 'stuck',
   'cg.state.subagent': 'subagent',
 
-  // Link texts
+  // Link texts (source labels)
   'cg.link.coordinates': 'coordinates {n} agents',
   'cg.link.alsoClaimedBy': 'also claimed by {runs}',
+  'cg.link.orcaOrchestration': 'Orca orchestration',
+  'cg.link.craftarRun': 'craftar run',
+  'cg.link.noLink': 'no recorded link',
 
   // View texts
   'cg.view.waiting': 'Waiting: {title}',
@@ -116,6 +119,10 @@ export const STRINGS: Record<string, string> = {
   'cg.account.runsOutMin': 'runs out in {m} min',
   'cg.account.runsOutH': 'runs out in {h}h {m}m',
   'cg.account.runsOutDays': 'runs out in {d} days',
+  'cg.account.window.session': 'Session',
+  'cg.account.window.fableWeek': 'Fable week',
+  'cg.account.window.week': 'Week',
+  'cg.account.window.month': 'Month',
 
   // Cleanup section
   'cg.cleanup.idleDays': 'idle {d} days',

@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { parsePlan, isPlanCandidate, type PlanInfo } from './plan'
 import { maskSecrets } from './console'
+import { t } from './i18n'
 
 export type { PlanInfo }
 
@@ -38,7 +39,7 @@ function maskPlan(plan: PlanInfo): PlanInfo {
 /** Reads the direction from a plan path: a file, or a folder of plan files. */
 export function readDirection(path: string): Direction {
   if (!path) {
-    return { path, plans: [], error: 'No plan file set' }
+    return { path, plans: [], error: t('cg.direction.notSet') }
   }
 
   const expanded = expandHome(path)
@@ -46,7 +47,7 @@ export function readDirection(path: string): Direction {
 
   try {
     if (!existsSync(expanded)) {
-      return { path: maskedPath, plans: [], error: 'No file or folder at the plan path' }
+      return { path: maskedPath, plans: [], error: t('cg.direction.notFound') }
     }
 
     const st = statSync(expanded)
@@ -69,9 +70,9 @@ export function readDirection(path: string): Direction {
     return {
       path: maskedPath,
       plans,
-      error: plans.length === 0 ? 'No goal or items found in the plan' : null,
+      error: plans.length === 0 ? t('cg.direction.noGoal') : null,
     }
   } catch (e) {
-    return { path: maskedPath, plans: [], error: 'The plan file could not be read' }
+    return { path: maskedPath, plans: [], error: t('cg.direction.unreadable') }
   }
 }

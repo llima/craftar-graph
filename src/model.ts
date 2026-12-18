@@ -22,14 +22,16 @@ import type {
   TreeSubagent,
 } from './types'
 import { maskSecrets, shortCommand, shortPath } from './console'
+import { t } from './i18n'
 
 export { type EdgeSource, type NodeState, type TreeAgent, type TreeProject, type TreeWorktree, type TreeSubagent, type Tree, type RunHandles } from './types'
 
-export const SOURCE_LABEL: Record<EdgeSource, string> = {
-  orca: 'Orca',
-  orchestration: 'Orca orchestration',
-  'craftar-run': 'craftar run',
-  none: 'no recorded link',
+/** Source label lookup; must be called at render time to get localized text. */
+export function sourceLabel(source: EdgeSource): string {
+  if (source === 'orca') return 'Orca'
+  if (source === 'orchestration') return t('cg.link.orcaOrchestration')
+  if (source === 'craftar-run') return t('cg.link.craftarRun')
+  return t('cg.link.noLink')
 }
 
 const STATE_ORDER: Record<NodeState, number> = { waiting: 0, working: 1, done: 2 }

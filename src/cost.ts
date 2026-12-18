@@ -14,6 +14,7 @@ import type { Price } from './price'
 import { formatMoney } from './price'
 import { workspaceLabel } from './model'
 import { maskSecrets } from './console'
+import { t } from './i18n'
 
 export type CostSession = { sessionId: string; workspaceId: string | null; totalTokens: number }
 
@@ -84,7 +85,7 @@ export function costView(input: {
       price,
       money: {},
       note,
-      error: 'Session history is not available',
+      error: t('cg.cost.unavailable'),
     }
   }
 

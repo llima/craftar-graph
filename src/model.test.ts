@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
-import { buildTree, SOURCE_LABEL } from './model'
+import { buildTree, sourceLabel } from './model'
 
 const empty = { terminals: [], dispatches: [], runs: [] }
 
@@ -22,7 +22,7 @@ test('criterion 2: a craftar run draws its coordinator with two agents under it,
   assert.deepEqual([...c.children].sort(), ['tA:l1', 'tB:l2'])
   for (const id of ['tA:l1', 'tB:l2']) {
     assert.equal(t.agents[id].parentId, 'tC:lC')
-    assert.equal(SOURCE_LABEL[t.agents[id].source], 'craftar run')
+    assert.equal(sourceLabel(t.agents[id].source), 'craftar run')
   }
   assert.deepEqual(t.projects[0].worktrees[0].roots, ['tC:lC'])
 })
@@ -34,7 +34,7 @@ test('criterion 3: parentPaneKey draws an agent under its parent, marked Orca', 
   ] })] })
   assert.equal(t.agents['tK:l1'].parentId, 'tP:l1')
   assert.equal(t.agents['tK:l1'].role, 'child')
-  assert.equal(SOURCE_LABEL[t.agents['tK:l1'].source], 'Orca')
+  assert.equal(sourceLabel(t.agents['tK:l1'].source), 'Orca')
 })
 
 test('criterion 4: a worker-list row with coordinatedFrom draws its worker under that coordinator', () => {
@@ -43,7 +43,7 @@ test('criterion 4: a worker-list row with coordinatedFrom draws its worker under
     agent({ paneKey: 'tW:l1', address: 'term_work' }),
   ] })], dispatches: [{ dispatchId: 'd1', taskId: 'task_1', runId: 'run_1', agentTerminalHandle: 'term_work', coordinatedFrom: 'term_coord', resource: null }] })
   assert.equal(t.agents['tW:l1'].parentId, 'tC:l1')
-  assert.equal(SOURCE_LABEL[t.agents['tW:l1'].source], 'Orca orchestration')
+  assert.equal(sourceLabel(t.agents['tW:l1'].source), 'Orca orchestration')
   assert.equal(t.agents['tC:l1'].role, 'coordinator')
 })
 
@@ -61,7 +61,7 @@ test('criterion 5: subagents show their description and state under their agent'
 test('criterion 6: an agent with no recorded link sits under its worktree, marked no recorded link', () => {
   const t = buildTree({ ...empty, worktrees: [worktree({ agents: [agent({ paneKey: 'tA:l1', address: 'term_a' })] })] })
   assert.equal(t.agents['tA:l1'].parentId, null)
-  assert.equal(SOURCE_LABEL[t.agents['tA:l1'].source], 'no recorded link')
+  assert.equal(sourceLabel(t.agents['tA:l1'].source), 'no recorded link')
   assert.deepEqual(t.projects[0].worktrees[0].roots, ['tA:l1'])
 })
 
