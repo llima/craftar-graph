@@ -32,7 +32,7 @@ test('the settings are the seven of spec 64 plus the three stuck ones, with thei
   assert.equal(s.refreshSeconds.maximum, 600)
   assert.equal(s.cleanupIdleDays.default, 7)
   assert.equal(s.craftarRuns.default, true)
-  assert.equal(s.craftarRunsDir.default, '~/.local/share/craftar/orchestration/runs')
+  assert.equal(s.craftarRunsDir.default, '~/.local/share/*/orchestration/runs')
   assert.equal(s.orcaCli.default, '')
   assert.equal(s.planPath.default, '')
   assert.equal(s.pricePerMillion.default, '')

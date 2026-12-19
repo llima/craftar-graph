@@ -9,7 +9,15 @@ export type RunFs = {
   isDir(path: string): boolean
   isFile(path: string): boolean
   readFile(path: string): string
+  /** What tells that a path was not touched since; null when that cannot be told (gone, or changed just now). */
+  stamp?(path: string): string | null
 }
+
+/** What the last read found in each run folder, so that the next one opens only what changed. */
+export type RunCache = Map<string, { stamp: string | null; names: string[]; files: Map<string, { stamp: string | null; handle: string | null }> }>
+
+/** A file system may give two writes this close the same time, so a change this fresh is read again. */
+const FRESH_MS = 2_000
 
 export const nodeRunFs: RunFs = {
   readdir: (dir: string) => readdirSync(dir),
@@ -28,6 +36,11 @@ export const nodeRunFs: RunFs = {
     }
   },
   readFile: (path: string) => readFileSync(path, 'utf8'),
+  stamp: (path: string) => {
+    const s = lstatSync(path, { throwIfNoEntry: false })
+    if (!s || Date.now() - Math.max(s.mtimeMs, s.ctimeMs) < FRESH_MS) return null
+    return `${s.mode}:${s.dev}:${s.ino}:${s.size}:${s.mtimeMs}:${s.ctimeMs}`
+  },
 }
 
 /** A leading ~ or ~/ becomes home; on Windows also ~\. */
@@ -35,6 +48,34 @@ export function expandHome(p: string, home: string, platform: NodeJS.Platform = 
   if (p === '~') return home
   if (p.startsWith('~/') || (platform === 'win32' && p.startsWith('~\\'))) return home + p.slice(1)
   return p
+}
+
+/** The setting's default: the runs of every workspace on this computer. The only path with a `*` there is. */
+export const ALL_RUNS = '~/.local/share/*/orchestration/runs'
+/** The default up to 0.5.0, which a saved setting may still hold: it means the same. */
+const OLD_DEFAULT = '~/.local/share/craftar/orchestration/runs'
+
+/** The runs folders a setting names: every workspace's for the default, else the one folder written there. */
+function runsDirs(setting: string, home: string, fs: RunFs): string[] {
+  if (setting !== ALL_RUNS && setting !== OLD_DEFAULT) return [expandHome(setting, home)]
+  const share = join(home, '.local', 'share')
+  let names: string[]
+  try {
+    names = fs.readdir(share)
+  } catch {
+    return []
+  }
+  return names.sort().flatMap((name) => {
+    const steps = [join(share, name), join(share, name, 'orchestration'), join(share, name, 'orchestration', 'runs')]
+    return steps.every((dir) => fs.isDir(dir)) ? [steps[2]] : []
+  })
+}
+
+/** The run handles of every folder the setting names. */
+export function readRuns(setting: string, home: string, fs: RunFs = nodeRunFs, cache: RunCache = new Map()): RunHandles[] {
+  const before = new Map(cache)
+  cache.clear()
+  return runsDirs(setting, home, fs).flatMap((dir) => readRunHandles(dir, fs, before, cache))
 }
 
 /** Terminal handle pattern: term_ followed by alphanumerics, underscores and hyphens. */
@@ -49,9 +90,10 @@ const AGENT_FILE_RE = /^agent-(\d+)\.handle$/
  * For each directory entry sorted by name:
  *   read only coordinator.handle and files matching agent-<N>.handle
  *   each content trimmed, kept only when it matches the terminal handle pattern.
+ * What `before` holds with the same stamp is not opened again; `after` gets what this read found.
  * Agents sorted by N numerically. A run with neither file is skipped.
  */
-export function readRunHandles(runsDir: string, fs: RunFs = nodeRunFs): RunHandles[] {
+export function readRunHandles(runsDir: string, fs: RunFs = nodeRunFs, before: RunCache = new Map(), after: RunCache = new Map()): RunHandles[] {
   let entries: string[]
   try {
     entries = fs.readdir(runsDir)
@@ -62,14 +104,21 @@ export function readRunHandles(runsDir: string, fs: RunFs = nodeRunFs): RunHandl
   const runs: RunHandles[] = []
   for (const entry of entries.sort()) {
     const entryPath = join(runsDir, entry)
-    if (!fs.isDir(entryPath)) continue
-
+    const stamp = fs.stamp?.(entryPath) ?? null
+    const old = before.get(entryPath)
     let files: string[]
-    try {
-      files = fs.readdir(entryPath)
-    } catch {
-      continue
+    if (old && stamp !== null && old.stamp === stamp) {
+      files = old.names
+    } else {
+      if (!fs.isDir(entryPath)) continue
+      try {
+        files = fs.readdir(entryPath).filter((file) => file === 'coordinator.handle' || AGENT_FILE_RE.test(file))
+      } catch {
+        continue
+      }
     }
+    const found = new Map<string, { stamp: string | null; handle: string | null }>()
+    after.set(entryPath, { stamp, names: files, files: found })
 
     // Filter to only the files we're allowed to read
     const toRead: string[] = []
@@ -92,16 +141,23 @@ export function readRunHandles(runsDir: string, fs: RunFs = nodeRunFs): RunHandl
 
     for (const file of toRead) {
       const filePath = join(entryPath, file)
-      // Skip if not a plain file (e.g., link, FIFO, folder)
-      if (!fs.isFile(filePath)) continue
-      let content: string
-      try {
-        content = fs.readFile(filePath).trim()
-      } catch {
-        continue
+      const fileStamp = fs.stamp?.(filePath) ?? null
+      const known = old?.files.get(file)
+      let content: string | null = null
+      if (known && fileStamp !== null && known.stamp === fileStamp) {
+        content = known.handle
+      } else {
+        // Skip if not a plain file (e.g., link, FIFO, folder)
+        if (!fs.isFile(filePath)) continue
+        try {
+          const text = fs.readFile(filePath).trim()
+          content = HANDLE_RE.test(text) ? text : null
+        } catch {
+          continue
+        }
       }
-
-      if (!HANDLE_RE.test(content)) continue
+      found.set(file, { stamp: fileStamp, handle: content })
+      if (content === null) continue
 
       if (file === 'coordinator.handle') {
         coordinator = content
@@ -120,7 +176,7 @@ export function readRunHandles(runsDir: string, fs: RunFs = nodeRunFs): RunHandl
     // A run with neither file is skipped
     if (coordinator === null && agents.length === 0) continue
 
-    runs.push({ run: entry, coordinator, agents })
+    runs.push({ dir: entryPath, run: entry, coordinator, coordinatorFile: files.includes('coordinator.handle'), agents })
   }
 
   return runs

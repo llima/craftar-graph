@@ -33,7 +33,7 @@ import {
   sendAdmitted,
   type CliRunner,
 } from './sources'
-import { readRunHandles, expandHome, nodeRunFs, type RunFs } from './runs'
+import { ALL_RUNS, readRuns, type RunCache, expandHome, nodeRunFs, type RunFs } from './runs'
 import { readDirection, type Direction } from './direction'
 import { costView, type CostView, type CostSession } from './cost'
 import { parsePrice } from './price'
@@ -169,7 +169,8 @@ export default function activate(orca: OrcaWorkerApi): void {
   let lastCanvasWatch = 0
   let refreshSeconds = 20
   let craftarRuns = true
-  let craftarRunsDir = '~/.local/share/craftar/orchestration/runs'
+  let craftarRunsDir = ALL_RUNS
+  const runCache: RunCache = new Map()
   let planPath = ''
   let pricePerMillion = ''
   let cliPath: string | null = null
@@ -297,11 +298,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         readDispatches(run).catch(() => []), // Failed dispatches count as none, not as failure
       ])
 
-      let runs: Awaited<ReturnType<typeof readRunHandles>> = []
-      if (craftarRuns) {
-        const dir = expandHome(craftarRunsDir, getHome())
-        runs = readRunHandles(dir, runFsOverride ?? nodeRunFs)
-      }
+      const runs = craftarRuns ? readRuns(craftarRunsDir, getHome(), runFsOverride ?? nodeRunFs, runCache) : []
 
       tree = buildTree({ worktrees, terminals, dispatches, runs })
       for (const a of Object.values(tree.agents)) a.stuck = detectStuck(a, now, stuck, noteAction(trails, a, now))

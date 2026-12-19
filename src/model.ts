@@ -194,6 +194,32 @@ function agentSortKey(b: Built): string {
   return b.worktreeLabel
 }
 
+/** A tab a coordinator named itself: exactly one of the two names, after the status glyph Claude Code may put first. */
+const COORDINATOR_TAB = /^(?:[\u2800-\u28ff\u00b7\u2722\u2733\u2736\u273b\u273d*]\s+)?(?:COORDENADOR|COORDINATOR)$/u
+
+const runKey = (run: RunHandles): string => run.dir ?? run.run
+
+/**
+ * The coordinator's terminal of each run that holds no coordinator.handle, by run: the one tab so named in a worktree of
+ * the run's live agents. A guess is made only when nothing speaks against it: one such tab and no more, one agent in it,
+ * no run's file that names it, and no second run that would take it too.
+ */
+function coordinatorsByTab(runs: RunHandles[], terminals: RawTerminal[], agentAt: (handle: string) => { worktreeId: string } | undefined): Map<string, string> {
+  const named = new Set(runs.flatMap((r) => [...(r.coordinator ? [r.coordinator] : []), ...r.agents]))
+  const tabs = terminals.filter((t) => COORDINATOR_TAB.test(t.title.trim()))
+  const picked = new Map<string, string>()
+  for (const run of tabs.length > 0 ? runs : []) {
+    if (run.coordinator || run.coordinatorFile) continue
+    const worktrees = new Set(run.agents.flatMap((h) => agentAt(h)?.worktreeId ?? []))
+    const here = tabs.filter((t) => worktrees.has(agentAt(t.handle)?.worktreeId ?? t.worktreeId ?? ''))
+    const panes = here.filter((t) => agentAt(t.handle))
+    if (new Set(here.map((t) => t.tabId)).size !== 1 || panes.length !== 1 || named.has(panes[0].handle)) continue
+    picked.set(runKey(run), panes[0].handle)
+  }
+  const takers = [...picked.values()]
+  return new Map([...picked].filter(([, handle]) => takers.filter((h) => h === handle).length === 1))
+}
+
 export function buildTree(input: {
   worktrees: RawWorktree[]
   terminals: RawTerminal[]
@@ -361,16 +387,19 @@ export function buildTree(input: {
   }
 
   // Phase 3: Resolve craftar runs (source: craftar-run)
-  // Sort runs by name (code point order) so last one wins for conflicts
-  const sortedRuns = [...input.runs].sort((a, b) => a.run < b.run ? -1 : a.run > b.run ? 1 : 0)
+  // Sort runs by name (code point order) so last one wins for conflicts; two of one name by their folder
+  const order = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0
+  const sortedRuns = [...input.runs].sort((a, b) => order(a.run, b.run) || order(runKey(a), runKey(b)))
+  const byTab = coordinatorsByTab(sortedRuns, input.terminals, (handle) => byPaneKey.get(handleToPane.get(handle) ?? ''))
 
   // Track claims for alsoClaimedBy
-  const claims = new Map<string, { run: string; coordId: string }[]>()
+  const claims = new Map<string, { key: string; run: string; coordId: string }[]>()
 
   for (const run of sortedRuns) {
     // Find coordinator
-    if (!run.coordinator) continue
-    const coordPane = handleToPane.get(run.coordinator)
+    const handle = run.coordinator ?? byTab.get(runKey(run))
+    if (!handle) continue
+    const coordPane = handleToPane.get(handle)
     if (!coordPane) continue
     const coordinator = byPaneKey.get(coordPane)
     if (!coordinator) continue
@@ -387,7 +416,7 @@ export function buildTree(input: {
 
       // Track claim
       const existing = claims.get(agent.id) ?? []
-      existing.push({ run: run.run, coordId: coordinator.id })
+      existing.push({ key: runKey(run), run: run.run, coordId: coordinator.id })
       claims.set(agent.id, existing)
     }
   }
@@ -411,7 +440,7 @@ export function buildTree(input: {
 
     // Other claims go to alsoClaimedBy
     agent.alsoClaimedBy = agentClaims
-      .filter((c) => c.run !== winner.run)
+      .filter((c) => c.key !== winner.key)
       .map((c) => c.run)
       .sort()
   }

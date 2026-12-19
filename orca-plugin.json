@@ -90,16 +90,16 @@
       {
         "key": "craftarRuns",
         "title": "Show Craftar orchestration runs",
-        "description": "Include Craftar orchestration runs in the tree.",
+        "description": "Link the agents of Craftar orchestration runs to their coordinator. Off: no run folder is read.",
         "type": "boolean",
         "default": true
       },
       {
         "key": "craftarRunsDir",
         "title": "Craftar runs directory",
-        "description": "Where Craftar writes orchestration run folders.",
+        "description": "By default, the runs of every workspace on this computer. Write another folder to read only that one. In each run it reads only coordinator.handle and agent-<N>.handle.",
         "type": "string",
-        "default": "~/.local/share/craftar/orchestration/runs"
+        "default": "~/.local/share/*/orchestration/runs"
       },
       {
         "key": "refreshSeconds",
