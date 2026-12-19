@@ -7,6 +7,7 @@
 
 // The approved Canvas mockup (2026-12-18) ported to real data.
 
+import { routeAround } from './routes'
 import type { Tree, TreeAgent, TreeWorktree, NodeState } from '../types'
 import type { LogLine } from '../canvas-console'
 import type { Account } from '../accounts'
@@ -234,7 +235,6 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
   const regions: Region[] = []
   const nodes: CanvasNode[] = []
   const subs: SubCard[] = []
-  const around = new Map<string, string>() // an agent's line from its coordinator, past what the coordinator started
   const edges: Edge[] = []
   const ext = extras ?? { bots: [], projects: {}, tokens: {} }
 
@@ -635,10 +635,6 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
           w: SZ.agent[0],
           h: SZ.agent[1],
         })
-        if (tile.coord && tile.coordWorkers.length > 0 && col.agent.parentId === tile.coord.id) {
-          const mid = ax + t.w / 2, y = ay + rowY
-          around.set(col.agent.id, `M${mid},${ay + HEAD + SZ.agent[1]} V${ay + HEAD + SZ.agent[1] + 12} H${mid - rowOf(tile.coordWorkers) / 2 - 10} V${y - VY / 2} H${agentX + SZ.agent[0] / 2} V${y}`)
-        }
 
         placeRow(col.workers, ax + ox + colW / 2, ay + rowY + SZ.agent[1] + VY, col.agent.title, projectRegion.id, tile.branch)
 
@@ -683,9 +679,13 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
 
   // Create edges: one edge per drawn agent whose parentId is drawn
   const drawnIds = new Set(nodes.map((n) => n.card.id))
+  const at = new Map(nodes.map((n) => [n.card.id, n]))
+  // The agents with something they started in a row below them
+  const hasRow = new Set([...subs.map((x) => x.parent), ...nodes.filter((n) => n.size === 'worker').map((n) => tree.agents[n.card.id]?.parentId)])
   for (const node of nodes) {
     const agent = tree.agents[node.card.id]
-    const path = agent && around.get(agent.id)
+    const from = agent?.parentId ? at.get(agent.parentId) : undefined
+    const path = from && node.size !== 'worker' && hasRow.has(from.card.id) ? routeAround(from, node, regions) : undefined
     if (agent && agent.parentId && drawnIds.has(agent.parentId)) {
       edges.push({
         from: agent.parentId,

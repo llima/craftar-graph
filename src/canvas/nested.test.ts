@@ -39,7 +39,13 @@ function check(t: Tree, l: L, at = ''): void {
     assert.ok(s.x >= f.x && s.x + s.w <= f.x + f.w && s.y + s.h <= f.y + f.h, `${at} ${s.id} inside its frame`)
     for (const b of cards) assert.ok(b.name === s.id || s.x + s.w <= b.x || b.x + b.w <= s.x || s.y + s.h <= b.y || b.y + b.h <= s.y, `${at} ${s.id} over ${b.name}`)
   }
-  // A line with corners passes behind no card and stays in one worktree
+  // An agent with a row below it sends its other lines round that row
+  for (const e of l.edges) {
+    const a = by(l)[e.from], b = by(l)[e.to]
+    const row = b.size === 'worker' || ![...l.subs.map((s) => s.parent), ...l.nodes.filter((n) => n.size === 'worker').map((n) => t.agents[n.card.id].parentId)].includes(e.from)
+    assert.equal(Boolean(e.path), !row && b.frame !== 'bots', `${at} ${e.from}>${e.to} round ${a.card.id}'s row`)
+  }
+  // A line with corners passes behind no card
   for (const path of [...l.subs.map((s) => s.link), ...l.edges.flatMap((e) => e.path ?? [])]) {
     const steps = [...path.matchAll(/([MVH])([-\d.]+)(?:,([-\d.]+))?/g)]
     let [x, y] = [Number(steps[0][2]), Number(steps[0][3])]

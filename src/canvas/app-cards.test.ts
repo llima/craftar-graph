@@ -15,7 +15,7 @@ const agent = (id: string, over: Partial<TreeAgent>): TreeAgent => ({
 const snap = (state: TreeAgent['state']): CanvasSnapshot => ({
   tree: {
     projects: [{ name: 'acme-shop', waiting: [], worktrees: [{ id: 'w1', label: 'main', branch: 'main', path: null, isMain: true, worktreeSelector: null, roots: [], bot: null }] }],
-    agents: { z: agent('z', {}), a: agent('a', { state, subagents: [{ id: 's', agentType: 'Explore', description: null, state: 'working', startedAt: 1 }] }) },
+    agents: { z: agent('z', { parentId: 'a', source: 'craftar-run' }), a: agent('a', { state, subagents: [{ id: 's', agentType: 'Explore', description: null, state: 'working', startedAt: 1 }] }) },
   },
   at: 1, error: null, tokensToday: { total: 0, since: null }, accounts: { list: [], forecast: null, error: null },
   cost: { workspaces: [], tasks: [], total: 0, price: null }, direction: { error: null, plans: [] }, logs: {},
@@ -31,6 +31,7 @@ test('the page draws a subagent\'s card, and a click on it opens the drawer of t
     const world = byId('world'), stage = byId('stage'), sub = cardOf(world, 'parent')
     assert.ok(sub, 'the card is on the page')
     assert.match(byId('edges').innerHTML, /agent to its subagent/)
+    assert.match(byId('edges').innerHTML, /class="run" d="M[-\d.]+,[-\d.]+ V/, 'the line to its agent goes round the subagent')
     world.querySelector = () => cardOf(world, 'id')
     const at = { button: 0, pointerId: 1, clientX: 5, clientY: 5, target: { closest: (s: string) => (s.includes('node') ? sub : null) } }
     stage.on.pointerdown(at)
