@@ -200,7 +200,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
 
     for (const bc of botCards) {
       const id = bc.agent ? bc.agent.id : `bot:${bc.botInfo?.id ?? bc.botName}`
-      const engine = bc.botInfo?.agent ?? 'claude'
+      const engine = bc.botInfo?.agent || bc.agent?.agentType.toLowerCase() || ''
       const state = bc.agent ? bc.agent.state : 'done' as NodeState
       const look = bc.agent ? lookOf(bc.agent) : 'done' as Look
       const paused = bc.botInfo?.paused ?? false

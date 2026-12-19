@@ -48,6 +48,9 @@ export function engineName(eng: string): string {
   return NAMES[eng] ?? eng
 }
 
+/** The mark of an engine with none of its own: the mockup's "agents started" figure, never another engine's mark. */
+const NEUTRAL = '<svg class="sicon" viewBox="0 0 24 24" role="img" aria-label="Agent" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><title>Agent</title><rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 4v4M9 13h.01M15 13h.01M3 13v2M21 13v2"/></svg>'
+
 export function icon(eng: string): string {
   return eng === 'antigravity'
     ? `<img class="sicon" src="${AGY_URI}" alt="Antigravity" title="Antigravity">`
@@ -57,7 +60,9 @@ export function icon(eng: string): string {
     ? `<img class="sicon kiro" src="${KIRO_URI}" alt="Kiro" title="Kiro">`
     : eng === 'codex'
     ? `<svg class="sicon" viewBox="0 0 24 24" role="img" aria-label="Codex" fill="currentColor" fill-rule="evenodd"><title>Codex</title><path d="${CODEX_D}"/></svg>`
-    : `<svg class="sicon" viewBox="0 0 24 24" role="img" aria-label="Claude"><title>Claude</title><path fill="#D97757" d="${CLAUDE_D}"/></svg>`
+    : eng === 'claude'
+    ? `<svg class="sicon" viewBox="0 0 24 24" role="img" aria-label="Claude"><title>Claude</title><path fill="#D97757" d="${CLAUDE_D}"/></svg>`
+    : NEUTRAL
 }
 
 /** The mockup's metric strip icons, by the metric label. */

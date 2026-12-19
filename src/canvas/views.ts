@@ -254,8 +254,8 @@ export function feedHtml(cards: FeedCard[], digest: Digest | null, entries: Toda
     // Sort newest first (entries should already be sorted, but ensure)
     const sorted = [...entries].sort((a, b) => b.at - a.at)
     for (const e of sorted) {
-      // Get engine from tree.agents[entry.agentId].agentType when found, else 'claude'
-      let engine = 'claude'
+      // The entry's agent's engine while it is in the tree; else none, which draws the neutral mark
+      let engine = ''
       if (tree && e.agentId && tree.agents[e.agentId]) {
         engine = tree.agents[e.agentId].agentType.toLowerCase()
       }
