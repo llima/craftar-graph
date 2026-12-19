@@ -97,7 +97,7 @@
       {
         "key": "craftarRunsDir",
         "title": "Craftar runs directory",
-        "description": "By default, the runs of every workspace on this computer. Write another folder to read only that one. In each run it reads only coordinator.handle and agent-<N>.handle.",
+        "description": "By default, the runs of every workspace on this computer. Write another folder to read only that one (for Craftar's own, its absolute path). In each run it reads only coordinator.handle and agent-<N>.handle.",
         "type": "string",
         "default": "~/.local/share/*/orchestration/runs"
       },

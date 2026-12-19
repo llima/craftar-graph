@@ -57,7 +57,7 @@ One write, only when the person presses Send (or Enter) in a terminal agent's Ca
 
 Files it reads outside Orca, read only:
 
-- `coordinator.handle` and `agent-<N>.handle` of each Craftar run, in `~/.local/share/*/orchestration/runs`: the runs of **every** workspace on this computer, a client's included. It lists those folders and opens no other file in them, follows no link, and nothing read there leaves the machine. `craftarRunsDir` set to another folder makes it read only that one; `craftarRuns` off, none.
+- `coordinator.handle` and `agent-<N>.handle` of each Craftar run, in `~/.local/share/*/orchestration/runs`: the runs of **every** workspace on this computer, a client's included. It lists those folders and opens no other file in them, follows no link, and nothing read there leaves the machine. `craftarRunsDir` set to another folder makes it read only that one; `craftarRuns` off, none. The default of earlier versions, `~/.local/share/craftar/orchestration/runs`, may still be saved in your settings and means every workspace too: to read only that folder, write its absolute path.
 - Antigravity's conversation files, `<id>.db` under `~/.gemini/antigravity/conversations` and `~/.gemini/antigravity-cli/conversations`: only the token counts and step times, never the conversation text; no link is followed and nothing is stored.
 - The plan file or folder of `planPath` (the Direction section).
 - The folder size walk of each Cleanup candidate (no content read, only sizes).
@@ -88,9 +88,9 @@ Measured on a live Orca (2026-12-18): a worker of a local `orchestration dispatc
 
 ### How a Craftar run is linked
 
-A run's `agent-<N>.handle` files name its agents' terminals, and its `coordinator.handle` the coordinator's. A run with no `coordinator.handle` is led by the tab titled exactly `COORDENADOR` or `COORDINATOR` (a status glyph of Claude Code before it does not count) in the worktree where the run's live agents are, and only when nothing speaks against it: there is one such tab and no more in those worktrees, one agent runs in it, no run's file names it, and no other live run would take it too. Otherwise the agents stay without a coordinator.
+A run's `agent-<N>.handle` files name its agents' terminals, and its `coordinator.handle` the coordinator's. A run with no `coordinator.handle` is led by the tab titled exactly `COORDENADOR` or `COORDINATOR` (a status glyph of Claude Code before it does not count) in the worktree where the run's live agents are, and only when nothing speaks against it: there is one such tab and no more in those worktrees, one agent runs in it, no run's file names it, no other live run would take it too, and no run with a live agent there has lost the coordinator its file names. Otherwise the agents stay without a coordinator.
 
-A `coordinator.handle` always wins, also one whose terminal is closed or that holds no handle: the run then has no coordinator on the Canvas until the file is written again or removed. A name may be any tab's, while the file is what the run itself says, so the plugin does not guess over it. Two runs with the same name in two workspaces stay apart.
+A `coordinator.handle` always wins, also one whose terminal is closed, that holds no handle or that is a link: the run then has no coordinator on the Canvas until the file is written again or removed. A name may be any tab's, while the file is what the run itself says, so the plugin does not guess over it. Two runs with the same name in two workspaces stay apart.
 
 ## Canvas
 
