@@ -83,12 +83,10 @@ test('after the Esc the message waits for the prompt, and only for this question
   assert.deepEqual(late.outcome, { ok: true })
   assert.equal(late.sent.length, 2)
   const never: [string, World, string][] = [
-    ['never idle', { after: () => ONE.agent }, 'cg.ask.notIdle'],
     ['it works on', { after: () => ({ ...ONE.agent, state: 'working', programStatus: { state: 'working' } }) }, 'cg.ask.notIdle'],
     ['a permission request came', { after: () => PERMISSION }, 'cg.ask.notIdle'],
     ['idle after something else', { after: () => ({ ...IDLE, toolName: 'Bash', toolInput: 'touch acme.txt' }) }, 'cg.ask.notIdle'],
     ['idle after another question', { after: () => ({ ...IDLE, toolInput: 'Which acme door?' }) }, 'cg.ask.notIdle'],
-    ['the agent left', { after: () => null }, 'cg.ask.notIdle'],
     ['text at the prompt that Orca does not name', { prompt: screenOf(['❯ an older acme message', RULE, '❯ teal', RULE]) }, 'cg.ask.draft'],
     ['no prompt on screen', { prompt: screenOf([RULE]) }, 'cg.ask.notIdle'],
     ['text left at the prompt', { prompt: screenOf(PROMPT, { draft: 'teal' }) }, 'cg.ask.draft'],
@@ -101,6 +99,16 @@ test('after the Esc the message waits for the prompt, and only for this question
     assert.deepEqual(calls.filter((c) => c === 'esc' || c === 'terminal send'), ['esc'], what)
     assert.ok(what === 'a permission request came' ? waited === 0 : waited <= IDLE_MS + 200, what)
   }
+})
+
+test('a question not seen to close is not called closed', async () => {
+  const cases: [string, World][] = [['still open', { after: () => ONE.agent }], ['the agent is not seen', { after: () => null }]]
+  for (const [what, world] of cases) {
+    const { outcome, sent } = await answer(world)
+    assert.deepEqual([outcome, sent.length], [{ ok: false, why: 'cg.ask.stillOpen' }, 1], what)
+  }
+  const again = await answer({ after: () => ({ ...ONE.agent, stateStartedAt: 5000 }) })
+  assert.deepEqual(again.outcome, { ok: false, why: 'cg.ask.notIdle', closed: true }, 'asked again: this one did close')
 })
 
 test('nothing is sent twice: not the Esc, not a refused message, not an unconfirmed one', async () => {

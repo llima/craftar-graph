@@ -72,8 +72,11 @@ export async function answerQuestion(
   const closed = (why: string): Outcome => ({ ok: false, why, closed: true })
   const until = clock.now() + IDLE_MS
   let why = 'cg.ask.notIdle'
+  // Closed only once a look shows something else than this question waiting
+  let open = true
   for (;;) {
     const now = await orNull(look(run, t))
+    if (now) open = now.programStatus?.state === 'blocked' && now.programStatus.kind === 'question' && now.toolInput === a.toolInput && now.stateStartedAt === a.stateStartedAt
     if (now?.programStatus?.kind === 'permission') return closed('cg.ask.notIdle')
     // Still this question, now closed: idle after anything else is not the prompt this answer was for
     if (now?.programStatus?.state === 'idle' && now.toolName === a.toolName && now.toolInput === a.toolInput) {
@@ -87,7 +90,7 @@ export async function answerQuestion(
         if (prompt) why = 'cg.ask.draft'
       }
     }
-    if (clock.now() >= until) return closed(why)
+    if (clock.now() >= until) return open ? no('cg.ask.stillOpen') : closed(why)
     await clock.wait(LOOK_MS)
   }
 
