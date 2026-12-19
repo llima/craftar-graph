@@ -181,8 +181,8 @@ img.sicon.kiro { border-radius: 4px; }
 .legend h4.add { color: var(--cg-run); }
 .legend span { display: inline-flex; align-items: center; gap: 8px; }
 .legend svg { width: 24px; height: 8px; flex: none; }
-.legend svg path { stroke: var(--sg-muted-fg); stroke-width: 1.5; fill: none; }
-.legend svg path.run { stroke: var(--cg-run); stroke-width: 2; }
+.legend svg:not(.mk) path { stroke: var(--sg-muted-fg); stroke-width: 1.5; fill: none; }
+.legend svg:not(.mk) path.run { stroke: var(--cg-run); stroke-width: 2; }
 .legend .note { font-size: 12px; line-height: 1.4; }
 .region.project .rhead { align-items: center; }
 .picon { width: 30px; height: 30px; flex: none; display: inline-grid; place-items: center; border-radius: 7px; overflow: hidden; align-self: center; }

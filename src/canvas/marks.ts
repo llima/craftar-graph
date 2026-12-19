@@ -50,6 +50,8 @@ export const MARK_CSS: string = `
 .ntop { align-items: center; }
 /* Seen from far, marks and state borders grow; the row keeps its height, so nothing moves. */
 .world.far .ntop .mk { width: 40px; height: 40px; margin: -10px 0 -4px; }
+.world.far .z-agent .ntop .mk { margin-top: -12px; }
+.world.far .z-worker .ntop .mk { margin-top: -14px; }
 .world.far .node.z-sub .ntop .mk { width: 34px; height: 34px; margin: -9px 0 -5px; }
 .world.far .strip .mk { width: 24px; height: 24px; margin: -5px 0; }
 .world.far .node.s-working { box-shadow: 0 0 0 2px color-mix(in oklab, ${YELLOW} 50%, var(--sg-border)); }
@@ -58,7 +60,7 @@ export const MARK_CSS: string = `
 .node.s-working { border-color: color-mix(in oklab, ${YELLOW} 50%, var(--sg-border)); }
 .node.worker.s-working { border-top-color: var(--eng, color-mix(in oklab, ${YELLOW} 50%, var(--sg-border))); }
 .node.s-working:hover { border-color: var(--sg-muted-fg); }
-.node.sel { border-color: var(--sg-fg); }
+.node.sel:not(.needs) { border-color: var(--sg-fg); }
 .c-type .mk, .dock .dk-g .mk { margin-right: 5px; }
 .dock small.run { color: var(--sg-muted-fg); }
 .chat .ch .stb i { width: auto; height: auto; border-radius: 0; background: none; display: inline-flex; }

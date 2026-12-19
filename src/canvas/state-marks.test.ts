@@ -6,6 +6,7 @@ import { cardHtml, regionHtml, subCardHtml } from './render'
 import { feedCards, feedHtml, taskRows, tasksHtml } from './views'
 import { groupRows, groupsHtml } from './dock-views'
 import { LEGEND_HTML } from './icons'
+import { CSS } from './styles'
 import type { Tree, TreeAgent } from '../types'
 
 const ag = (id: string, over: Partial<TreeAgent> = {}): TreeAgent => ({
@@ -31,9 +32,13 @@ test('the same mark stands on the card, the worktree header, Feed, Tasks, Groups
     has(tasksHtml(taskRows(t), 2), 'Tasks')
     has(LEGEND_HTML, 'the legend')
     if (state === 'needs') has(feedHtml(feedCards(t), null, [], t), 'Feed')
-    if (state === 'needs' || state === 'working') has(groupsHtml(groupRows(l)), 'Groups')
+    if (state !== 'done') has(groupsHtml(groupRows(l)), 'Groups')
     for (const s of l.subs) has(subCardHtml(s, 2), 'a subagent card')
   }
+})
+
+test('no older rule of the legend paints over the marks', () => {
+  assert.doesNotMatch(CSS, /\.legend svg path/)
 })
 
 test('only working spins, never for a person who asks for less motion, and its border is quieter than needs you', () => {
