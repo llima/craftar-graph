@@ -8,11 +8,13 @@ import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 // Each read costs Orca several processes, and busy agents send an event every moment: here the clock is the test's own.
 let state: 'working' | 'done' = 'working'
 let reads: number[] = []
+let slow: Promise<void> | null = null // what a read waits for, when a test holds one
 main.setAntigravityForTests({ open: null })
 main.setCliRunnerForTests(async (args) => {
   const key = `${args[0]} ${args[1]}`
   if (key === 'worktree ps') {
     reads.push(Date.now())
+    await slow
     return { worktrees: [worktree({ repo: 'acme-shop', agents: [agent({ paneKey: 'tA:l', address: 'term_a', state })] })] }
   }
   if (key === 'terminal list') return { terminals: [terminal('term_a', 'tA', 'l')] }
@@ -119,6 +121,39 @@ test('an event held back while closed is read at the open pace once someone look
   await w.deactivate()
 })
 
+test('a request that does not watch opens nothing', async () => {
+  const { w, ask } = await start(20)
+  await ask('graph.snapshot', { fresh: true, watching: false })
+  await pass(5_000)
+  await ask('graph.snapshot', { fresh: false, watching: false })
+  assert.equal(reads.length, 1)
+  await w.deactivate()
+})
+
+test('opening during a read waits for that one, and an event that came during it is read at the open pace', async () => {
+  const { w, event, ask } = await start(20)
+  await event()
+  await pass(30_000)
+  assert.equal(reads.length, 1)
+  let go = () => {}
+  slow = new Promise((r) => { go = r })
+  await event()
+  await pass(600)
+  assert.equal(reads.length, 2)
+  await event()
+  const answer = w.request('graph.snapshot', { fresh: false, watching: true, opened: true })
+  await settle()
+  slow = null
+  go()
+  await answer
+  assert.equal(reads.length, 2, 'the read that was running answers')
+  state = 'done'
+  await pass(2_500)
+  assert.equal(reads.length, 3)
+  assert.equal(await ask('graph.snapshot', { fresh: false, watching: true }), 'done')
+  await w.deactivate()
+})
+
 test('a refresh by hand is never held back', async () => {
   const { w, ask } = await start(20)
   for (let i = 1; i <= 3; i++) {
@@ -136,4 +171,8 @@ test('the panel says when it opens, and only then', async () => {
   await view.post('graph.changed', {})
   assert.deepEqual(asked.slice(1), [{ fresh: false, watching: true }])
   view.unmount()
+  asked.length = 0
+  const again = await mount(panel, { host })
+  assert.deepEqual(asked[0], { fresh: false, watching: true, opened: true }, 'each time it opens')
+  again.unmount()
 })

@@ -56,8 +56,6 @@ const knownKeysAtom = atom<Set<string>>(new Set())
 const selectedAtom = atom<string | null>(null)
 const cleanupAtom = atom<CleanupScan | null>(null)
 const cleanupLoadingAtom = atom<boolean>(false)
-// Track if the panel has sent its first request (the one that activates it)
-const activatedAtom = atom<boolean>(false)
 const filterAtom = atom<ViewFilter>('all')
 const FILTER_OPTIONS = [
   { value: 'all', label: t('ab.filterAll') },
@@ -66,16 +64,9 @@ const FILTER_OPTIONS = [
 ] as const
 const FILTER_OF: Record<string, ViewFilter> = { all: 'all', waiting: 'waiting', stuck: 'stuck' }
 
-async function loadSnapshot(): Promise<void> {
+async function loadSnapshot(opened = false): Promise<void> {
   try {
-    // The first request (activate) says opened: true; later ones leave the key out
-    const activated = read(activatedAtom)
-    const input: { fresh: boolean; watching: boolean; opened?: boolean } = { fresh: false, watching: true }
-    if (!activated) {
-      input.opened = true
-      set(activatedAtom, true)
-    }
-    const snap = (await plugin.request('graph.snapshot', input)) as Snapshot
+    const snap = (await plugin.request('graph.snapshot', { fresh: false, watching: true, ...(opened ? { opened } : {}) })) as Snapshot
     set(snapshotAtom, snap)
     // Reset the filter to 'all' when the chosen option is no longer available
     const currentFilter = read(filterAtom)
@@ -175,7 +166,7 @@ export function setup(ctx: PanelContext): void {
   )
 
   // Load initial data
-  void loadSnapshot()
+  void loadSnapshot(true)
   void loadCollapsed()
 }
 
