@@ -142,7 +142,8 @@ The worker's log (`orca plugin logs`) says when history could not be read, when 
 ## Store images
 
 `assets/icon.png` is drawn from `assets/icon.svg`. The cover and the three screenshots were drawn on 2026-12-19 by 0.7.0's own Canvas code in a
-headless browser, on made-up `acme` data, never from anybody's Orca. Draw them again when the Canvas changes.
+headless browser, on made-up `acme` data put through the worker's own functions for the console lines, the conversation, the digest
+and Today, never from anybody's Orca. Draw them again when the Canvas changes.
 
 ## Logos
 

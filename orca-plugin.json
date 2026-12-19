@@ -25,20 +25,17 @@
     {
       "path": "assets/screenshots/1-canvas.png",
       "alt": "The Canvas on made-up acme data: a coordinator above two agents, with a Codex and a Kiro worker below one and two subagents on violet lines below the other",
-      "caption": "See who started whom, and who waits for you",
-      "theme": "dark"
+      "caption": "See who started whom, and who waits for you"
     },
     {
       "path": "assets/screenshots/2-reply.png",
-      "alt": "The drawer of a terminal agent that waits for an answer: its conversation, and a box to reply to it",
-      "caption": "Read a terminal agent's conversation and reply to it",
-      "theme": "dark"
+      "alt": "The drawer of a terminal agent on made-up acme data: the conversation, the question it waits on, and a box to reply",
+      "caption": "Read a terminal agent's conversation and reply to it"
     },
     {
       "path": "assets/screenshots/3-feed.png",
-      "alt": "The Feed on made-up acme data: two agents waiting for an answer, a digest of the day and what finished today",
-      "caption": "What waits for you, and what finished today",
-      "theme": "dark"
+      "alt": "The Feed on made-up acme data: two agents waiting for an answer, a digest since the plugin started, and today's list of who waits and what finished",
+      "caption": "What waits for you, and what finished today"
     }
   ],
   "contributes": {
