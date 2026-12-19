@@ -2,7 +2,7 @@
 
 Craftar Graph is based on [Swarm Graph](https://github.com/purp1le/orca-swarm-graph) by purp1le (MIT).
 
-What is ported: the Orca CLI runner and its allow list, the tree model, the masking of secrets and addresses, the token counts and cost, the plan reader, the price formatter, the direction reader, the account and limit reading, the cleanup scan, the Antigravity token counts, the stuck mark (no activity, permission waiting, going in circles), the Today section and its digest (in memory only), the dictionary (i18n.ts, strings.ts), the Canvas and its console lines, English only.
+What is ported: the Orca CLI runner and its allow list, the tree model, the masking of secrets and addresses, the token counts and cost, the plan reader, the price formatter, the direction reader, the account and limit reading, the cleanup scan, the Antigravity token counts, the stuck mark (no activity, permission waiting, going in circles), the Today section and its digest (in memory only), the dictionary (i18n.ts, strings.ts), the Canvas, its left dock and its console lines, English only.
 
 What is left out: Swarm Graph's group editor, cards inbox, bot asks, option buttons, pins, renaming, the model summary, other machines, and every write but the drawer's send.
 
@@ -95,7 +95,7 @@ The header's five buttons open a dock at the left, read only; the same button, i
 - Direction: the plans of `planPath`, as the panel reads them.
 - Accounts: each account of this computer, how much of each window is used, when it runs out at this pace and when it resets.
 - Groups: Bots and each project on the Canvas, how many agents each has and who waits for you. A click moves the Canvas to that frame; it stores nothing, and you cannot make groups of your own.
-- Cleanup: what the panel's Cleanup shows, as a list only. Opening it asks for the scan (the read only git commands above); one finished less than 5 minutes ago is shown again. It removes nothing.
+- Cleanup: the workspaces ready to remove, with their project, idle days, size and last result, and the kept ones by reason. Opening it asks for the scan (the read only git commands above); one finished less than 5 minutes ago is shown again. It removes nothing.
 - Tokens: today's count, then every session's by workspace, pull request and task, with the cost when a price is set.
 
 Only Cleanup makes the worker read anything; the others show what the Canvas already has.

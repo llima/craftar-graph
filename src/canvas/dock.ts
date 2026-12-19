@@ -1,5 +1,12 @@
+// Ported from Swarm Graph 0.4.0 by purp1le (https://github.com/purp1le/orca-swarm-graph), editor/app.ts, MIT:
+// Copyright (c) 2026 purp1le
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+// documentation files (the "Software"), to deal in the Software without restriction, subject to the conditions of the
+// MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
+// portions of the Software. Full text in LICENSE.
+
 // The Canvas's left dock: what the header's five buttons open, read only. The approved mockup draws the buttons only; the
-// dock at the left is Swarm Graph's idea, its code is ours. Groups moves the Canvas to a frame, and only Cleanup asks the
+// dock at the left follows Swarm Graph's. Groups moves the Canvas to a frame, and only Cleanup asks the
 // worker for anything, once per opening.
 
 import type { CanvasSnapshot } from '../canvas-types'

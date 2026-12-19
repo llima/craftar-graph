@@ -1,4 +1,11 @@
-// The left dock's styles, in the mockup's colours and type (styles.ts holds the mockup's own rules, unchanged).
+// Ported from Swarm Graph 0.4.0 by purp1le (https://github.com/purp1le/orca-swarm-graph), editor/styles.ts, MIT:
+// Copyright (c) 2026 purp1le
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+// documentation files (the "Software"), to deal in the Software without restriction, subject to the conditions of the
+// MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
+// portions of the Software. Full text in LICENSE.
+
+// The left dock's styles: its frame, title and body follow Swarm Graph's, in the mockup's colours and type (styles.ts holds the mockup's own rules, unchanged).
 
 export const DOCK_CSS: string = `
 /* In a narrow window the header's numbers give way, last one first and whole, so the five buttons stay on screen. */
