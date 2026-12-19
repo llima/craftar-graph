@@ -129,3 +129,22 @@ test('a click on a Groups row only moves the Canvas: no worker call', async () =
     assert.deepEqual(asks, [])
   })
 })
+
+test('a Groups row keeps the focus when the list is drawn again, also when two rows go to one frame', async () => {
+  await withDock(async () => null, async ({ dock, btn, body }) => {
+    const rows = (agents: number) => [
+      { id: 'project-acme', name: 'acme', agents, working: 0, waits: 0, needs: [], icon: null },
+      { id: 'project-acme-kid', name: 'acme-kid', agents: 1, working: 0, waits: 0, needs: [], icon: null, drawnIn: [{ id: 'project-acme', name: 'acme' }] },
+    ]
+    dock.update(snap('x'), rows(1))
+    btn.groups.fire('click')
+    const drawn = [...body.innerHTML.matchAll(/data-row="([^"]*)" data-goto="([^"]*)"/g)].map(([, row, goto]) => Object.assign(new El(), { dataset: { row, goto } }))
+    assert.equal(drawn.length, 2)
+    Object.assign(body, { querySelectorAll: () => drawn })
+    for (const [i, want] of [[0, [1, 0]], [1, [1, 1]]] as const) {
+      Object.assign((globalThis as unknown as { document: object }).document, { activeElement: drawn[i] })
+      dock.update(snap('x'), rows(i + 2))
+      assert.deepEqual(drawn.map((e) => e.focused), want)
+    }
+  })
+})

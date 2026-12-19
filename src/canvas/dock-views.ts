@@ -13,9 +13,9 @@ import type { CleanupRow } from '../cleanup'
 import type { CostItem } from '../cost'
 import { formatResetTime } from '../view'
 import { t } from '../i18n'
-import { icon } from './icons'
+import { BOTS_ICON, icon } from './icons'
 import { mark } from './marks'
-import { runsOutOf, type layoutCanvas, type Region } from './model'
+import { runsOutOf, type layoutCanvas, type Region, type Unframed } from './model'
 import { esc, projIcon, short } from './render'
 
 const none = (text: string): string => `<p class="dk-none">${esc(text)}</p>`
@@ -108,26 +108,35 @@ export function cleanupHtml(scan: CleanupScan | null, now: number): string {
     (kept > 0 ? `<details class="dk-k"><summary>Kept \u00b7 ${kept}</summary>${keptHtml}</details>` : '') + foot
 }
 
-export type GroupRow = { id: string; name: string; agents: number; working: number; waits: number; needs: string[]; icon: Region['icon'] }
+export type GroupRow = { id: string; name: string; agents: number; working: number; waits: number; needs: string[]; icon: Region['icon']; drawnIn?: { id: string; name: string }[] }
 
-/** One row per frame the Canvas draws: Bots, then each project. */
+/** One row per frame the Canvas draws, Bots and then each project, then each project with no frame: `drawnIn` says where its agents are. */
 export function groupRows(l: ReturnType<typeof layoutCanvas>): GroupRow[] {
   const frames = l.regions.filter((r) => r.kind === 'bots' || r.kind === 'project')
-  return frames.map((r) => {
+  const drawn = frames.map((r): GroupRow => {
     // But for a listed bot with no session
     const agents = l.nodes.filter((n) => n.frame === r.id && !n.card.id.startsWith('bot:'))
     return { id: r.id, name: r.name ?? '', agents: agents.length, working: agents.filter((n) => n.look === 'working').length, waits: agents.filter((n) => n.look === 'waits').length, needs: agents.filter((n) => n.look === 'needs').map((n) => n.card.name), icon: r.icon ?? null }
   })
+  const row = (p: Unframed): GroupRow => ({ id: `project-${p.name}`, name: p.name, agents: p.agents, working: 0, waits: 0, needs: [], icon: p.icon, drawnIn: p.frames })
+  return [...drawn, ...l.others.filter((p) => p.agents > 0).map(row), ...l.others.filter((p) => p.agents === 0).map(row)]
 }
 
 export function groupsHtml(rows: GroupRow[]): string {
   if (rows.length === 0) return none('Nothing on the Canvas')
   return rows.map((r) => {
+    const name = `${r.id === 'bots' ? BOTS_ICON : projIcon(r.name, r.icon)}<b>${esc(r.name)}</b>`
+    if (r.drawnIn && r.drawnIn.length === 0) return `<button class="dk-g" disabled>${name}<span class="muted">No activity</span></button>`
+    const agents = `${r.agents} ${r.agents === 1 ? 'agent' : 'agents'}`
+    if (r.drawnIn) {
+      const where = r.drawnIn.map((f) => f.name).join(', ')
+      return `<button class="dk-g" data-row="${esc(r.id)}" data-goto="${esc(r.drawnIn[0].id)}" title="Show ${esc(r.drawnIn[0].name)} on the Canvas">${name}<small>${agents}, drawn in ${esc(where)}</small></button>`
+    }
     const k = r.needs.length
     const needs = k > 0 ? `<small class="attn">${mark('needs')}${k} ${k === 1 ? 'needs' : 'need'} you: ${esc(r.needs.join(', '))}</small>` : ''
     const working = r.working > 0 ? `<small class="run">${mark('working')}${r.working} working</small>` : ''
     const waits = r.waits > 0 ? `<small class="run">${mark('waits')}${r.waits} ${r.waits === 1 ? 'waits' : 'wait'} for workers</small>` : ''
-    return `<button class="dk-g" data-goto="${esc(r.id)}" title="Show ${esc(r.name)} on the Canvas">${projIcon(r.name, r.icon)}<b>${esc(r.name)}</b><span class="muted">${r.agents} ${r.agents === 1 ? 'agent' : 'agents'}</span>${needs}${working}${waits}</button>`
+    return `<button class="dk-g" data-row="${esc(r.id)}" data-goto="${esc(r.id)}" title="Show ${esc(r.name)} on the Canvas">${name}<span class="muted">${agents}</span>${needs}${working}${waits}</button>`
   }).join('')
 }
 
@@ -141,4 +150,16 @@ export function frameView(r: { x: number; y: number; w: number; h: number }, sta
   }
   const z = Math.max(0.15, Math.min((free - 80) / r.w, (stage.h - 120) / r.h, 1))
   return { z, tx: from + (free - r.w * z) / 2 - r.x * z, ty: 32 - r.y * z }
+}
+
+/**
+ * How far what the person looks at moved between two drawings: the frame or worktree nearest the point `at`, of those in
+ * both, the smallest one on a tie; null when nothing is in both.
+ */
+export function movedBy(before: readonly Region[], after: readonly Region[], at: { x: number; y: number }): { x: number; y: number } | null {
+  const now = new Map(after.map((r) => [r.id, r]))
+  const away = (r: Region): number => Math.hypot(Math.max(r.x - at.x, 0, at.x - r.x - r.w), Math.max(r.y - at.y, 0, at.y - r.y - r.h))
+  const near = before.filter((r) => now.has(r.id)).sort((a, b) => away(a) - away(b) || a.w * a.h - b.w * b.h)[0]
+  const to = near && now.get(near.id)
+  return to ? { x: to.x - near.x, y: to.y - near.y } : null
 }

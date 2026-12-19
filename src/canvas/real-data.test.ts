@@ -67,7 +67,6 @@ test('one of a thing is singular, on the Canvas and in the panel', () => {
   assert.match(mstripHtml(numbers(2)), /<span>total tokens</)
   const meta = (...w: RawWorktree[]) => layoutCanvas(treeOf(...w), {}).regions.find((r) => r.kind === 'project')!.meta
   assert.equal(meta(wt([agent()])), '1 worktree \u00b7 1 agent')
-  assert.equal(meta(wt([])), '1 worktree \u00b7 0 agents')
   const waits = agent({ paneKey: 'p2', state: 'waiting' })
   assert.equal(meta(wt([agent(), waits])), '1 worktree \u00b7 2 agents \u00b7 1 needs you')
   assert.equal(meta(wt([agent({ state: 'waiting' }), waits]), wt([], { worktreeId: 'w2' })), '2 worktrees \u00b7 2 agents \u00b7 2 need you')

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { headerNumbers, layoutCanvas } from './model'
 import { groupRows } from './dock-views'
 import { cardHtml, subCardHtml } from './render'
-import { checkDrawing } from '../../test-support/canvas-check'
+import { checkDrawing, follow, plain } from '../../test-support/canvas-check'
 import type { Tree, TreeAgent, TreeSubagent, TreeWorktree } from '../types'
 
 const sub = (id: string, over: Partial<TreeSubagent> = {}): TreeSubagent => ({ id, agentType: 'Explore', description: `acme search ${id}`, state: 'working', startedAt: 1, ...over })
@@ -30,6 +30,24 @@ test('a subagent has a small card of its own below the agent that started it, wi
   assert.doesNotMatch(html, /data-id=/)
   for (const text of ['Explore', 'acme search s', 'finished', '9 min']) assert.ok(html.includes(text), text)
   assert.doesNotMatch(cardHtml(a), /Explore|class="subs"/, 'no strip inside the card')
+})
+
+test('the line to a subagent is the curve between two agents, in one row and into the rows below it', () => {
+  for (const n of [1, 2, 3]) {
+    const l = layoutCanvas(tree([wt('w')], ag('a', { subagents: subs(n) })), {})
+    for (const s of l.subs) assert.equal(s.link, plain(l.nodes[0], s), `${n}`)
+  }
+  for (const n of [4, 5, 8, 12]) {
+    const t = tree([wt('w')], ag('a', { subagents: subs(n) })), l = layoutCanvas(t, {}), top = l.subs[0].y
+    checkDrawing(t, l, `${n}`)
+    for (const s of l.subs) {
+      if (s.y === top) { assert.equal(s.link, plain(l.nodes[0], s), `${n}`); continue }
+      // Down a gap between two columns, never outside them, and from there with a curve as wide as it needs
+      const gap = follow(s.link).points.filter(([, y]) => y > top && y < top + s.h).map(([x]) => x)
+      for (const x of gap) assert.ok(x > Math.min(...l.subs.map((o) => o.x)) && x < Math.max(...l.subs.map((o) => o.x + o.w)), `${n}: ${s.id} between the columns`)
+      assert.ok(s.link.split('C').length === 3 && s.y - (s.y - top > s.h * 2 ? l.subs[3].y : top) - s.h >= 40, `${n}: ${s.id} has room to bend`)
+    }
+  }
 })
 
 test('every value of a subagent card goes in as text', () => {
@@ -65,15 +83,7 @@ test('a coordinator\'s agent stands beside its subagents, and a line to one else
   for (const [name, t] of cases) {
     const m = layoutCanvas(t, {}), path = m.edges.find((e) => e.to === 'a')!.path
     assert.ok(path, `${name}: goes round`)
-    const cards = [...m.nodes, ...m.subs], end = m.nodes.find((n) => n.card.id === 'a')!
-    const steps = [...path.matchAll(/([MVH])([-\d.]+)(?:,([-\d.]+))?/g)]
-    let [x, y] = [Number(steps[0][2]), Number(steps[0][3])]
-    for (const [, way, to] of steps.slice(1)) {
-      const [nx, ny] = way === 'H' ? [Number(to), y] : [x, Number(to)]
-      assert.ok(!cards.some((k) => Math.max(x, nx) > k.x && Math.min(x, nx) < k.x + k.w && Math.max(y, ny) > k.y && Math.min(y, ny) < k.y + k.h), `${name}: behind no card`)
-      ;[x, y] = [nx, ny]
-    }
-    assert.deepEqual([x, y], [end.x + end.w / 2, end.y], `${name}: ends at the agent`)
+    checkDrawing(t, m, name)
   }
   assert.equal(layoutCanvas(tree([wt('w')], ag('c', { role: 'coordinator' }), ag('a', { parentId: 'c' })), {}).edges[0].path, undefined, 'nothing below: the mockup\'s curve')
 })

@@ -9,13 +9,14 @@
 
 import type { OrcaFrameApi } from 'orca/frame'
 import type { CanvasSnapshot } from '../canvas-types'
-import { layoutCanvas, headerOf, cardOf, type Edge } from './model'
+import { layoutCanvas, headerOf, cardOf, type Edge, type Region } from './model'
 import { esc, regionHtml, cardHtml, subCardHtml, kpisHtml, mstripHtml } from './render'
+import { curve } from './routes'
 import { keepPhase } from './marks'
 import { canvasErrorText } from './app-text'
 import { createDrawer, type Drawer } from './drawer'
 import { createDock, type Dock } from './dock'
-import { frameView, groupRows } from './dock-views'
+import { frameView, groupRows, movedBy } from './dock-views'
 import { LEGEND_HTML, BAR } from './icons'
 import { taskRows, tasksHtml, feedCards, feedHtml } from './views'
 
@@ -95,6 +96,7 @@ export function startApp(orca: OrcaFrameApi): void {
   let lastLayout: ReturnType<typeof layoutCanvas> | null = null
   let view = 'canvas'
   let firstRender = true
+  let shown = { w: 0, h: 0 } // the stage's last size on screen
   let selectedId: string | null = null
 
   // Positions for edge drawing and card selection
@@ -121,9 +123,13 @@ export function startApp(orca: OrcaFrameApi): void {
     // A hidden tab has no size: fitting to it would give a negative scale.
     if (sw <= 80 || sh <= 120) return
     firstRender = false
+    shown = { w: sw, h: sh }
+    const was = { tx, ty }
     z = Math.min((sw - 80) / worldW, (sh - 120) / worldH, 1)
     tx = (sw - worldW * z) / 2
     ty = 32
+    // A drag under way goes on from here
+    if (drag) { drag.tx += tx - was.tx; drag.ty += ty - was.ty }
     apply()
   }
 
@@ -137,12 +143,35 @@ export function startApp(orca: OrcaFrameApi): void {
     apply()
   }
 
+  /**
+   * A frame came or went, or the Bots region took another height: what the person looks at, in the middle of the stage,
+   * stays where it was on screen. With none of it left, the new drawing is fitted.
+   */
+  function keepPlace(before: readonly Region[], after: readonly Region[]): void {
+    const frames = (list: readonly Region[]): string => list.filter((r) => r.kind === 'project' || r.kind === 'bots').map((r) => (r.kind === 'bots' ? `bots ${r.h}` : r.id)).join('\n')
+    if (firstRender || frames(before) === frames(after)) return
+    const by = movedBy(before, after, { x: (shown.w / 2 - tx) / z, y: (shown.h / 2 - ty) / z })
+    if (!by) { firstRender = true; return }
+    const dx = by.x * z, dy = by.y * z
+    tx -= dx
+    ty -= dy
+    if (drag) { drag.tx -= dx; drag.ty -= dy }
+    apply()
+  }
+
   function renderSnapshot(s: CanvasSnapshot): void {
     snapshot = s
     const layout = layoutCanvas(s.tree, s.logs, s.extras)
+    // A hidden tab has no size: the middle is the one it had
+    if (stage.clientWidth > 0) shown = { w: stage.clientWidth, h: stage.clientHeight }
+    if (lastLayout) keepPlace(lastLayout.regions, layout.regions)
     lastLayout = layout
     worldW = layout.width
     worldH = layout.height
+    // Nothing live: say so, unless nothing was read yet. What comes back is fitted anew.
+    const empty = layout.regions.length === 0
+    if (empty) firstRender = true
+    emptyLine.textContent = empty && s.at !== null ? `No agent is live right now.${layout.others.length > 0 ? ' Groups, in the bar above, lists your projects.' : ''}` : ''
 
     // Clear pos at the start of each render
     for (const key of Object.keys(pos)) delete pos[key]
@@ -198,12 +227,11 @@ export function startApp(orca: OrcaFrameApi): void {
       const y1 = a.y + a.h
       const x2 = b.x + b.w / 2
       const y2 = b.y
-      const ym = (y1 + y2) / 2
       const cls = e.kind === 'run' ? 'run' : ''
-      const pathD = e.path ?? `M${x1},${y1} C${x1},${ym + 10} ${x2},${ym - 10} ${x2},${y2}`
+      const pathD = e.path ?? `M${x1},${y1} ${curve(x1, y1, x2, y2)}`
       const title = e.kind === 'run' ? 'craftar run: coordinator to its agent' : 'recorded link (Orca): agent to its worker'
       return `<path class="${cls} hit" d="${pathD}" stroke-width="12" stroke="transparent"><title>${esc(title)}</title></path><path class="${cls}" d="${pathD}"></path><circle class="${cls}" cx="${x2}" cy="${y2}" r="3.5"></circle>`
-    }).join('') + layout.subs.map((s) => `<path class="hit" d="${s.link}" stroke-width="12" stroke="transparent"><title>recorded link (Orca): agent to its subagent</title></path><path d="${s.link}"></path><circle cx="${s.x}" cy="${s.y + s.h / 2}" r="3"></circle>`).join('')
+    }).join('') + layout.subs.map((s) => `<path class="sub hit" d="${s.link}" stroke-width="12" stroke="transparent"><title>recorded link (Orca): agent to its subagent</title></path><path class="sub" d="${s.link}"></path><circle class="sub" cx="${s.x + s.w / 2}" cy="${s.y}" r="3.5"></circle>`).join('')
 
     // Header: use headerOf to get header numbers directly from snapshot
     const h = headerOf(s)
@@ -247,6 +275,12 @@ export function startApp(orca: OrcaFrameApi): void {
     }
     keepPhase()
   }
+
+  // So is a Canvas with nothing to draw, in its middle
+  const emptyLine = document.createElement('div')
+  emptyLine.setAttribute('role', 'status')
+  Object.assign(emptyLine.style, { position: 'absolute', top: '45%', left: '24px', right: '24px', textAlign: 'center', color: 'var(--sg-muted-fg)', fontSize: '15px', pointerEvents: 'none' })
+  stage.appendChild(emptyLine)
 
   // A failed read is said in one line at the top of the stage; the last good drawing stays.
   const errLine = document.createElement('div')
@@ -306,7 +340,7 @@ export function startApp(orca: OrcaFrameApi): void {
 
   // View tabs
   const vtabs = $('vtabs') as HTMLDivElement
-  const canvasOnly = [world, legend, document.querySelector('.zoom')]
+  const canvasOnly = [world, legend, emptyLine, document.querySelector('.zoom')]
   function setView(name: string): void {
     view = name
     vtabs.querySelectorAll<HTMLElement>('.vtab').forEach((x) => x.classList.toggle('on', x.dataset.view === name))

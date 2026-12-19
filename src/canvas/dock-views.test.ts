@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { accountsHtml, cleanupHtml, directionHtml, frameView, groupRows, groupsHtml, tokensHtml } from './dock-views'
+import { accountsHtml, cleanupHtml, directionHtml, frameView, groupRows, groupsHtml, movedBy, tokensHtml } from './dock-views'
+import { DOCK_CSS } from './dock-styles'
 import { layoutCanvas } from './model'
 import { buildTree } from '../model'
 import { agent, worktree } from '../../test-support/fixtures/acme'
@@ -66,16 +67,30 @@ const LAYOUT = () => layoutCanvas(buildTree({ terminals: [], dispatches: [], run
   raw('d', 'acme-desk', [{}, {}], 'Acme Desk'), raw('s1', 'acme-shop', [{ state: 'waiting', displayName: 'AGENT 3' }, {}]), raw('s2', 'acme-shop', [{}]), raw('q', 'acme-quiet'),
 ] }), {}, { bots: [{ id: 'b2', name: 'Acme Night', agent: 'claude', paused: false, chats: 0, avatar: null }], projects: {}, tokens: {} })
 
-test('Groups: Bots and each frame of the Canvas, with its agents and who needs you', () => {
+test('Groups: Bots, each frame of the Canvas with its agents and who needs you, then the projects with no activity', () => {
   const rows = groupRows(LAYOUT())
   assert.deepEqual(rows.map((r) => [r.id, r.name, r.agents, r.needs]), [
     ['bots', 'Bots', 2, []], ['project-acme-shop', 'acme-shop', 3, ['AGENT 3']], ['project-acme-quiet', 'acme-quiet', 0, []],
   ])
   const h = groupsHtml(rows)
   assert.match(h, /data-goto="project-acme-shop"[\s\S]*<b>acme-shop<\/b><span class="muted">3 agents<\/span><small class="attn"><svg class="mk mk-needs"[\s\S]*?<\/svg>1 needs you: AGENT 3<\/small><small class="run"><svg class="mk mk-working"[\s\S]*?<\/svg>2 working<\/small><\/button>/)
-  assert.match(h, /<span class="muted">0 agents<\/span><\/button>/)
+  const off = h.slice(h.lastIndexOf('<button'))
+  assert.match(off, /^<button class="dk-g" disabled>[\s\S]*<b>acme-quiet<\/b><span class="muted">No activity<\/span><\/button>$/, 'disabled for the keyboard and a screen reader too')
+  assert.doesNotMatch(off, /data-goto|title=|agents/)
+  assert.equal((h.match(/ disabled/g) ?? []).length, 1)
   assert.match(groupsHtml([]), /Nothing on the Canvas/)
   safe(groupsHtml([{ id: EVIL, name: EVIL, agents: 1, working: 0, waits: 0, needs: [EVIL], icon: null }]))
+})
+
+test('Groups: an idle project keeps its icon, and every name starts at one place', () => {
+  const png = 'data:image/png;base64,AAAA'
+  const l = layoutCanvas(buildTree({ terminals: [], dispatches: [], runs: [], worktrees: [raw('d', 'acme-desk', [{}], 'Acme Desk'), raw('s', 'acme-shop', [{}]), raw('q', 'acme-quiet'), raw('b', 'acme-bare')] }), {}, { bots: [], projects: { 'acme-quiet': { color: '#10b981', icon: png } }, tokens: {} })
+  const h = groupsHtml(groupRows(l))
+  assert.match(h, /disabled><span class="picon"><img src="data:image\/png;base64,AAAA" alt=""><\/span><b>acme-quiet</)
+  assert.match(h, /data-goto="bots"[^>]*><span class="picon"><svg[\s\S]*?<\/svg><\/span><b>Bots</, 'Bots has one too')
+  assert.match(DOCK_CSS, /\.dock \.dk-g \{[^}]*grid-template-columns: 30px 1fr auto/, 'the icon\'s column stays with no icon in it')
+  assert.match(DOCK_CSS, /\.dk-g:disabled \{[^}]*cursor: default/)
+  assert.doesNotMatch(DOCK_CSS, /\.dk-g:hover/, 'only a row one can click lights up')
 })
 
 test('Groups counts the cards a frame draws, also in a coordinator\'s wide worker row', () => {
@@ -90,6 +105,17 @@ test('Groups counts the cards a frame draws, also in a coordinator\'s wide worke
   const frame = l.regions.find((r) => r.id === 'project-acme-shop')!
   for (const n of l.nodes.filter((x) => x.frame === frame.id)) assert.ok(n.x >= frame.x && n.x + n.w <= frame.x + frame.w, 'the frame is as wide as its worker row')
   assert.deepEqual(groupRows(l).map((r) => [r.name, r.agents, r.needs]), [['acme-shop', 5, ['WORKER 3']], ['acme-zed', 1, []]])
+})
+
+test('what the person looks at is the nearest thing in both drawings, the smallest one on a tie', () => {
+  const r = (id: string, x: number, y: number, w: number, h: number) => ({ id, kind: 'wt' as const, x, y, w, h })
+  const before = [r('far', 0, 0, 100, 100), r('frame', 500, 0, 400, 400), r('tile', 520, 60, 100, 100)]
+  const after = [r('far', 1, 2, 100, 100), r('frame', 700, 30, 400, 400), r('tile', 725, 95, 100, 100)]
+  assert.deepEqual(movedBy(before, after, { x: 550, y: 80 }), { x: 205, y: 35 }, 'inside both: the tile')
+  assert.deepEqual(movedBy(before, after, { x: 890, y: 390 }), { x: 200, y: 30 }, 'inside the frame only')
+  assert.deepEqual(movedBy(before, after, { x: 120, y: 50 }), { x: 1, y: 2 }, 'in none: the nearest')
+  assert.deepEqual(movedBy(before, [after[0]], { x: 550, y: 80 }), { x: 1, y: 2 }, 'only what is still there')
+  assert.equal(movedBy(before, [r('new', 0, 0, 9, 9)], { x: 0, y: 0 }), null)
 })
 
 test('a frame is brought between the dock and the drawer, whole and never enlarged', () => {

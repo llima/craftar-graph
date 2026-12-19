@@ -81,12 +81,12 @@ export function createDock(
     if (html === drawn) return
     const top = body.scrollTop
     // A Groups row keeps the focus when its list is drawn again
-    const focused = (document.activeElement as HTMLElement | null)?.dataset?.goto
+    const focused = (document.activeElement as HTMLElement | null)?.dataset?.row
     body.innerHTML = html
     drawn = html
     body.scrollTop = top
     if (focused !== undefined && open === 'groups') {
-      body.querySelectorAll<HTMLElement>('[data-goto]').forEach((b) => { if (b.dataset.goto === focused) b.focus() })
+      body.querySelectorAll<HTMLElement>('[data-row]').forEach((b) => { if (b.dataset.row === focused) b.focus() })
     }
   }
 

@@ -29,12 +29,15 @@ function check(t: Tree, l: L, at = ''): void {
   assert.deepEqual(rows.flatMap((r) => r.needs).length, waiting.length, `${at} Groups`)
   assert.equal(feedCards(t).filter((c) => c.type === 'waits for an answer').length, waiting.length)
   assert.equal(headerNumbers({ tree: t, tokensToday: { total: null, since: null }, accounts: { list: [], forecast: null, error: null }, cost: { workspaces: [], tasks: [], price: null, money: {}, note: null, error: null } }).waiting, waiting.length)
-  for (const r of rows.filter((x) => x.id !== 'bots')) {
+  for (const r of rows.filter((x) => x.id !== 'bots' && !x.drawnIn)) {
     const meta = l.regions.find((x) => x.id === r.id)!.meta!
     assert.match(meta, new RegExp(`\u00b7 ${r.agents} agent${r.agents === 1 ? '' : 's'}${r.needs.length ? ` \u00b7 ${r.needs.length} ${r.needs.length === 1 ? 'needs' : 'need'} you` : ''}$`), `${at} ${r.name}`)
     const need = l.regions.filter((x) => x.kind === 'wt' && x.project === r.name && x.need).length
     assert.equal(need > 0, r.needs.length > 0, `${at} ${r.name} marks a worktree when one waits in it`)
+    assert.ok(l.nodes.some((x) => x.frame === r.id), `${at} ${r.name} has a frame because an agent stands in it`)
   }
+  const listed = t.projects.filter((p) => p.worktrees.some((w) => !w.bot)).map((p) => p.name).sort()
+  assert.deepEqual(rows.filter((x) => x.id !== 'bots').map((r) => r.name).sort(), listed, `${at} Groups lists every project once`)
 }
 
 test('an agent started by a child agent has its card below its parent, at any depth', () => {
