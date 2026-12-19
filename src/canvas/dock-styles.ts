@@ -55,12 +55,11 @@ body:has(.chat.show) .dock { width: max(240px, min(380px, calc(100vw - 440px)));
 .dock-h { display: flex; align-items: center; gap: 8px; padding: 14px 12px 8px 24px; }
 .dock-h h2 { margin: 0; flex: 1; min-width: 0; font-size: 15px; font-weight: 650; }
 .dock-b { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 24px 32px; overflow-wrap: anywhere; }
-.dock h3, .dock h4 { margin: 0; font-size: 14px; font-weight: 650; }
-.dock .dk-h, .dock h4 { margin: 18px 0 4px; font-size: 13px; color: var(--sg-muted-fg); }
+.dock h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.dock .dk-h { margin: 18px 0 4px; font-size: 13px; color: var(--sg-muted-fg); }
 .dock .dk-s { padding: 10px 0; border-bottom: 1px solid var(--sg-border); }
 .dock p { margin: 4px 0 0; font-size: 13.5px; }
 .dock .dk-none { margin: 8px 0; font-size: 13px; color: var(--sg-muted-fg); }
-.dock ul { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; }
 .dock small { display: block; margin-top: 3px; font-size: 12px; color: var(--sg-muted-fg); }
 .dock small.attn { color: var(--sg-attn); }
 .dock .dk-a { display: flex; align-items: center; gap: 8px; }
@@ -73,12 +72,10 @@ body:has(.chat.show) .dock { width: max(240px, min(380px, calc(100vw - 440px)));
 .dock .dk-r span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dock .dk-r b { font-variant-numeric: tabular-nums; }
 .dock .dk-r small { grid-column: 1 / -1; }
-.dock .dk-k { margin-top: 18px; }
-.dock .dk-k summary { cursor: pointer; font-size: 13px; color: var(--sg-muted-fg); }
 .dock .dk-g { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; column-gap: 10px; width: 100%; margin: 0 0 6px; padding: 9px 12px; text-align: left; border: 1px solid var(--sg-border); border-radius: 9px; background: transparent; cursor: pointer; }
 .dock .dk-g:disabled { cursor: default; opacity: .55; }
 .dock .dk-g:enabled:hover { background: var(--sg-accent); }
 .dock .dk-g b { grid-column: 2; font-weight: 600; }
 .dock .dk-g small { grid-column: 2 / -1; }
-.ibtn:focus-visible, .dock button:focus-visible, .dock summary:focus-visible { outline: 2px solid var(--sg-ring); outline-offset: 2px; }
+.ibtn:focus-visible, .dock button:focus-visible { outline: 2px solid var(--sg-ring); outline-offset: 2px; }
 `

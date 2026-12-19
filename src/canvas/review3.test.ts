@@ -42,3 +42,11 @@ test('a failed read is said masked, as text', () => {
   assert.equal(canvasErrorText('orca-ide not found'), 'Could not read Orca: orca-ide not found')
   assert.ok(!(canvasErrorText(new Error('denied for ops@acme.example')) ?? '').includes('ops@acme.example'))
 })
+
+test('a reset less than an hour away is said in minutes, never as 0 h', () => {
+  const s = snap(Date.now())
+  s.accounts.list[0].windows[0].resetsAt = Date.now() + 40 * 60_000 + 5_000
+  assert.equal(headerOf(s).busiest?.resets, '40 min')
+  s.accounts.list[0].windows[0].resetsAt = Date.now() + 20_000
+  assert.equal(headerOf(s).busiest?.resets, '1 min')
+})

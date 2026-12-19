@@ -7,7 +7,8 @@
 
 // Craftar Graph worker: builds a snapshot of the tree by reading from Orca and serves it to the side panel.
 // It writes nothing but what the person sends from a Canvas drawer, the text they typed (graph.chat.send) or the answer
-// to a question (graph.question.answer: one Esc, then one message), and
+// to a question (graph.question.answer: one Esc, then one message), and one empty Canvas file when the person presses
+// Open Canvas in a workspace that holds none (graph.canvas.open). It
 // runs `terminal switch` on a click. Ported from Swarm Graph, cut to what Craftar Graph needs.
 
 import type { OrcaWorkerApi, Disposable } from 'orca/worker'
@@ -30,6 +31,7 @@ import {
   setOwnPluginKey,
   getOwnPluginKey,
   openPanel,
+  openEditor,
   checkSendText,
   isRefused, sendToTerminal,
   sendAdmitted,
@@ -52,6 +54,8 @@ import { t } from './i18n'
 import { readRepoIcons, readBots, readBotAvatar, fetchFavicon, newAvatarCache, newFaviconCache, httpsGet, type RepoRow, type BotRow, type AvatarCache, type FaviconCache, type HttpGet } from './canvas-extras'
 import { answerQuestion, isClaude, keyOf } from './answer'
 import { readForm } from './question'
+import { canvasFile, localRoot } from './open-canvas'
+import { orcaDataDir, readOrcaStats, type OrcaStats, type StatsCache } from './orca-stats'
 import { isUnknownEngine, type ConversationSource } from './chat'
 
 export const COLLAPSED_KEY = 'collapsed'
@@ -215,6 +219,8 @@ export default function activate(orca: OrcaWorkerApi): void {
   const faviconCache: FaviconCache = newFaviconCache()
   const avatarCache: AvatarCache = newAvatarCache()
   let lastExtrasAt = 0
+  let orcaStats: OrcaStats | null = null
+  const statsCache: StatsCache = new Map()
   let lastRepoRows: RepoRow[] = []
   let lastBotRows: BotRow[] = []
   let lastAgentTokens: Record<string, number> = {}
@@ -472,6 +478,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       // Read repo list and bot list once per refreshSeconds, only while the Canvas is open
       if (now - lastExtrasAt >= refreshSeconds * 1000) {
         lastExtrasAt = now
+        orcaStats = await readOrcaStats(orcaDataDir(getHome(), process.platform, homeOverride === null ? process.env : {}), statsCache, now)
         // Read repo list (a failure keeps the previous rows)
         try {
           // Spec 64 §5.2: only a row matched to a drawn project is kept, even in memory
@@ -538,7 +545,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         logs: consoles.logs(tr),
         extras,
         today,
-        direction: { plans: direction.plans, error: direction.error },
+        orca: orcaStats,
       } as CanvasSnapshot, orca.log, 'graph.canvas')
     })
   )
@@ -849,6 +856,29 @@ export default function activate(orca: OrcaWorkerApi): void {
       }
       return { rows: cleanupRows ?? [], at: cleanupAt, error: cleanupError }
     })
+  )
+
+  // The panel's Open Canvas, the one place a file is written. A second press while one runs gets the same answer
+  let openingCanvas: Promise<{ ok: boolean; message?: string }> | null = null
+  async function openCanvas(): Promise<{ ok: boolean; message?: string }> {
+    let file: string
+    try {
+      const focused = await orca.host.call('workspace.readContext')
+      const root = focused ? localRoot(await readWorktrees(run), focused.workspaceId) : null
+      if (!root) return { ok: false, message: t('cg.canvasOpen.noWorkspace') }
+      file = canvasFile(root)
+    } catch {
+      return { ok: false, message: t('cg.canvasOpen.noWorkspace') }
+    }
+    try {
+      await openEditor(run, getOwnPluginKey(), file)
+      return { ok: true }
+    } catch {
+      return { ok: false, message: t('cg.canvasOpen.notShown') }
+    }
+  }
+  disposables.push(
+    handleJson('graph.canvas.open', () => (openingCanvas ??= openCanvas().finally(() => { openingCanvas = null })))
   )
 
   // Event handlers

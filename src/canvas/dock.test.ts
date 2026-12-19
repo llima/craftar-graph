@@ -32,29 +32,28 @@ class El {
     return null
   }
 }
-const tick = () => new Promise((r) => setTimeout(r, 0))
-const snap = (goal: string) => ({ tree: { projects: [], agents: {} }, at: 1, error: null, tokensToday: { total: 5, since: null }, accounts: { list: [], forecast: null, error: null }, cost: { workspaces: [], tasks: [], price: null, money: {}, note: null, error: null }, logs: {}, extras: { bots: [], projects: {}, tokens: {} }, today: null, direction: { plans: [{ file: 'a.md', title: 'Acme', goal, items: [], updatedAt: 1 }], error: null } }) as unknown as CanvasSnapshot
+const snap = (label: string) => ({ tree: { projects: [], agents: {} }, at: 1, error: null, tokensToday: { total: 5, since: null }, accounts: { list: [], forecast: null, error: null }, cost: { workspaces: [{ id: 'w', kind: 'workspace', label, project: 'acme', tokens: 5, sessions: 1, workers: 0, workspaces: [], agentId: null }], tasks: [], price: null, money: {}, note: null, error: null }, logs: {}, extras: { bots: [], projects: {}, tokens: {} }, today: null }) as unknown as CanvasSnapshot
 
-async function withDock(answer: () => Promise<unknown>, run: (x: { dock: ReturnType<typeof createDock>; btn: Record<PaneId, El>; aside: El; body: El; asks: string[]; went: string[] }) => Promise<void>) {
+async function withDock(run: (x: { dock: ReturnType<typeof createDock>; btn: Record<PaneId, El>; aside: El; body: El; went: string[] }) => Promise<void>) {
   const g = globalThis as { document?: unknown }
   const before = g.document
   g.document = { createElement: () => new El(), activeElement: null }
   try {
-    const root = new El(), asks: string[] = [], went: string[] = []
-    const btn = { direction: new El(), accounts: new El(), groups: new El(), cleanup: new El(), tokens: new El() }
-    const dock = createDock(root as never, btn as never, { request: async (n) => { asks.push(n); return answer() }, topOf: () => 90, goTo: (id) => went.push(id) })
-    await run({ dock, btn, aside: root.find('dock')!, body: root.find('dock-b')!, asks, went })
+    const root = new El(), went: string[] = []
+    const btn = { accounts: new El(), groups: new El(), tokens: new El() }
+    const dock = createDock(root as never, btn as never, { topOf: () => 90, goTo: (id) => went.push(id) })
+    await run({ dock, btn, aside: root.find('dock')!, body: root.find('dock-b')!, went })
   } finally {
     g.document = before
   }
 }
 
-test('each button opens its own pane, switches it, and closes it; none but Cleanup asks the worker', async () => {
-  await withDock(async () => ({ rows: [], at: 1, error: null }), async ({ dock, btn, aside, body, asks }) => {
+test('each button opens its own pane, switches it, and closes it', async () => {
+  await withDock(async ({ dock, btn, aside, body }) => {
     dock.update(snap('Ship acme'), [{ id: 'bots', name: 'Bots', agents: 1, working: 0, waits: 0, needs: [], icon: null }])
     assert.equal(aside.classList.contains('show'), false)
-    assert.equal(btn.direction.attrs['aria-pressed'], 'false')
-    for (const [id, want] of [['direction', /Ship acme/], ['accounts', /No accounts/], ['groups', /Bots/], ['tokens', /Today/]] as const) {
+    assert.equal(btn.accounts.attrs['aria-pressed'], 'false')
+    for (const [id, want] of [['accounts', /No accounts/], ['groups', /Bots/], ['tokens', /Ship acme/]] as const) {
       btn[id].fire('click')
       assert.equal(aside.classList.contains('show'), true)
       assert.equal(aside.style.top, '90px')
@@ -66,18 +65,17 @@ test('each button opens its own pane, switches it, and closes it; none but Clean
     btn.tokens.fire('click')
     assert.equal(dock.isOpen(), false)
     assert.equal(btn.tokens.attrs['aria-pressed'], 'false')
-    btn.direction.fire('click')
+    btn.accounts.fire('click')
     aside.find('dock-x')!.fire('click')
     assert.equal(dock.isOpen(), false)
-    assert.equal(btn.direction.focused, 1)
-    assert.deepEqual(asks, [])
+    assert.equal(btn.accounts.focused, 1)
   })
 })
 
 test('a refresh redraws only what changed and keeps the scroll', async () => {
-  await withDock(async () => null, async ({ dock, btn, body }) => {
+  await withDock(async ({ dock, btn, body }) => {
     dock.update(snap('One'), [])
-    btn.direction.fire('click')
+    btn.tokens.fire('click')
     const n = body.writes
     body.scrollTop = 40
     dock.update(snap('One'), [])
@@ -89,36 +87,8 @@ test('a refresh redraws only what changed and keeps the scroll', async () => {
   })
 })
 
-test('Cleanup asks once per opening, never on a refresh, and an answer for a closed pane is not drawn', async () => {
-  let give: (v: unknown) => void = () => {}
-  await withDock(() => new Promise((r) => { give = r }), async ({ dock, btn, body, asks }) => {
-    dock.update(snap('Ship acme'), [])
-    btn.cleanup.fire('click')
-    assert.match(body.innerHTML, /Scanning/)
-    dock.update(snap('Ship acme'), [])
-    dock.update(snap('Ship acme'), [])
-    assert.deepEqual(asks, ['graph.cleanup.scan'])
-    btn.direction.fire('click')
-    give({ rows: [], at: 1, error: 'acme scan' })
-    await tick()
-    assert.match(body.innerHTML, /Ship acme/)
-    btn.cleanup.fire('click')
-    assert.match(body.innerHTML, /acme scan/, 'the kept answer shows while it asks again')
-    assert.equal(asks.length, 2)
-  })
-})
-
-test('a failed scan says so, masked', async () => {
-  await withDock(async () => { throw new Error('no answer for ops@acme.example') }, async ({ btn, body }) => {
-    btn.cleanup.fire('click')
-    await tick()
-    assert.match(body.innerHTML, /no answer for/)
-    assert.ok(!body.innerHTML.includes('ops@acme.example'))
-  })
-})
-
-test('a click on a Groups row only moves the Canvas: no worker call', async () => {
-  await withDock(async () => null, async ({ dock, btn, body, asks, went }) => {
+test('a click on a Groups row only moves the Canvas', async () => {
+  await withDock(async ({ dock, btn, body, went }) => {
     dock.update(snap('x'), [{ id: 'project-acme', name: 'acme', agents: 0, working: 0, waits: 0, needs: [], icon: null }])
     btn.groups.fire('click')
     const row = new El()
@@ -126,12 +96,11 @@ test('a click on a Groups row only moves the Canvas: no worker call', async () =
     body.fire('click', { target: { closest: (s: string) => (s === '[data-goto]' ? row : null) } })
     body.fire('click', { target: { closest: () => null } })
     assert.deepEqual(went, ['project-acme'])
-    assert.deepEqual(asks, [])
   })
 })
 
 test('a Groups row keeps the focus when the list is drawn again, also when two rows go to one frame', async () => {
-  await withDock(async () => null, async ({ dock, btn, body }) => {
+  await withDock(async ({ dock, btn, body }) => {
     const rows = (agents: number) => [
       { id: 'project-acme', name: 'acme', agents, working: 0, waits: 0, needs: [], icon: null },
       { id: 'project-acme-kid', name: 'acme-kid', agents: 1, working: 0, waits: 0, needs: [], icon: null, drawnIn: [{ id: 'project-acme', name: 'acme' }] },

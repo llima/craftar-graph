@@ -23,11 +23,14 @@ function files(dir: string): string[] {
   return out
 }
 
-test('G13: no plugin code creates or writes a file for the Canvas, or opens an editor or a workspace', () => {
+test('G13: one place creates a file, the empty Canvas of Open Canvas, and only exclusively; none writes into one or opens a workspace', () => {
   for (const f of files(join(ROOT, 'src')).filter((x) => /\.tsx?$/.test(x) && !/\.test\.tsx?$/.test(x))) {
     const t = readFileSync(f, 'utf8')
     const r = relative(ROOT, f)
-    assert.doesNotMatch(t, /\.cgcanvas/, r)
+    if (r !== join('src', 'open-canvas.ts') && r !== join('src', 'sources.ts')) assert.doesNotMatch(t, /\.cgcanvas/, r)
+    // Every open for writing: the one 'wx' of open-canvas.ts
+    const writes = t.match(/['"](?:wx?\+?|ax\+?|a\+|rs?\+)['"]|open\w*\([^)]*['"]a['"]|O_(?:WRONLY|RDWR|CREAT|APPEND|TRUNC)|\b(?:writeSync|(?:f?truncate|symlink|link|unlink|rmdir|rm|cp)(?:Sync)?)\(/g) ?? []
+    assert.deepEqual(writes, r === join('src', 'open-canvas.ts') ? ["'wx'"] : [], r)
     assert.doesNotMatch(t, /writeFile|appendFile|mkdir|createWriteStream|copyFile|rename\(/, r)
     assert.doesNotMatch(t, /'editor\.open'|'workspace\.open'|"editor\.open"|"workspace\.open"/, r)
   }

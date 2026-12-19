@@ -10,7 +10,7 @@
 import type { OrcaFrameApi } from 'orca/frame'
 import type { CanvasSnapshot } from '../canvas-types'
 import { layoutCanvas, headerOf, cardOf, type Edge, type Region } from './model'
-import { esc, regionHtml, cardHtml, subCardHtml, kpisHtml, mstripHtml } from './render'
+import { esc, regionHtml, cardHtml, subCardHtml, kpisHtml } from './render'
 import { curve } from './routes'
 import { keepPhase } from './marks'
 import { canvasErrorText } from './app-text'
@@ -18,7 +18,8 @@ import { createDrawer, type Drawer } from './drawer'
 import { createDock, type Dock } from './dock'
 import { frameView, groupRows, movedBy } from './dock-views'
 import { LEGEND_HTML, BAR } from './icons'
-import { taskRows, tasksHtml, feedCards, feedHtml } from './views'
+import { chipsOf, stripHtml } from './strip'
+import { taskRows, tasksHtml, feedCards, feedHtml, waitingCount } from './views'
 
 export function startApp(orca: OrcaFrameApi): void {
   const root = document.body
@@ -35,10 +36,8 @@ export function startApp(orca: OrcaFrameApi): void {
     </div>
     <div id="kpis"></div>
     <nav class="navs">
-      <button class="ibtn" id="navDirection" title="Direction">${BAR['Direction']}</button>
       <button class="ibtn" id="navAccounts" title="Accounts by computer">${BAR['Accounts by computer']}</button>
       <button class="ibtn" id="navGroups" title="Groups">${BAR['Groups']}</button>
-      <button class="ibtn" id="navCleanup" title="Workspace cleanup, read only">${BAR['Workspace cleanup, read only']}</button>
       <button class="ibtn" id="navTokens" title="Tokens per workspace, pull request and task">${BAR['Tokens per workspace, pull request and task']}</button>
     </nav>
     <div class="acts">
@@ -82,8 +81,8 @@ export function startApp(orca: OrcaFrameApi): void {
   const drawer: Drawer = createDrawer(drawerRoot, undefined, () => $('stage').getBoundingClientRect().top)
   const dock: Dock = createDock(
     $('dockRoot'),
-    { direction: $('navDirection'), accounts: $('navAccounts'), groups: $('navGroups'), cleanup: $('navCleanup'), tokens: $('navTokens') },
-    { request: (name, input) => orca.plugin.request(name as never, input as never), topOf: () => stage.getBoundingClientRect().top, goTo }
+    { accounts: $('navAccounts'), groups: $('navGroups'), tokens: $('navTokens') },
+    { topOf: () => stage.getBoundingClientRect().top, goTo }
   )
 
   // State
@@ -236,7 +235,7 @@ export function startApp(orca: OrcaFrameApi): void {
     // Header: use headerOf to get header numbers directly from snapshot
     const h = headerOf(s)
     kpisEl.innerHTML = kpisHtml(h)
-    mstripEl.innerHTML = mstripHtml(h)
+    mstripEl.innerHTML = stripHtml(chipsOf(s))
 
     // Update drawer
     drawer.update(s)
@@ -254,7 +253,7 @@ export function startApp(orca: OrcaFrameApi): void {
     feedEl.innerHTML = `<div class="col" id="feedCol">${feedHtml(feedCardsData, feedDigest, feedEntries, s.tree)}</div>`
 
     // Update Feed tab count: N is the number of Feed cards of type "waits for an answer"
-    const waitCount = feedCardsData.filter((c) => c.type === 'waits for an answer').length
+    const waitCount = waitingCount(feedCardsData)
     const feedTab = vtabs.querySelector('[data-view="feed"]') as HTMLButtonElement | null
     if (feedTab) {
       feedTab.textContent = waitCount > 0 ? 'Feed ' : 'Feed'
@@ -323,6 +322,14 @@ export function startApp(orca: OrcaFrameApi): void {
     if (!changed && snapshot?.at && !snapshot.error) void refresh(false)
   }
   orca.plugin.on?.('graph.changed', drawChange)
+
+  // The second bar grows as its chips wrap: the dock and the drawer keep starting below it
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => {
+      const top = `${Math.max(0, stage.getBoundingClientRect().top)}px`
+      for (const aside of document.querySelectorAll<HTMLElement>('.dock, .chat')) aside.style.top = top
+    }).observe(mstripEl)
+  }
 
   // A mark drawn between two reads (the dock, the legend) turns in step with the others
   root.addEventListener('animationstart', keepPhase)

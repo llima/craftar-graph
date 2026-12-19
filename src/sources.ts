@@ -5,9 +5,10 @@
 // MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
 // portions of the Software. Full text in LICENSE.
 
-// Orca CLI runner with an allow list: reads, two focus calls and what the drawer sends on the person's click: a message, and the Esc that closes the question it answers (spec 64 G14). Cut from Swarm Graph to only the commands Craftar Graph uses.
+// Orca CLI runner with an allow list: reads, three calls that only change what Orca shows and what the drawer sends on the person's click: a message, and the Esc that closes the question it answers (spec 64 G14). Cut from Swarm Graph to only the commands Craftar Graph uses.
 
 import { execFile } from 'node:child_process'
+import { isAbsolute } from 'node:path'
 import type { RawWorktree, RawDispatch, RawTerminal } from './types'
 import { t } from './i18n'
 import { checkSendText, SEND_TEXT_MAX } from './send-text'
@@ -44,6 +45,8 @@ export function getOwnPluginKey(): string {
 
 /** Terminal handle pattern: term_ followed by alphanumerics, underscores and hyphens. */
 const TERM_HANDLE_RE = /^term_[A-Za-z0-9_-]+$/
+/** An absolute path that ends in .cgcanvas, with no control character. */
+const isCanvasPath = (p: string | undefined): boolean => p !== undefined && isAbsolute(p) && p.endsWith('.cgcanvas') && !/[\u0000-\u001f\u007f]/.test(p)
 /** The one key the plugin sends by itself: the Esc that closes a question. */
 const ESC = '\u001b'
 /** A session id: starts with a letter or digit, then letters, digits, _ . : -, at most 200. */
@@ -64,6 +67,8 @@ const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/
  *   terminal send --terminal <handle> --text <text> --enter (handle must match pattern, text validated)
  *   terminal send --terminal <handle> --text <Esc> (the one key: it closes a question, never picks an option)
  *   terminal read --terminal <handle> --screen (an open question's screen)
+ *   plugin open <own key> --panel tree
+ *   plugin open <own key> --editor <absolute path of a .cgcanvas file> (the panel's Open Canvas)
  */
 export function assertAllowed(args: string[]): void {
   if (args.length === 0) {
@@ -138,9 +143,10 @@ export function assertAllowed(args: string[]): void {
     return
   }
 
-  // plugin open <own key> --panel tree
+  // plugin open <own key> --panel tree, or --editor <absolute path of a .cgcanvas file>
   if (args[0] === 'plugin' && args[1] === 'open') {
-    if (args.length !== 5 || args[2] !== currentPluginKey || args[3] !== '--panel' || args[4] !== 'tree') {
+    const shows = (args[3] === '--panel' && args[4] === 'tree') || (args[3] === '--editor' && isCanvasPath(args[4]))
+    if (args.length !== 5 || args[2] !== currentPluginKey || !shows) {
       throw new Error(`command not allowed: ${head}`)
     }
     return
@@ -344,6 +350,11 @@ export async function switchTerminal(run: CliRunner, handle: string): Promise<vo
 /** Open the plugin's panel. */
 export async function openPanel(run: CliRunner, key: string): Promise<void> {
   await run(['plugin', 'open', key, '--panel', 'tree'], 5_000)
+}
+
+/** Open a Canvas file in the plugin's own editor. */
+export async function openEditor(run: CliRunner, key: string, file: string): Promise<void> {
+  await run(['plugin', 'open', key, '--editor', file], 10_000)
 }
 
 /** The argument array of the drawer's send: terminal send with --enter to a terminal agent (the only send form). */

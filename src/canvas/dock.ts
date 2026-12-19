@@ -5,23 +5,20 @@
 // MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
 // portions of the Software. Full text in LICENSE.
 
-// The Canvas's left dock: what the header's five buttons open, read only. The approved mockup draws the buttons only; the
-// dock at the left follows Swarm Graph's. Groups moves the Canvas to a frame, and only Cleanup asks the
-// worker for anything, once per opening.
+// The Canvas's left dock: what the header's three buttons open, read only. The approved mockup draws the buttons only; the
+// dock at the left follows Swarm Graph's. Groups moves the Canvas to a frame; none asks the
+// worker for anything.
 
 import type { CanvasSnapshot } from '../canvas-types'
-import { maskSecrets } from '../console'
-import { accountsHtml, cleanupHtml, directionHtml, groupsHtml, tokensHtml, type CleanupScan, type GroupRow } from './dock-views'
+import { accountsHtml, groupsHtml, none, tokensHtml, type GroupRow } from './dock-views'
 import { BAR } from './icons'
 
-export type PaneId = 'direction' | 'accounts' | 'groups' | 'cleanup' | 'tokens'
+export type PaneId = 'accounts' | 'groups' | 'tokens'
 
 /** The mockup's button titles. */
 export const PANE_TITLE: Record<PaneId, string> = {
-  direction: 'Direction',
   accounts: 'Accounts by computer',
   groups: 'Groups',
-  cleanup: 'Workspace cleanup, read only',
   tokens: 'Tokens per workspace, pull request and task',
 }
 
@@ -36,7 +33,6 @@ export function createDock(
   root: HTMLElement,
   buttons: Record<PaneId, HTMLElement>,
   o: {
-    request: (name: string, input: unknown) => Promise<unknown>
     /** Where the dock's top edge goes, in pixels: under the Canvas header, as the drawer's. */
     topOf: () => number
     /** Moves the Canvas to a frame; nothing else. */
@@ -64,13 +60,11 @@ export function createDock(
   let open: PaneId | null = null
   let snapshot: CanvasSnapshot | null = null
   let groups: GroupRow[] = []
-  let scan: CleanupScan | null = null
   let drawn: string | null = null
 
   function viewOf(id: PaneId): string {
-    if (id === 'cleanup') return cleanupHtml(scan, Date.now())
     if (id === 'groups') return groupsHtml(groups)
-    if (id === 'direction' || !snapshot) return directionHtml(snapshot?.direction)
+    if (!snapshot) return none('Not read yet.')
     if (id === 'accounts') return accountsHtml(snapshot.accounts, Date.now())
     return tokensHtml(snapshot.cost, snapshot.tokensToday)
   }
@@ -97,15 +91,6 @@ export function createDock(
     }
   }
 
-  async function askCleanup(): Promise<void> {
-    try {
-      scan = (await o.request('graph.cleanup.scan', {})) as CleanupScan
-    } catch (e) {
-      scan = { rows: [], at: null, error: maskSecrets(e instanceof Error ? e.message : String(e)) }
-    }
-    if (open === 'cleanup') draw()
-  }
-
   function close(): void {
     if (!open) return
     const was = open
@@ -125,7 +110,6 @@ export function createDock(
     drawn = null
     draw()
     body.scrollTop = 0
-    if (id === 'cleanup') void askCleanup()
   }
 
   for (const id of ids) buttons[id].addEventListener('click', () => toggle(id))
@@ -145,8 +129,7 @@ export function createDock(
       groups = rows
       if (!open) return
       aside.style.top = `${o.topOf()}px`
-      // Cleanup changes only with a scan
-      if (open !== 'cleanup') draw()
+      draw()
     },
   }
 }

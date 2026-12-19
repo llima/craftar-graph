@@ -18,7 +18,7 @@ const snap = (state: TreeAgent['state']): CanvasSnapshot => ({
     agents: { z: agent('z', { parentId: 'a', source: 'craftar-run' }), a: agent('a', { state, subagents: [{ id: 's', agentType: 'Explore', description: null, state: 'working', startedAt: 1 }] }) },
   },
   at: 1, error: null, tokensToday: { total: 0, since: null }, accounts: { list: [], forecast: null, error: null },
-  cost: { workspaces: [], tasks: [], total: 0, price: null }, direction: { error: null, plans: [] }, logs: {},
+  cost: { workspaces: [], tasks: [], total: 0, price: null }, logs: {},
   extras: { bots: [], projects: {}, tokens: {} }, today: null,
 }) as unknown as CanvasSnapshot
 const cardOf = (world: El, key: 'id' | 'parent') => world.find((e) => e.className.startsWith('node') && e.dataset[key] === 'a')

@@ -3,7 +3,9 @@ import { test } from 'node:test'
 import { crc32 } from 'node:zlib'
 import { AGY_URI, KIRO_URI, LEGEND_HTML } from './icons'
 import { CSS } from './styles'
-import { kpisHtml, lineHtml, mstripHtml } from './render'
+import { kpisHtml, lineHtml } from './render'
+import type { CanvasSnapshot } from '../canvas-types'
+import { chipsOf, stripHtml } from './strip'
 import { headerOf, layoutCanvas } from './model'
 import type { Tree, TreeAgent, TreeWorktree } from '../types'
 
@@ -54,17 +56,18 @@ test('the legend drops the mockup\'s "Read only" line, which predates the chat d
 const balanced = (html: string): boolean => (html.match(/<div\b/g) ?? []).length === (html.match(/<\/div>/g) ?? []).length
 
 test('the header numbers come as two whole blocks, and the cost reaches them', () => {
-  const h = headerOf({
+  const snap = {
     tree: { projects: [], agents: {} }, at: null, error: null, tokensToday: { total: 5_000_000, since: 0 },
     accounts: { list: [], forecast: null, error: null }, logs: {},
     cost: { workspaces: [{ id: 'w', kind: 'workspace', label: 'acme', project: 'acme-shop', tokens: 4_000_000, sessions: 1, workers: 0, workspaces: [], agentId: null }], tasks: [], price: { perMillion: 1, unit: 'USD' }, money: {}, note: null, error: null },
     extras: { bots: [], projects: {}, tokens: {} },
     today: null,
-  })
+  } as CanvasSnapshot
+  const h = headerOf(snap)
   assert.equal(h.totalTokens, 4_000_000)
   assert.equal(h.cost, '4.00 USD')
   const k = kpisHtml(h)
-  const m = mstripHtml(h)
+  const m = stripHtml(chipsOf(snap))
   assert.ok(k.startsWith('<div class="kpis">') && balanced(k), k)
   assert.ok(m.startsWith('<div class="mstrip">') && balanced(m), m)
   assert.equal((k.match(/class="kpi[ "]/g) ?? []).length, 3)

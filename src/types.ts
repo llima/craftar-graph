@@ -49,6 +49,7 @@ export type RawWorktree = {
   isMainWorktree?: boolean
   isArchived?: boolean
   path?: string | null
+  hostId?: string | null // 'local' for this computer
   bot?: string | null
   botHome?: boolean
   status?: string | null
