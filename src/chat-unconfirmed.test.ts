@@ -1,4 +1,5 @@
 import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
+import { t } from './i18n'
 import * as main from './worker'
 import { createDrawerController, type DrawerState } from './canvas/drawer-controller'
 import { shownActions, type ChatCard } from './chat'
@@ -151,6 +152,8 @@ test('G14: a failed read leaves the line of a send that was refused', async () =
 main.setAntigravityForTests({ open: null })
 main.setFaviconGetterForTests(async () => { throw new Error('no network in tests') })
 let psFails = false
+let sendError: Error = new Error('timeout')
+let sent = 0
 main.setCliRunnerForTests(async (args) => {
   const key = `${args[0]} ${args[1]}`
   if (key === 'worktree ps') {
@@ -159,10 +162,10 @@ main.setCliRunnerForTests(async (args) => {
   }
   if (key === 'terminal list') return { terminals: [terminal('term_a', 'tA', 'l')] }
   if (key === 'orchestration worker-list') return { workers: [] }
-  if (key === 'terminal send') throw new Error('timeout')
+  if (key === 'terminal send') { sent++; throw sendError }
   return {}
 })
-afterEach(async () => { psFails = false; await removeTempDirs() })
+afterEach(async () => { psFails = false; sendError = new Error('timeout'); sent = 0; await removeTempDirs() })
 
 test('G14: the worker marks only a send that may have arrived; a terminal agent with no session says why it shows no conversation', async () => {
   const w = await mountWorker(main, { host: mockHost({ settings: { craftarRuns: false, refreshSeconds: 20, planPath: '', pricePerMillion: '' } }) })
@@ -173,5 +176,16 @@ test('G14: the worker marks only a send that may have arrived; a terminal agent 
   assert.equal('unconfirmed' in ((await send()) as object), false)
   assert.deepEqual(await w.request('graph.chat.read', { id: 'tA:l', session: null }), { ok: false, message: 'Orca gives no session for this agent, so its conversation cannot be shown here.' })
   assert.deepEqual(await w.request('graph.chat.read', { id: 'tA:l', session: 's1' }), { ok: false, message: 'This card now shows another session. Close the drawer and open the card again.' })
+  await w.deactivate()
+})
+
+test('a message Orca refuses may stand typed in the terminal: the drawer holds, the words say it, and nothing more is sent', async () => {
+  sendError = Object.assign(new Error('acme'), { code: 'agent_prompt_blocked' })
+  const w = await mountWorker(main, { host: mockHost({ settings: { craftarRuns: false, refreshSeconds: 20, planPath: '', pricePerMillion: '' } }) })
+  await w.request('graph.snapshot', { fresh: true })
+  const r = (await w.request('graph.chat.send', { id: 'tA:l', text: 'Run the acme tests', shown: 'term_a', shownSession: null })) as { unconfirmed?: boolean; message: string }
+  assert.equal(r.unconfirmed, true)
+  for (const line of [r.message, t('cg.ask.refused')]) assert.match(line, /may stand typed in the terminal/)
+  assert.equal(sent, 1)
   await w.deactivate()
 })

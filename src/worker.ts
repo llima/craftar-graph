@@ -31,7 +31,7 @@ import {
   getOwnPluginKey,
   openPanel,
   checkSendText,
-  sendToTerminal,
+  isRefused, sendToTerminal,
   sendAdmitted,
   type CliRunner,
 } from './sources'
@@ -773,10 +773,10 @@ export default function activate(orca: OrcaWorkerApi): void {
         try {
           await sendToTerminal(run, handle, text as string)
           return { ok: true }
-        } catch {
+        } catch (e) {
           // It may have arrived: the drawer holds its Send on this mark. An error Orca answers counts too: nothing says
           // whether it came before or after the text was typed
-          return { ok: false, unconfirmed: true, message: t('cg.chat.notConfirmed') }
+          return { ok: false, unconfirmed: true, message: t(isRefused(e) ? 'cg.chat.refused' : 'cg.chat.notConfirmed') }
         }
       } finally {
         sendingTo.delete(id)
