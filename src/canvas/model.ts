@@ -86,6 +86,7 @@ export type Edge = {
   from: string
   to: string
   kind: 'link' | 'run'
+  path?: string // the way round what stands between the two; without it, the straight curve
 }
 
 export function cardOf(tree: Tree, agent: TreeAgent): CanvasCard {
@@ -233,6 +234,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
   const regions: Region[] = []
   const nodes: CanvasNode[] = []
   const subs: SubCard[] = []
+  const around = new Map<string, string>() // an agent's line from its coordinator, past what the coordinator started
   const edges: Edge[] = []
   const ext = extras ?? { bots: [], projects: {}, tokens: {} }
 
@@ -633,6 +635,10 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
           w: SZ.agent[0],
           h: SZ.agent[1],
         })
+        if (tile.coord && tile.coordWorkers.length > 0 && col.agent.parentId === tile.coord.id) {
+          const mid = ax + t.w / 2, y = ay + rowY
+          around.set(col.agent.id, `M${mid},${ay + HEAD + SZ.agent[1]} V${ay + HEAD + SZ.agent[1] + 12} H${mid - rowOf(tile.coordWorkers) / 2 - 10} V${y - VY / 2} H${agentX + SZ.agent[0] / 2} V${y}`)
+        }
 
         placeRow(col.workers, ax + ox + colW / 2, ay + rowY + SZ.agent[1] + VY, col.agent.title, projectRegion.id, tile.branch)
 
@@ -679,11 +685,13 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
   const drawnIds = new Set(nodes.map((n) => n.card.id))
   for (const node of nodes) {
     const agent = tree.agents[node.card.id]
+    const path = agent && around.get(agent.id)
     if (agent && agent.parentId && drawnIds.has(agent.parentId)) {
       edges.push({
         from: agent.parentId,
         to: agent.id,
         kind: agent.source === 'craftar-run' ? 'run' : 'link',
+        ...(path ? { path } : {}),
       })
     }
   }

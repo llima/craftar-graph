@@ -39,6 +39,17 @@ function check(t: Tree, l: L, at = ''): void {
     assert.ok(s.x >= f.x && s.x + s.w <= f.x + f.w && s.y + s.h <= f.y + f.h, `${at} ${s.id} inside its frame`)
     for (const b of cards) assert.ok(b.name === s.id || s.x + s.w <= b.x || b.x + b.w <= s.x || s.y + s.h <= b.y || b.y + b.h <= s.y, `${at} ${s.id} over ${b.name}`)
   }
+  // A line with corners passes behind no card and stays in one worktree
+  for (const path of [...l.subs.map((s) => s.link), ...l.edges.flatMap((e) => e.path ?? [])]) {
+    const steps = [...path.matchAll(/([MVH])([-\d.]+)(?:,([-\d.]+))?/g)]
+    let [x, y] = [Number(steps[0][2]), Number(steps[0][3])]
+    for (const [, way, to] of steps.slice(1)) {
+      const [nx, ny] = way === 'H' ? [Number(to), y] : [x, Number(to)]
+      const hit = cards.find((c) => Math.max(x, nx) > c.x && Math.min(x, nx) < c.x + c.w && Math.max(y, ny) > c.y && Math.min(y, ny) < c.y + c.h)
+      assert.ok(!hit, `${at} a line behind ${hit?.name}`)
+      ;[x, y] = [nx, ny]
+    }
+  }
   const tiles = l.regions.filter((r) => r.kind === 'wt')
   for (const c of cards.filter((c) => c.frame !== 'bots')) assert.equal(tiles.filter((t) => c.x >= t.x && c.x + c.w <= t.x + t.w && c.y >= t.y && c.y + c.h <= t.y + t.h).length, 1, `${at} ${c.name} inside one worktree`)
   const waiting = agents.filter((a) => a.state === 'waiting')

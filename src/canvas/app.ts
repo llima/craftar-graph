@@ -200,7 +200,7 @@ export function startApp(orca: OrcaFrameApi): void {
       const y2 = b.y
       const ym = (y1 + y2) / 2
       const cls = e.kind === 'run' ? 'run' : ''
-      const pathD = `M${x1},${y1} C${x1},${ym + 10} ${x2},${ym - 10} ${x2},${y2}`
+      const pathD = e.path ?? `M${x1},${y1} C${x1},${ym + 10} ${x2},${ym - 10} ${x2},${y2}`
       const title = e.kind === 'run' ? 'craftar run: coordinator to its agent' : 'recorded link (Orca): agent to its worker'
       return `<path class="${cls} hit" d="${pathD}" stroke-width="12" stroke="transparent"><title>${esc(title)}</title></path><path class="${cls}" d="${pathD}"></path><circle class="${cls}" cx="${x2}" cy="${y2}" r="3.5"></circle>`
     }).join('') + layout.subs.map((s) => `<path class="hit" d="${s.link}" stroke-width="12" stroke="transparent"><title>recorded link (Orca): agent to its subagent</title></path><path d="${s.link}"></path><circle cx="${s.x}" cy="${s.y + s.h / 2}" r="3"></circle>`).join('')

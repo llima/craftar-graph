@@ -46,6 +46,13 @@ test('also below a nested child, a coordinator above its agents, and a bot', () 
   assert.deepEqual([of('d')[0].frame, of('c')[0].frame], ['bots', 'project-acme-shop'])
 })
 
+test('a coordinator\'s line to its agent goes round its subagents, not behind them', () => {
+  const l = layoutCanvas(tree([wt('w')], ag('c', { role: 'coordinator', subagents: subs(1) }), ag('a', { parentId: 'c', source: 'craftar-run' })), {})
+  const s = l.subs[0], out = Number(/ H([-\d.]+) /.exec(l.edges[0].path!)![1])
+  assert.ok(out < s.x, 'out to the left of the subagent before it goes down')
+  assert.equal(layoutCanvas(tree([wt('w')], ag('c', { role: 'coordinator' }), ag('a', { parentId: 'c' })), {}).edges[0].path, undefined)
+})
+
 test('eight subagents go in rows of three at most, and a coordinator alone leaves no room for agents it has not', () => {
   const l = layoutCanvas(tree([wt('w')], ag('a', { subagents: subs(8) })), {})
   const rows = new Map<number, number>()
