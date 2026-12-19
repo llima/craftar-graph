@@ -10,7 +10,7 @@
 export const DOCK_CSS: string = `
 /* In a narrow window the header's numbers give way, last one first and whole, so the five buttons stay on screen. */
 #kpis { flex: 0 1 auto; min-width: 0; }
-.kpis { flex-wrap: wrap; gap: 12px 32px; height: 34px; overflow: hidden; }
+.kpis { flex-wrap: wrap; gap: 12px 32px; height: 27px; overflow: hidden; }
 .navs, .acts, .vtabs { flex: none; }
 @media (max-width: 760px) { .bar { gap: 16px; } }
 .ibtn.on { background: var(--sg-accent); color: var(--sg-fg); }
