@@ -18,7 +18,7 @@ const names = { model: `${SECRET}-model`, projectKey: `${SECRET}-key`, projectLa
 const claude = (day: string, n: number, over: object = {}) => ({ day, ...names, worktreeId: `${SECRET}-worktree`, turnCount: 1, inputTokens: n, outputTokens: n, cacheReadTokens: 90 * n, cacheWriteTokens: 8 * n, ...over })
 const codex = (day: string, n: number, over: object = {}) => ({ day, ...names, worktreeId: `${SECRET}-worktree`, eventCount: 1, inputTokens: 100 * n, cachedInputTokens: 90 * n, outputTokens: n, totalTokens: 101 * n, ...over })
 const usage = (schemaVersion: number, rows: object[]) => ({ schemaVersion, worktreeFingerprint: SECRET, sessions: [{ sessionId: SECRET, lastCwd: `/home/acme/${SECRET}`, lastGitBranch: SECRET }], dailyAggregates: rows, scanState: { enabled: true, lastScanError: SECRET } })
-const STATS = { schemaVersion: 1, events: [], aggregates: { totalAgentsSpawned: 1234, totalPRsCreated: 7, totalAgentTimeMs: 7_200_000, countedPRs: [`https://acme.example/${SECRET}/1`], firstEventAt: 1_790_000_000_000 } }
+const STATS = { schemaVersion: 1, events: [], aggregates: { totalAgentsSpawned: 1234, totalPRsCreated: 7, totalAgentTimeMs: 7_200_000, countedPRs: [`https://acme.example/${SECRET}/1`], firstEventAt: 1_577_923_200_000 } }
 const FILES: Record<string, unknown> = {
   'orca-stats.json': STATS,
   'orca-claude-usage.json': usage(7, [claude('2026-12-19', 1000), claude('2026-12-18', 1000), claude('2026-11-20', 1000), claude('2026-11-19', 5_000_000), claude('2026-12-10', 7_000_000, { worktreeId: null })]),
@@ -35,7 +35,7 @@ test('the numbers are those of Orca\'s screen: its workspaces, the last 30 days,
   const s = await read(folder())
   // Claude: 3 days of 100 k; Codex: 2 days of 101 k. The day before the period and the row of no workspace are out
   assert.deepEqual(s, {
-    started: 1234, workedMs: 7_200_000, prs: 7, since: 1_790_000_000_000,
+    started: 1234, workedMs: 7_200_000, prs: 7, since: 1_577_923_200_000,
     tokens: 502_000, activeDays: 4, cacheShare: (3 * 98_000 + 2 * 90_000) / (3 * 99_000 + 2 * 100_000),
     engines: ['Claude', 'Codex'], at: NOW,
   })

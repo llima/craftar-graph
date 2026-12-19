@@ -15,11 +15,12 @@ const tree = buildTree({ worktrees: [
 ], terminals: [], dispatches: [], runs: [] })
 const cost = (tokens: number[], price: object | null = null) => ({ top: tokens.length > 0 ? { label: `acme ${tokens.indexOf(Math.max(...tokens))}`, tokens: Math.max(...tokens) } : null, workspaces: tokens.map((n, i) => ({ id: `w${i}`, kind: 'workspace', label: `acme ${i}`, project: 'acme', tokens: n, sessions: 1, workers: 0, workspaces: [], agentId: null })), tasks: [], price, money: {}, note: null, error: null })
 const account = (key: string, label: string, windows: object[]) => ({ key, provider: 'claude', label, active: true, plan: null, note: null, windows })
-const ORCA = { started: 59_756, workedMs: 8489 * H, prs: 80, since: new Date(2026, 8, 23).getTime(), tokens: 25_700_000_000, activeDays: 30, cacheShare: 0.991, engines: ['Claude', 'Codex'], at: AT }
+// Every number here is made up
+const ORCA = { started: 1_234, workedMs: 2345 * H, prs: 6, since: new Date(2020, 0, 2).getTime(), tokens: 7_800_000, activeDays: 9, cacheShare: 0.5, engines: ['Claude', 'Codex'], at: AT }
 const snap = (over: object = {}): CanvasSnapshot => ({
   tree, at: AT, error: null, tokensToday: { total: null, since: null },
-  accounts: { list: [account('k1', 'Claude', [{ label: 'Week', used: 86, resetsAt: Date.now() + 68 * H + 60_000 }, { label: '5h', used: 12, resetsAt: null }]), account('k2', 'Codex', [{ label: 'Week', used: 20, resetsAt: null }, { label: '5h', used: 0, resetsAt: null }])],
-    forecast: { rows: [{ key: 'k1', windows: [{ label: 'Week', exhaustAt: Date.now() + 18 * H, beforeReset: true }] }] }, error: null },
+  accounts: { list: [account('k1', 'Claude', [{ label: 'Week', used: 77, resetsAt: Date.now() + 50 * H + 60_000 }, { label: '5h', used: 11, resetsAt: null }]), account('k2', 'Codex', [{ label: 'Week', used: 22, resetsAt: null }, { label: '5h', used: 0, resetsAt: null }])],
+    forecast: { rows: [{ key: 'k1', windows: [{ label: 'Week', exhaustAt: Date.now() + 9 * H, beforeReset: true }] }] }, error: null },
   cost: cost([600_000_000, 1_000_000_000, 400_000_000]), logs: {}, extras: { bots: [], projects: {}, tokens: {} }, orca: ORCA,
   today: { digest: { since: SINCE, workers: { working: 2, waiting: 0, done: 3 }, stuck: 0, tokens: { spent: null, partial: false }, tightest: null }, entries: [] }, ...over,
 }) as unknown as CanvasSnapshot
@@ -27,10 +28,10 @@ const seen = (s: CanvasSnapshot) => chipsOf(s).map((c) => `${c.group}: ${c.value
 
 test('every number, in the order limits, agents, what is active, tokens, Orca\'s statistics', () => {
   assert.deepEqual(seen(snap()), [
-    'limits: 2 d 20 h to reset',
-    'limits: in ~18 h runs out',
-    'limits: 12% Claude \u00b7 5h',
-    'limits: 20% Codex \u00b7 Week',
+    'limits: 2 d 2 h to reset',
+    'limits: in ~9 h runs out',
+    'limits: 11% Claude \u00b7 5h',
+    'limits: 22% Codex \u00b7 Week',
     'agents: 3 finished',
     'agents: 0 stuck',
     'agents: 1 subagent',
@@ -38,12 +39,12 @@ test('every number, in the order limits, agents, what is active, tokens, Orca\'s
     'active: 1 worktree',
     'active: 2 agents',
     'tokens: 1.0B acme 1, 50%',
-    'orca: 59,756 agents started',
-    'orca: 8,489 h worked',
-    'orca: 80 PRs created',
-    'orca: 25.7B total tokens',
-    'orca: 30 active days',
-    'orca: 99% cache share',
+    'orca: 1,234 agents started',
+    'orca: 2,345 h worked',
+    'orca: 6 PRs created',
+    'orca: 7.8M total tokens',
+    'orca: 9 active days',
+    'orca: 50% cache share',
   ])
 })
 
@@ -51,11 +52,11 @@ test('a number with no data has no chip and is never a 0', () => {
   const none = { accounts: { list: [], forecast: null, error: null }, cost: cost([]), today: null, at: null, orca: null }
   assert.deepEqual(seen(snap(none)), [])
   assert.deepEqual(seen(snap({ ...none, orca: undefined })), [])
-  assert.deepEqual(seen(snap({ ...none, orca: { ...ORCA, started: null, workedMs: null, since: null, tokens: null, activeDays: null, cacheShare: null, engines: [] } })), ['orca: 80 PRs created'])
+  assert.deepEqual(seen(snap({ ...none, orca: { ...ORCA, started: null, workedMs: null, since: null, tokens: null, activeDays: null, cacheShare: null, engines: [] } })), ['orca: 6 PRs created'])
 })
 
 test('one account with one window: its reset only, and the window itself stays in the bar above', () => {
-  const s = snap({ accounts: { list: [account('k', 'Claude', [{ label: 'Week', used: 86, resetsAt: Date.now() + 5 * H + 60_000 }])], forecast: null, error: null } })
+  const s = snap({ accounts: { list: [account('k', 'Claude', [{ label: 'Week', used: 77, resetsAt: Date.now() + 5 * H + 60_000 }])], forecast: null, error: null } })
   assert.deepEqual(seen(s).filter((x) => x.startsWith('limits')), ['limits: 5 h to reset'])
 })
 
@@ -82,7 +83,7 @@ test('a label is text, never markup', () => {
 test('what left the bar for want of room is in the tooltips: since when the plugin and Orca count', () => {
   const title = (label: string) => chipsOf(snap()).find((c) => c.label === label)!.title
   assert.match(title('finished'), /since the plugin started at 09:12/)
-  for (const l of ['agents started', 'worked', 'PRs created']) assert.match(title(l), /Counted since Sep 23, 2026/, l)
+  for (const l of ['agents started', 'worked', 'PRs created']) assert.match(title(l), /Counted since Jan 2, 2020/, l)
   assert.match(title('runs out'), /at the pace of the last hour/)
   assert.match(title('subagent'), /at work now/)
 })
