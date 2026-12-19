@@ -39,11 +39,9 @@ export function startApp(orca: OrcaFrameApi): void {
       <button class="ibtn" id="navAccounts" title="Accounts by computer">${BAR['Accounts by computer']}</button>
       <button class="ibtn" id="navGroups" title="Groups">${BAR['Groups']}</button>
       <button class="ibtn" id="navTokens" title="Tokens per workspace, pull request and task">${BAR['Tokens per workspace, pull request and task']}</button>
-    </nav>
-    <div class="acts">
       <button class="ibtn" id="fit" title="Fit everything on screen">${BAR['Fit everything on screen']}</button>
       <button class="ibtn" id="refresh" title="Read again">${BAR['Read again']}</button>
-    </div>
+    </nav>
   </header>
   <div id="mstrip"></div>
   <main class="stage" id="stage">

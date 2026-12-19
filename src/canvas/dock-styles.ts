@@ -11,8 +11,11 @@ export const DOCK_CSS: string = `
 /* In a narrow window the header's numbers give way, last one first and whole, so the five buttons stay on screen. */
 #kpis { flex: 0 1 auto; min-width: 0; }
 .kpis { flex-wrap: wrap; gap: 12px 32px; height: 27px; overflow: hidden; }
-.navs, .acts, .vtabs { flex: none; }
+.navs, .vtabs { flex: none; }
 @media (max-width: 760px) { .bar { gap: 16px; } }
+/* No number is cut in half: the product's name leaves first, then the numbers. */
+@media (max-width: 700px) { .brand { display: none; } }
+@media (max-width: 560px) { #kpis { display: none; } }
 /* A project frame's header: the mockup's one line, above its tiles; counts that do not fit beside the name go below it, in a taller header (model.ts). */
 .region.project .rhead { top: 0; height: 62px; flex-wrap: wrap; align-content: center; row-gap: 0; }
 .region.project.two .rhead { height: 78px; }

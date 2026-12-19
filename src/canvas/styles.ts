@@ -47,7 +47,6 @@ button { font: inherit; color: inherit; }
 .kpi span { font-size: 13px; color: var(--sg-muted-fg); }
 .kpi.attn b, .kpi.attn span { color: var(--sg-attn); }
 .navs { display: flex; gap: 4px; margin-left: auto; }
-.acts { display: flex; gap: 2px; padding-left: 12px; }
 .ibtn { width: 32px; height: 32px; display: grid; place-items: center; border: 0; background: transparent; border-radius: 8px; cursor: pointer; color: var(--sg-muted-fg); }
 .ibtn:hover { background: var(--sg-accent); color: var(--sg-fg); }
 .ibtn svg { width: 16px; height: 16px; }
