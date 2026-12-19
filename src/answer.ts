@@ -71,6 +71,7 @@ export async function answerQuestion(
 
   const closed = (why: string): Outcome => ({ ok: false, why, closed: true })
   const until = clock.now() + IDLE_MS
+  let why = 'cg.ask.notIdle'
   for (;;) {
     const now = await orNull(look(run, t))
     if (now?.programStatus?.kind === 'permission') return closed('cg.ask.notIdle')
@@ -79,9 +80,14 @@ export async function answerQuestion(
       const s = (await orNull(readScreen(run, t.handle))) as { source?: unknown; draft?: unknown; tail?: unknown } | null
       // What was typed in the terminal before would stick to the message
       if (s?.source === 'screen' && s.draft) return closed('cg.ask.draft')
-      if (s?.source === 'screen' && Array.isArray(s.tail) && !s.tail.some((l) => String(l).trimEnd().endsWith('esc to cancel'))) break
+      if (s?.source === 'screen' && Array.isArray(s.tail) && !s.tail.some((l) => String(l).trimEnd().endsWith('esc to cancel'))) {
+        // Measured: an empty prompt is this mark alone, also when Orca names the draft apart
+        const prompt = s.tail.map((l) => String(l).trim()).filter((l) => l.startsWith('❯')).pop()
+        if (prompt === '❯') break
+        if (prompt) why = 'cg.ask.draft'
+      }
     }
-    if (clock.now() >= until) return closed('cg.ask.notIdle')
+    if (clock.now() >= until) return closed(why)
     await clock.wait(LOOK_MS)
   }
 
