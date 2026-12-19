@@ -38,7 +38,7 @@ function check(t: Tree, l: L, at = ''): void {
   assert.equal(headerNumbers({ tree: t, tokensToday: { total: null, since: null }, accounts: { list: [], forecast: null, error: null }, cost: { workspaces: [], tasks: [], price: null, money: {}, note: null, error: null } }).waiting, waiting.length)
   for (const r of rows.filter((x) => x.id !== 'bots')) {
     const meta = l.regions.find((x) => x.id === r.id)!.meta!
-    assert.match(meta, new RegExp(`\u00b7 ${r.agents} agents${r.needs.length ? ` \u00b7 ${r.needs.length} need you` : ''}$`), `${at} ${r.name}`)
+    assert.match(meta, new RegExp(`\u00b7 ${r.agents} agent${r.agents === 1 ? '' : 's'}${r.needs.length ? ` \u00b7 ${r.needs.length} ${r.needs.length === 1 ? 'needs' : 'need'} you` : ''}$`), `${at} ${r.name}`)
     const need = l.regions.filter((x) => x.kind === 'wt' && x.project === r.name && x.need).length
     assert.equal(need > 0, r.needs.length > 0, `${at} ${r.name} marks a worktree when one waits in it`)
   }
@@ -51,7 +51,7 @@ test('an agent started by a child agent has its card below its parent, at any de
   assert.deepEqual([n.b, n.c, n.d].map((x) => [x.size, x.workerOf]), [['worker', 'acme a'], ['worker', 'acme b'], ['worker', 'acme c']])
   assert.ok(n.b.y < n.c.y && n.c.y < n.d.y)
   assert.equal(n.c.x, n.b.x, 'a lone child is centred under its parent')
-  assert.match(l.regions.find((r) => r.kind === 'project')!.meta!, /5 agents \u00b7 1 need you$/)
+  assert.match(l.regions.find((r) => r.kind === 'project')!.meta!, /5 agents \u00b7 1 needs you$/)
   assert.deepEqual(groupRows(l).map((r) => [r.agents, r.needs]), [[5, ['acme d']]])
 })
 

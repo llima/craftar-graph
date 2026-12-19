@@ -9,6 +9,7 @@
 // Orca stores only the total count per session, so "today" = total now minus total at start of day.
 // The plugin stores the day baseline in memory, not in storage.
 
+import { dropWrappers } from './console'
 import type { TreeAgent } from './types'
 
 /** A row from `agent.listSessions` (only the fields we read). */
@@ -132,7 +133,8 @@ export function matchSessions(
     }
   }
 
-  const norm = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+  // The agent's name lost the tags around pasted text (model.ts); the session's title still has them.
+  const norm = (t: string | null | undefined) => dropWrappers(t).replace(/\s+/g, ' ').trim().toLowerCase()
   // Pass 1: match by title; take the most recently updated when there are several.
   for (const a of agents) {
     if (out.has(a.id) || !a.worktreeId) continue

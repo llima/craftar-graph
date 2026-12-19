@@ -91,6 +91,8 @@ export function lookOf(agent: TreeAgent): Look {
   return 'done'
 }
 
+const count = (n: number, one: string): string => `${n} ${n === 1 ? one : one + 's'}`
+
 // Layout constants from the mockup
 const SZ = { agent: [320, 210], worker: [280, 180], bot: [400, 316] } as const
 const PAD = 20
@@ -285,7 +287,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       const paused = bc.botInfo?.paused ?? false
       const chats = bc.botInfo?.chats ?? 0
       const avatar = bc.botInfo?.avatar ?? null
-      const foot = { left: `${chats} chats`, ws: null, host: 'this computer', tok: bc.agent ? (ext.tokens[bc.agent.id] ?? null) : null, age: bc.agent?.stateSince ?? null }
+      const foot = { left: count(chats, 'chat'), ws: null, host: 'this computer', tok: bc.agent ? (ext.tokens[bc.agent.id] ?? null) : null, age: bc.agent?.stateSince ?? null }
 
       // What goes in a row under its card: its worktree's other agents and those the bot's own agent started
       const own = bc.agent
@@ -594,9 +596,11 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
     const nAgents = tiles.reduce((s, t) => s + t.agents.length, 0)
     const nNeeds = tiles.reduce((s, t) => s + t.agents.filter((a) => lookOf(a) === 'needs').length, 0)
     // Format: "N worktrees \u00b7 M agents" or "N worktrees \u00b7 M agents \u00b7 K need you"
-    projectRegion.meta = nNeeds > 0
-      ? `${project.worktrees.filter((w) => !w.bot).length} worktrees \u00b7 ${nAgents} agents \u00b7 ${nNeeds} need you`
-      : `${project.worktrees.filter((w) => !w.bot).length} worktrees \u00b7 ${nAgents} agents`
+    projectRegion.meta = [
+      count(project.worktrees.filter((w) => !w.bot).length, 'worktree'),
+      count(nAgents, 'agent'),
+      ...(nNeeds > 0 ? [`${nNeeds} ${nNeeds === 1 ? 'needs' : 'need'} you`] : []),
+    ].join(' \u00b7 ')
 
     px += projectRegion.w + 80
     projectIndex++

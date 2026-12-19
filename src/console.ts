@@ -57,6 +57,27 @@ export function maskSecrets(text: string): string {
   return maskRuns(s)
 }
 
+/** Orca gives a branch as its full ref; every place that shows one shows its short name. */
+export function shortBranch(b: string | null | undefined): string | null {
+  const s = (b ?? '').replace(/^refs\/heads\//, '').trim()
+  return s || null
+}
+
+// What an agent's program puts around text a person pasted or it added itself, whole or cut by Orca inside an attribute.
+const WRAPPER = /<\/?(?:pasted_content|system-reminder|task-notification)(?:\s+[\w-]+="[^"<>]*")*(?:\s*>|\s+[\w-]+=(?:"[^"<>]*)?$)/g
+// A background task's note: ids, a path and a state around its summary and its result. Cut before them, it says nothing.
+const NOTE = /<task-notification>\s*<task-id>([\s\S]*?)(?:<\/task-notification>|$)/g
+
+/** A prompt without those tags, the text inside them kept. Any other tag is the person's own text and stays. */
+export function dropWrappers(text: string | null | undefined): string {
+  return String(text ?? '')
+    .replace(NOTE, (_, body: string) => {
+      const part = (tag: string): string => body.match(new RegExp(`<${tag}>([\\s\\S]*?)(?:</${tag}>|$)`))?.[1] ?? ''
+      return ` ${part('summary')}\n${part('result')} `
+    })
+    .replace(WRAPPER, ' ')
+}
+
 const CUT_HOME = /^…\/[^/\s]+\/(?=\.)/
 const HOME = /(?:\/home\/|\/Users\/|[A-Za-z]:[\\/]Users[\\/])[^\\/\s"'`:;]+/g
 // On Windows either separator ends a folder, also on a WSL or network share; elsewhere a backslash is part of a name.

@@ -9,7 +9,7 @@
 // `agent read --id <session> --limit 60`, local only, only while a Canvas is open, masked, kept in memory only.
 // Cut from Swarm Graph to the local machine and to Craftar Graph's tree.
 
-import { maskSecrets, shortCommand, shortPath } from './console'
+import { dropWrappers, maskSecrets, shortCommand, shortPath } from './console'
 import type { CliRunner } from './sources'
 import type { Tree, TreeAgent } from './types'
 
@@ -116,7 +116,7 @@ export function foldLines(lines: LogLine[]): LogLine[] {
  * Empty for Orca's own notes that say nothing about the work ("You have 1 orchestration message...").
  */
 export function promptLine(text: string | null | undefined): string {
-  const s = String(text ?? '')
+  const s = dropWrappers(text)
   const i = s.indexOf('=== TASK ===')
   if (i >= 0) return sayLine(s.slice(i + '=== TASK ==='.length))
   if (/^\s*(?:You have \d+ orchestration messages?\b|You are working inside Orca, a multi-agent IDE)/.test(s)) return ''
@@ -132,7 +132,9 @@ export function toMessages(entries: RawEntry[]): ConvMessage[] {
       out.push({ role: 'tool', text: '', name: maskSecrets(toolName(e.name)), ...(e.state ? { state: String(e.state) } : {}) })
     } else if (e.kind === 'message' || e.kind === 'error') {
       const text = String(e.text ?? '')
-      if (text && !NOISE.test(text)) out.push({ role: e.role === 'user' ? 'user' : 'assistant', text: shortPath(maskSecrets(text)) })
+      // A person's message without the tags put around pasted text; what an agent wrote stays as it is.
+      const shown = e.role === 'user' ? dropWrappers(text).trim() : text
+      if (shown && !NOISE.test(text)) out.push({ role: e.role === 'user' ? 'user' : 'assistant', text: shortPath(maskSecrets(shown)) })
       for (const x of e.tools ?? []) if (x?.name) out.push({ role: 'tool', text: '', name: maskSecrets(toolName(x.name)) })
     }
   }
