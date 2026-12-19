@@ -219,7 +219,8 @@ test('the form is as wide as the reply box, and the row of its button keeps clea
   const padding = (name: string): string | undefined => rule(name).match(/padding: ([^;]+);/)?.[1]
   assert.ok(padding('.chat .compose'))
   assert.equal(padding('.chat .ask'), padding('.chat .compose'))
-  assert.match(DRAWER_CSS, /\.chat \.ask:not\(:has\(\.askq\)\), [^{]*\.crow \{ min-height: 0; \}/, 'the text alone leaves its room to the reply box')
+  assert.match(rule('.chat .ask:not(:has(.askq))'), /min-height: 110px;/, 'the text alone stays in sight')
+  assert.match(rule('.chat .ask:not(:has(.askq)) .crow'), /min-height: 0;/, 'and leaves its room to the reply box')
   assert.equal(rule('.chat .ask .crow'), '.chat .ask .crow { flex: none; }', 'the rest is the rule of .crow')
 })
 
