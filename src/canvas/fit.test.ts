@@ -81,5 +81,9 @@ test('with nothing live the Canvas says so in one line that points to Groups, an
     assert.ok(said())
     await read(shot({}, null))
     assert.equal(said(), null, 'nothing read yet is not nothing live')
+    Object.assign(stage, { clientWidth: 2400 })
+    await read(shot({ 'acme-shop': 1 }))
+    const { x } = placeOf(world, 'acme-shop')!
+    assert.ok(x > 900 && x < 1200, `in the middle of the stage as it is now: ${x}`)
   })
 })
