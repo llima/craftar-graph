@@ -179,5 +179,6 @@ export const STRINGS: Record<string, string> = {
   'cg.chat.chatNotYet': 'Replying in a chat is not available yet.',
   'cg.chat.notRecognized': 'Orca does not see a running agent in this terminal. Nothing was sent.',
   'cg.chat.busy': 'A message to this session is still being sent.',
+  'cg.chat.earlier': 'An earlier send was not confirmed and may have arrived. After it: {line}',
   'cg.chat.notConfirmed': 'Not confirmed. Check the session in Orca before sending again.',
 }

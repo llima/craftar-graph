@@ -715,7 +715,8 @@ export default function activate(orca: OrcaWorkerApi): void {
           await sendToTerminal(run, handle, text as string)
           return { ok: true }
         } catch {
-          // It may have arrived: the drawer holds its Send on this mark
+          // It may have arrived: the drawer holds its Send on this mark. An error Orca answers counts too: nothing says
+          // whether it came before or after the text was typed
           return { ok: false, unconfirmed: true, message: t('cg.chat.notConfirmed') }
         }
       } finally {

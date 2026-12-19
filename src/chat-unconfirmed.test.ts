@@ -109,8 +109,10 @@ test('G14: a refusal that sent nothing is no hold, and lifts none', async () => 
   c.sendAgain()
   await tick()
   assert.equal(sends.length, 3)
-  assert.equal(last().error, 'Nothing was sent.')
+  assert.equal(last().error, 'An earlier send was not confirmed and may have arrived. After it: Nothing was sent.')
   assert.equal(last().unconfirmed, true, 'the first one may still have arrived')
+  c.input('Run the acme deploy again')
+  assert.match(last().error ?? '', /may have arrived/)
 })
 
 test('G14: a moved drawer offers no Send again and sends nothing', async () => {
@@ -121,10 +123,29 @@ test('G14: a moved drawer offers no Send again and sends nothing', async () => {
   c.send()
   await tick()
   c.sync({ ...term, session: 's2' })
+  assert.equal(last().error, 'An earlier send was not confirmed and may have arrived. After it: This card now shows another session. Close the drawer and open the card again.')
   c.sendAgain()
   await tick()
   assert.equal(sends.length, 1)
   assert.equal(shownActions({ card: term, moved: last().moved, unconfirmed: last().unconfirmed }).sendAgain, false)
+})
+
+test('G14: a failed read leaves the line of a send that was refused', async () => {
+  let read: unknown = { ok: true, at: 1, messages: [] }
+  const { c, last } = rig(() => ({ ok: false, message: 'Nothing was sent.' }), () => read)
+  c.open(term)
+  await tick()
+  c.input('Run the acme deploy')
+  c.send()
+  await tick()
+  read = { ok: false, message: 'acme read failed' }
+  c.update()
+  await tick()
+  assert.equal(last().error, 'Nothing was sent.')
+  c.input('Run the acme deploy now')
+  c.update()
+  await tick()
+  assert.equal(last().error, 'acme read failed')
 })
 
 main.setAntigravityForTests({ open: null })

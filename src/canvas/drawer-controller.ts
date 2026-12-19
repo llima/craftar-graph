@@ -71,8 +71,8 @@ export function createDrawerController(deps: Deps): {
     const fail = (message: string): void => {
       // The reason a drawer cannot send stays: a failed read of such a card says less than it does
       if (readFrom.card && cannotSendLine(readFrom.card) !== null) return
-      // So does the line of a send that may have arrived
-      if (readFrom.unconfirmed) return
+      // So does a send's own line: only a read's error gives way to another
+      if (readFrom.error !== null && readFrom.error !== readError) return
       readFrom.error = message
       readError = message
       if (state === readFrom) emit()
@@ -105,24 +105,29 @@ export function createDrawerController(deps: Deps): {
     if (sentFrom.text.trim() !== '') sentFrom.unconfirmed = true
   }
 
+  /** A later line while held keeps saying that the earlier text may have arrived. */
+  function held(s: DrawerState, line: string): string {
+    return s.unconfirmed ? t('cg.chat.earlier', { line }) : line
+  }
+
   /** One send of the box's text, on the person's own action. */
   function deliver(): void {
     if (!state.open || !state.card) return
     if (state.inFlight) return
     if (state.moved) {
-      state.error = t('cg.chat.moved')
+      state.error = held(state, t('cg.chat.moved'))
       emit()
       return
     }
     if (!drawerActions(state.card).send) {
-      state.error = t(state.card.handle === null ? 'cg.worker.agentNotFound' : 'cg.chat.notRecognized')
+      state.error = held(state, t(state.card.handle === null ? 'cg.worker.agentNotFound' : 'cg.chat.notRecognized'))
       emit()
       return
     }
 
     const reason = checkSendText(state.text)
     if (reason !== null) {
-      state.error = t(reason)
+      state.error = held(state, t(reason))
       emit()
       return
     }
@@ -152,8 +157,12 @@ export function createDrawerController(deps: Deps): {
           if (sentFrom.text === text) sentFrom.text = ''
           sentFrom.error = null
         } else {
-          if (res.unconfirmed) hold(sentFrom)
-          sentFrom.error = res.message ?? t('cg.chat.notConfirmed')
+          if (res.unconfirmed) {
+            hold(sentFrom)
+            sentFrom.error = res.message ?? t('cg.chat.notConfirmed')
+          } else {
+            sentFrom.error = held(sentFrom, res.message ?? t('cg.chat.notConfirmed'))
+          }
         }
       })
       .catch(() => {
@@ -211,7 +220,7 @@ export function createDrawerController(deps: Deps): {
       }
       if (moved) {
         state.moved = true
-        state.error = t('cg.chat.moved')
+        state.error = held(state, t('cg.chat.moved'))
       } else if (!state.moved) {
         // The reason line follows the card: set while it cannot send, taken down once it can
         const before = state.error

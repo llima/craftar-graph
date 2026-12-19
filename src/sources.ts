@@ -5,7 +5,7 @@
 // MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
 // portions of the Software. Full text in LICENSE.
 
-// Orca CLI runner with a read only allow list. Cut from Swarm Graph to only the commands Craftar Graph uses.
+// Orca CLI runner with an allow list: reads, two focus calls and one write, the drawer's terminal send (spec 64 G14). Cut from Swarm Graph to only the commands Craftar Graph uses.
 
 import { execFile } from 'node:child_process'
 import type { RawWorktree, RawDispatch, RawTerminal } from './types'
@@ -48,7 +48,7 @@ const TERM_HANDLE_RE = /^term_[A-Za-z0-9_-]+$/
 const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/
 
 /**
- * Validates that args match the read only allow list. Throws if not allowed.
+ * Validates that args match the allow list: all reads but terminal switch, plugin open and terminal send. Throws if not allowed.
  * Allowed commands:
  *   worktree ps [--limit <digits>]
  *   terminal list [--limit <digits>] [--include-visual-layouts]

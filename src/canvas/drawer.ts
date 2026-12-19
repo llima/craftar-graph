@@ -19,7 +19,8 @@ declare const orca: { plugin: { request: <T>(name: string, input: unknown) => Pr
 export type DrawerCard = CanvasCard & { bot?: boolean; handle?: string | null; session?: string | null }
 
 export type Drawer = {
-  open(card: DrawerCard): void
+  /** mark: the icon the card shows on the Canvas (its engine's, or the bot's avatar); the drawer draws a copy. */
+  open(card: DrawerCard, mark?: Element | null): void
   update(s: CanvasSnapshot): void
   close(): void
 }
@@ -39,8 +40,8 @@ export function createDrawer(
   const header = document.createElement('div')
   header.className = 'ch'
 
-  const sicon = document.createElement('div')
-  sicon.className = 'sicon'
+  // The mockup's chIcon: holds the card's own mark
+  const iconSlot = document.createElement('span')
 
   const who = document.createElement('div')
   who.className = 'who'
@@ -71,7 +72,7 @@ export function createDrawer(
   closeBtn.setAttribute('aria-label', 'Close')
   closeBtn.textContent = '\u00D7'
 
-  header.appendChild(sicon)
+  header.appendChild(iconSlot)
   header.appendChild(who)
   header.appendChild(openInOrcaBtn)
   header.appendChild(closeBtn)
@@ -222,7 +223,6 @@ export function createDrawer(
     // Header
     if (state.card) {
       const h = headerOf(state.card)
-      sicon.textContent = h.engine.charAt(0).toUpperCase()
       nameB.textContent = h.name
       // The mockup's state classes: waiting reads as needs
       stb.className = `stb ${state.card.state === 'waiting' ? 'needs' : state.card.state}`
@@ -278,7 +278,8 @@ export function createDrawer(
   }
 
   return {
-    open(card: DrawerCard): void {
+    open(card: DrawerCard, mark?: Element | null): void {
+      iconSlot.replaceChildren(...(mark ? [mark.cloneNode(true)] : []))
       controller.open(card)
     },
     update(snapshot: CanvasSnapshot): void {
