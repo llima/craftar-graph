@@ -29,6 +29,7 @@ export type Look = 'working' | 'needs' | 'waits' | 'done'
 
 export type CanvasNode = {
   card: CanvasCard
+  frame?: string // the id of the Bots or project region it is drawn for; a wide worker row can reach past that region
   size: 'agent' | 'worker' | 'bot'
   look: Look
   what: string | null
@@ -101,6 +102,27 @@ const TILE_GAP = 24
 const P_PAD = 24
 const P_HEAD = 64
 const P_INNER = 1700
+const IDLE_GAP = 40 // between the frames of projects with no live agent
+const IDLE_W = 368 + 2 * P_PAD
+const IDLE_H = P_HEAD + 52 + TILE_GAP
+
+/**
+ * How many frames of projects with no live agent go in a column: the split that gives the largest first zoom, with the
+ * fewest columns on a tie. The zoom is fit()'s (app.ts) in a 1600x900 window, whose stage is 796 high under the header;
+ * one fixed size, so that the frames stay where they are when the window changes.
+ */
+function idlePerColumn(n: number, left: number, top: number, width: number, height: number): number {
+  let best = { rows: n, zoom: 0 }
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols)
+    const used = Math.ceil(n / rows)
+    const w = Math.max(width, left + used * IDLE_W + (used - 1) * IDLE_GAP)
+    const h = Math.max(height, top + rows * IDLE_H + (rows - 1) * IDLE_GAP)
+    const zoom = Math.min((1600 - 80) / w, (796 - 120) / h, 1)
+    if (zoom > best.zoom + 1e-9) best = { rows, zoom }
+  }
+  return best.rows
+}
 
 function rank(agents: TreeAgent[]): number {
   // 0 when any agent needs you, 1 otherwise
@@ -200,7 +222,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
 
     for (const bc of botCards) {
       const id = bc.agent ? bc.agent.id : `bot:${bc.botInfo?.id ?? bc.botName}`
-      const engine = bc.botInfo?.agent ?? 'claude'
+      const engine = (bc.botInfo?.agent || bc.agent?.agentType || '').toLowerCase()
       const state = bc.agent ? bc.agent.state : 'done' as NodeState
       const look = bc.agent ? lookOf(bc.agent) : 'done' as Look
       const paused = bc.botInfo?.paused ?? false
@@ -209,6 +231,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       const foot = { left: `${chats} chats`, ws: null, host: 'this computer', tok: bc.agent ? (ext.tokens[bc.agent.id] ?? null) : null, age: bc.agent?.stateSince ?? null }
 
       nodes.push({
+        frame: 'bots',
         card: { id, name: bc.botName, engine, state, project: '', branch: bc.wt?.branch ?? '', kind: bc.agent?.handle?.startsWith('term_') ? 'terminal' : 'chat' },
         size: 'bot',
         look,
@@ -272,6 +295,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
           const acard = cardOf(tree, a)
           const afoot = { left: null, ws: bc.wt?.branch ?? '', host: 'this computer', tok: ext.tokens[a.id] ?? null, age: a.stateSince }
           nodes.push({
+            frame: 'bots',
             card: acard,
             size: 'worker',
             look: lookOf(a),
@@ -323,13 +347,34 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
   let px = 0
 
   // Filter out projects that have no worktrees after removing bot worktrees
-  const projectsToRender = tree.projects.filter((p) => {
+  const framed = tree.projects.filter((p) => {
     const nonBotWorktrees = p.worktrees.filter((wt) => !wt.bot)
     return nonBotWorktrees.length > 0
   })
 
+  // Projects with a live agent first, side by side (the first is the wide one); those with none stack at their
+  // right, in as many columns as keep the first zoom largest, so they neither take the wide layout nor shrink the rest.
+  const agentWorktrees = new Set(Object.values(tree.agents).map((a) => a.worktreeId))
+  const hasLive = (p: (typeof framed)[number]): boolean => p.worktrees.some((wt) => !wt.bot && agentWorktrees.has(wt.id))
+  const live = framed.filter(hasLive)
+  const projectsToRender = [...live, ...framed.filter((p) => !hasLive(p))]
+
+  let py = projectsStartY
+  let idleX = 0
+  let perColumn = 1
   let projectIndex = 0
   for (const project of projectsToRender) {
+    const idleIndex = projectIndex - live.length
+    if (idleIndex === 0) {
+      idleX = px
+      const bottom = regions.reduce((max, r) => Math.max(max, r.y + r.h), 0)
+      const right = regions.reduce((max, r) => Math.max(max, r.x + r.w), 0)
+      perColumn = idlePerColumn(projectsToRender.length - live.length, idleX, projectsStartY, right, bottom)
+    }
+    if (idleIndex >= 0) {
+      px = idleX + Math.floor(idleIndex / perColumn) * (IDLE_W + IDLE_GAP)
+      py = projectsStartY + (idleIndex % perColumn) * (IDLE_H + IDLE_GAP)
+    }
     // Build tiles for each worktree that has agents (excluding bot worktrees)
     const tiles: TileInfo[] = []
     const idleItems: { id: string; branch: string }[] = []
@@ -419,7 +464,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       kind: 'project',
       name: project.name,
       x: px,
-      y: projectsStartY,
+      y: py,
       w: 0,
       h: 0,
       icon: projIcon,
@@ -431,7 +476,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       if (cx > 0 && cx + t.w > inner) { cx = 0; cy += rowH + TILE_GAP; rowH = 0 }
 
       const ax = px + P_PAD + cx
-      const ay = projectsStartY + P_HEAD + cy
+      const ay = py + P_HEAD + cy
 
       // Worktree region
       const wtAgentChips: [string, Look][] = []
@@ -466,6 +511,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
         const card = cardOf(tree, tile.coord)
         const foot = { left: null, ws: tile.branch, host: 'this computer', tok: ext.tokens[tile.coord.id] ?? null, age: tile.coord.stateSince }
         nodes.push({
+          frame: projectRegion.id,
           card,
           size: 'agent',
           look: lookOf(tile.coord),
@@ -493,6 +539,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
             const workerX = ax + (t.w - cww) / 2 + j * (SZ.worker[0] + WG)
             const wfoot = { left: null, ws: tile.branch, host: 'this computer', tok: ext.tokens[worker.id] ?? null, age: worker.stateSince }
             nodes.push({
+              frame: projectRegion.id,
               card: wcard,
               size: 'worker',
               look: lookOf(worker),
@@ -523,6 +570,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
         const agentX = ax + ox + (colW - SZ.agent[0]) / 2
         const afoot = { left: null, ws: tile.branch, host: 'this computer', tok: ext.tokens[col.agent.id] ?? null, age: col.agent.stateSince }
         nodes.push({
+          frame: projectRegion.id,
           card,
           size: 'agent',
           look: lookOf(col.agent),
@@ -548,6 +596,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
           const workerX = ax + ox + (colW - ww) / 2 + j * (SZ.worker[0] + WG)
           const wfoot = { left: null, ws: tile.branch, host: 'this computer', tok: ext.tokens[worker.id] ?? null, age: worker.stateSince }
           nodes.push({
+            frame: projectRegion.id,
             card: wcard,
             size: 'worker',
             look: lookOf(worker),
@@ -574,7 +623,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       maxW = Math.max(maxW, cx - TILE_GAP)
     }
 
-    cy += rowH + TILE_GAP
+    if (tiles.length > 0) cy += rowH + TILE_GAP
 
     // A frame's width is maxW + 2 * P_PAD where maxW is the right edge of its widest row of tiles;
     // when it has no live tile, maxW is 368.
@@ -587,7 +636,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
         kind: 'idle',
         project: project.name,
         x: px + P_PAD,
-        y: projectsStartY + P_HEAD + cy,
+        y: py + P_HEAD + cy,
         w: frameMaxW,
         h: 52,
         items: idleItems,
@@ -612,7 +661,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
   }
 
   // Compute final width and height covering both Bots region and project frames
-  const projectsWidth = px > 0 ? px - 80 : 0
+  const projectsWidth = regions.filter((r) => r.kind === 'project').reduce((max, r) => Math.max(max, r.x + r.w), 0)
   const projectsHeight = regions.filter((r) => r.kind === 'project').reduce((max, r) => Math.max(max, r.y + r.h), 0)
 
   const width = Math.max(botsRegionWidth, projectsWidth)
@@ -644,7 +693,7 @@ export type HeaderNumbers = {
 }
 
 /** When the window runs out at this pace, from the forecast rows: "in ~18 h", or null when it lasts past its reset. */
-function runsOutOf(forecast: unknown, accountKey: string, windowLabel: string): string | null {
+export function runsOutOf(forecast: unknown, accountKey: string, windowLabel: string): string | null {
   const rows = (forecast as { rows?: { key: string; windows: { label: string; exhaustAt: number | null; beforeReset: boolean }[] }[] } | null)?.rows
   const w = rows?.find((r) => r.key === accountKey)?.windows.find((x) => x.label === windowLabel)
   if (!w || !w.beforeReset || typeof w.exhaustAt !== 'number') return null

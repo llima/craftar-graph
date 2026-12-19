@@ -193,16 +193,22 @@ function latestAgent(wt: CleanupWorktree) {
   return [...(wt.agents ?? [])].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0] ?? null
 }
 
+/** The first line of a text, masked: before it is cut, so a secret at the cut is still seen whole. */
+function maskedLine(text: string | null | undefined): string | null {
+  return firstLine(text ? maskSecrets(String(text)) : text)
+}
+
 function baseRow(wt: CleanupWorktree): CleanupRow {
   const a = latestAgent(wt)
-  const outcome = firstLine(a?.lastAssistantMessage)
+  const outcome = maskedLine(a?.lastAssistantMessage)
+  const branch = shortBranch(wt.branch)
   const rawName = String(wt.displayName ?? '').trim() || shortBranch(wt.branch) || basename(String(wt.path ?? '')) || ''
   return {
     id: SELECTOR_RE.test(wt.address?.worktree ?? '') ? (wt.address?.worktree as string) : String(wt.worktreeId ?? wt.path ?? ''),
     worktreeId: wt.worktreeId ?? null,
-    project: String(wt.repo ?? '') || '',
+    project: maskSecrets(String(wt.repo ?? '')),
     name: maskSecrets(rawName),
-    branch: shortBranch(wt.branch),
+    branch: branch === null ? null : maskSecrets(branch),
     shell: a?.agentType ?? null,
     lastActive: lastActive(wt),
     outcome,
@@ -279,7 +285,7 @@ export async function checkOne(deps: ScanDeps, wt: CleanupWorktree, idleDays: nu
   row.ahead = m.ahead
   if (!row.outcome) {
     try {
-      row.outcome = firstLine(await deps.git(path, ['log', '-1', '--format=%s']))
+      row.outcome = maskedLine(await deps.git(path, ['log', '-1', '--format=%s']))
       row.outcomeFrom = row.outcome ? 'commit' : null
     } catch {
       // No commits

@@ -3,6 +3,7 @@
 import type { Tree } from './types'
 import type { LogLine } from './canvas-console'
 import type { Account } from './accounts'
+import type { PlanInfo } from './direction'
 import type { CostView } from './cost'
 import type { ForecastView } from './forecast'
 import type { Digest, TodayEntry } from './today'
@@ -23,4 +24,5 @@ export type CanvasSnapshot = {
   logs: Record<string, LogLine[]>
   extras: CanvasExtras
   today: { digest: Digest; entries: TodayEntry[] } | null
+  direction?: { plans: PlanInfo[]; error: string | null } | null // never the plan's path
 }

@@ -13,7 +13,7 @@ import type { OrcaWorkerApi, Disposable } from 'orca/worker'
 import { homedir } from 'node:os'
 import { existsSync } from 'node:fs'
 import type { Tree, RawWorktreeWithPR } from './types'
-import { buildTree } from './model'
+import { buildTree, liveTree } from './model'
 import { maskSecrets } from './console'
 import { orcaJson } from './json-answer'
 import { installCanvasConsoles, type CanvasConsoles, type LogLine } from './canvas-console'
@@ -194,7 +194,8 @@ export default function activate(orca: OrcaWorkerApi): void {
   let cleanupError: string | null = null
   let cleanupCacheAt = 0
   const CLEANUP_CACHE_MS = 5 * 60_000
-  let cleanupScanning = false
+  /** The scan under way: a second request waits for it and gets its rows. */
+  let cleanupScan: Promise<void> | null = null
   let stuck: StuckSettings = STUCK_DEFAULTS
   /** Antigravity: counts from its own conversation databases, in memory only. */
   const agyCache: AgyCache = new Map()
@@ -428,7 +429,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       const today = buildTodaySection() ?? null
 
       return orcaJson({
-        tree: tree ?? { projects: [], agents: {} },
+        tree: tree ? liveTree(tree) : { projects: [], agents: {} },
         at: treeAt,
         error: treeError,
         direction,
@@ -478,7 +479,8 @@ export default function activate(orca: OrcaWorkerApi): void {
         }
         // Start favicon downloads for each repo whose repoIcon.source is 'favicon' (do not await)
         const getter = faviconGetterOverride ?? httpsGet
-        const drawn = new Set((tree?.projects ?? []).map((p) => p.name))
+        // Only for a project with a live agent: one with none keeps its colour and letter, and no service hears of it
+        const drawn = new Set((tree ? liveTree(tree).projects : []).map((p) => p.name))
         for (const row of lastRepoRows) {
           if (!drawn.has(maskSecrets(row.displayName))) continue // spec 64 §5.2: only a matched frame's icon
           if (row.repoIcon && row.repoIcon.source === 'favicon') {
@@ -527,6 +529,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         logs: consoles.logs(tr),
         extras,
         today,
+        direction: { plans: direction.plans, error: direction.error },
       } as CanvasSnapshot, orca.log, 'graph.canvas')
     })
   )
@@ -763,35 +766,30 @@ export default function activate(orca: OrcaWorkerApi): void {
   // Cleanup scan handler: runs only when the Cleanup section is opened, at most once per 5 min.
   // A Today cleanup entry carries its own row, so selecting it never scans.
   const sizeProbe = cachedSize()
+  async function scanCleanup(): Promise<void> {
+    try {
+      await loadSettings()
+      const deps: ScanDeps = {
+        run,
+        git: realGit,
+        size: sizeProbe,
+        exists: existsSync,
+        now: () => Date.now(),
+      }
+      cleanupRows = await scanLocal(deps, cleanupIdleDays)
+      cleanupAt = Date.now()
+      cleanupError = null
+      cleanupCacheAt = Date.now()
+    } catch (e) {
+      cleanupError = maskSecrets(shortError(e))
+    }
+  }
   disposables.push(
-    orca.panels.handle('graph.cleanup.scan', async () => {
-      const now = Date.now()
-      // Return cached if fresh
-      if (cleanupRows !== null && now - cleanupCacheAt < CLEANUP_CACHE_MS) {
-        return { rows: cleanupRows, at: cleanupAt, error: cleanupError }
-      }
-      // Avoid concurrent scans
-      if (cleanupScanning) {
-        return { rows: cleanupRows ?? [], at: cleanupAt, error: cleanupError }
-      }
-      cleanupScanning = true
-      try {
-        await loadSettings()
-        const deps: ScanDeps = {
-          run,
-          git: realGit,
-          size: sizeProbe,
-          exists: existsSync,
-          now: () => Date.now(),
-        }
-        cleanupRows = await scanLocal(deps, cleanupIdleDays)
-        cleanupAt = Date.now()
-        cleanupError = null
-        cleanupCacheAt = Date.now()
-      } catch (e) {
-        cleanupError = maskSecrets(shortError(e))
-      } finally {
-        cleanupScanning = false
+    handleJson('graph.cleanup.scan', async () => {
+      // Scan again only when the last one is 5 minutes old
+      if (cleanupRows === null || Date.now() - cleanupCacheAt >= CLEANUP_CACHE_MS) {
+        cleanupScan ??= scanCleanup().finally(() => { cleanupScan = null })
+        await cleanupScan
       }
       return { rows: cleanupRows ?? [], at: cleanupAt, error: cleanupError }
     })

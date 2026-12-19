@@ -13,6 +13,8 @@ import { layoutCanvas, headerOf, cardOf, type Edge } from './model'
 import { esc, regionHtml, cardHtml, kpisHtml, mstripHtml } from './render'
 import { canvasErrorText } from './app-text'
 import { createDrawer, type Drawer } from './drawer'
+import { createDock, type Dock } from './dock'
+import { frameView, groupRows } from './dock-views'
 import { LEGEND_HTML, BAR } from './icons'
 import { taskRows, tasksHtml, feedCards, feedHtml } from './views'
 
@@ -33,6 +35,7 @@ export function startApp(orca: OrcaFrameApi): void {
     <nav class="navs">
       <button class="ibtn" id="navDirection" title="Direction">${BAR['Direction']}</button>
       <button class="ibtn" id="navAccounts" title="Accounts by computer">${BAR['Accounts by computer']}</button>
+      <button class="ibtn" id="navGroups" title="Groups">${BAR['Groups']}</button>
       <button class="ibtn" id="navCleanup" title="Workspace cleanup, read only">${BAR['Workspace cleanup, read only']}</button>
       <button class="ibtn" id="navTokens" title="Tokens per workspace, pull request and task">${BAR['Tokens per workspace, pull request and task']}</button>
     </nav>
@@ -58,6 +61,7 @@ export function startApp(orca: OrcaFrameApi): void {
     </div>
   </main>
 </div>
+<div id="dockRoot"></div>
 <aside class="drawer-root" id="drawerRoot"></aside>
 `
 
@@ -74,6 +78,11 @@ export function startApp(orca: OrcaFrameApi): void {
   const drawerRoot = $('drawerRoot')
 
   const drawer: Drawer = createDrawer(drawerRoot, undefined, () => $('stage').getBoundingClientRect().top)
+  const dock: Dock = createDock(
+    $('dockRoot'),
+    { direction: $('navDirection'), accounts: $('navAccounts'), groups: $('navGroups'), cleanup: $('navCleanup'), tokens: $('navTokens') },
+    { request: (name, input) => orca.plugin.request(name as never, input as never), topOf: () => stage.getBoundingClientRect().top, goTo }
+  )
 
   // State
   let z = 1
@@ -82,6 +91,7 @@ export function startApp(orca: OrcaFrameApi): void {
   let worldW = 0
   let worldH = 0
   let snapshot: CanvasSnapshot | null = null
+  let lastLayout: ReturnType<typeof layoutCanvas> | null = null
   let view = 'canvas'
   let firstRender = true
   let selectedId: string | null = null
@@ -112,9 +122,20 @@ export function startApp(orca: OrcaFrameApi): void {
     apply()
   }
 
+  /** Groups: shows one frame whole, between the dock and the drawer. Moves the view only. */
+  function goTo(regionId: string): void {
+    const region = lastLayout?.regions.find((r) => r.id === regionId)
+    if (!region) return
+    if (view !== 'canvas') setView('canvas')
+    const widthOf = (sel: string): number => document.querySelector<HTMLElement>(sel)?.offsetWidth ?? 0
+    ;({ z, tx, ty } = frameView(region, { w: stage.clientWidth, h: stage.clientHeight }, widthOf('.dock.show'), widthOf('.chat.show')))
+    apply()
+  }
+
   function renderSnapshot(s: CanvasSnapshot): void {
     snapshot = s
     const layout = layoutCanvas(s.tree, s.logs, s.extras)
+    lastLayout = layout
     worldW = layout.width
     worldH = layout.height
 
@@ -178,6 +199,7 @@ export function startApp(orca: OrcaFrameApi): void {
 
     // Update drawer
     drawer.update(s)
+    dock.update(s, groupRows(layout))
 
     // Render Tasks view
     const tasksEl = $('tasks')
@@ -254,29 +276,26 @@ export function startApp(orca: OrcaFrameApi): void {
     legendBtn.setAttribute('aria-expanded', String(on))
   }
 
-  // Nav buttons: inert, as in the mockup (plugin open runs only from the open command, spec 64 §7.3); their sections are in the panel
-  const navDirection = $('navDirection') as HTMLButtonElement
-  const navAccounts = $('navAccounts') as HTMLButtonElement
-  const navCleanup = $('navCleanup') as HTMLButtonElement
-  const navTokens = $('navTokens') as HTMLButtonElement
-  navDirection.title = 'Direction: in the Craftar Graph panel (Mod+Alt+G)'
-  navAccounts.title = 'Accounts: in the Craftar Graph panel (Mod+Alt+G)'
-  navCleanup.title = 'Cleanup: in the Craftar Graph panel (Mod+Alt+G)'
-  navTokens.title = 'Tokens: in the Craftar Graph panel (Mod+Alt+G)'
-
   // View tabs
   const vtabs = $('vtabs') as HTMLDivElement
   const canvasOnly = [world, legend, document.querySelector('.zoom')]
-  vtabs.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest('.vtab') as HTMLButtonElement | null
-    if (!btn) return
-    view = btn.dataset.view ?? 'canvas'
-    vtabs.querySelectorAll('.vtab').forEach((x) => x.classList.toggle('on', x === btn))
+  function setView(name: string): void {
+    view = name
+    vtabs.querySelectorAll<HTMLElement>('.vtab').forEach((x) => x.classList.toggle('on', x.dataset.view === name))
     canvasOnly.forEach((el) => { if (el) (el as HTMLElement).style.display = view === 'canvas' ? '' : 'none' })
     if (view === 'canvas' && legendBtn.getAttribute('aria-expanded') !== 'true') legend.style.display = ''
     stage.style.cursor = view === 'canvas' ? '' : 'default'
     $('feed').classList.toggle('show', view === 'feed')
     $('tasks').classList.toggle('show', view === 'tasks')
+  }
+  vtabs.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest('.vtab') as HTMLButtonElement | null
+    if (btn) setView(btn.dataset.view ?? 'canvas')
+  })
+
+  // Esc closes the dock, unless it was pressed in the chat drawer
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && dock.isOpen() && !(e.target as HTMLElement | null)?.closest?.('.chat')) dock.close()
   })
 
   // Zoom with wheel

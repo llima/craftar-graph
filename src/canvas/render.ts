@@ -134,7 +134,7 @@ function strip(agents: [string, Look][]): string {
   return `<span class="strip">${shown}${agents.length > 4 ? `<span class="more">+${agents.length - 4}</span>` : ''}</span>`
 }
 
-function projIcon(name: string, icon?: { color: string | null; src: string | null } | null): string {
+export function projIcon(name: string, icon?: { color: string | null; src: string | null } | null): string {
   // If we have a src (image), show it
   if (icon?.src) {
     return `<span class="picon"><img src="${esc(icon.src)}" alt=""></span>`
@@ -146,6 +146,25 @@ function projIcon(name: string, icon?: { color: string | null; src: string | nul
   }
   // No icon or color: return empty (name only)
   return ''
+}
+
+/**
+ * How many chips of a No activity row fit whole, the first one always; the rest is said as +N. Widths are estimated from
+ * the row's styles, on the wide side: a chip is its padding, bell and "no agent" (104) and its name in 12.5px monospace
+ * (7.6 a letter). When a font is wider still, the name ends in an ellipsis (dock-styles.ts), never cut.
+ */
+function chipsThatFit(branches: string[], width: number): number {
+  const GAP = 10
+  const room = width - 30 - 112 // the row's padding and border, and its label
+  let used = 0
+  let n = 0
+  for (const b of branches) {
+    used += GAP + 104 + 7.6 * b.length
+    const more = n + 1 < branches.length ? GAP + 30 : 0
+    if (n > 0 && used + more > room) break
+    n++
+  }
+  return n
 }
 
 export function regionHtml(region: Region): string {
@@ -172,9 +191,12 @@ export function regionHtml(region: Region): string {
 
   if (region.kind === 'idle') {
     const items = region.items ?? []
-    const itemsHtml = items.map((item) => `<span class="idlec" title="${esc(item.branch)}">${BELL}<b>${esc(item.branch)}</b></span>`).join('')
+    const shown = items.slice(0, chipsThatFit(items.map((i) => i.branch), region.w))
+    const itemsHtml = shown.map((item) => `<span class="idlec" title="${esc(item.branch)}: no agent">${BELL}<b>${esc(item.branch)}</b><i>no agent</i></span>`).join('')
+    const all = esc(items.map((i) => i.branch).join(', '))
+    const more = items.length > shown.length ? `<span class="idlem" title="${all}">+${items.length - shown.length}</span>` : ''
     return `<div class="idlerow" data-frame="${esc(region.id)}" style="left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px">
-<span class="idlel">No activity \u00b7 ${items.length}</span>${itemsHtml}
+<span class="idlel" title="${all}">No activity \u00b7 ${items.length}</span>${itemsHtml}${more}
 </div>`
   }
 

@@ -5,7 +5,8 @@
 // MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
 // portions of the Software. Full text in LICENSE.
 
-// The chat drawer of the approved Canvas mockup (2026-12-18), spec 64 G14. DOM through textContent only.
+// The chat drawer of the approved Canvas mockup (2026-12-18), spec 64 G14. Every text goes in through textContent
+// only; the header's mark is a clone of the mark the card itself shows.
 
 import { createDrawerController, type DrawerState } from './drawer-controller'
 import { headerOf, composeOf, readAtLabel, shownActions, convKey } from '../chat'
