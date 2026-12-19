@@ -26,6 +26,7 @@ export type CanvasCard = {
   kind: 'chat' | 'terminal'
   look?: Look
   asks?: string
+  askedAt?: number | null
 }
 
 export type Look = 'working' | 'needs' | 'waits' | 'done'
@@ -106,7 +107,7 @@ export function cardOf(tree: Tree, agent: TreeAgent): CanvasCard {
     branch: worktree?.branch ?? worktree?.label ?? '',
     kind: agent.handle?.startsWith('term_') ? 'terminal' : 'chat',
     look: lookOf(agent),
-    ...(agent.asks ? { asks: agent.asks } : {}),
+    ...(agent.asks ? { asks: agent.asks, askedAt: agent.stateSince } : {}),
   }
 }
 

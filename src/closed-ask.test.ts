@@ -47,5 +47,6 @@ test('an open question travels with the card, masked; nothing else does', () => 
   const asks = cardOf(tree, tree.agents['tB:l']).asks
   assert.match(asks ?? '', /^Mail .*\(Yes · No\)$/)
   assert.ok(!asks?.includes('ops@acme.example'))
+  assert.equal(cardOf(tree, tree.agents['tB:l']).askedAt, secret.stateStartedAt)
   assert.equal(cardOf(tree, tree.agents['tC:l']).asks, undefined)
 })

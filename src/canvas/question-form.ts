@@ -2,11 +2,11 @@
 
 import { answered, type Answer, type Asked } from '../question'
 
-/** `asks` is the card's text of it; `unsure` after a Send answer whose end is not known. */
+/** `asks` names the card's question (askId); `unsure` after a Send answer whose end is not known. */
 export type ShownQuestion = { key: string; asks: string; questions: Asked[]; answers: Answer[]; unsure?: boolean }
 type On = { pick(question: number, option: number): void; write(question: number, text: string): void; send(): void }
 
-export function createQuestionForm(on: On): { el: HTMLElement; render(s: { question: ShownQuestion | null; asks: string | null; noForm: boolean; held: boolean; openInOrca: boolean }): void } {
+export function createQuestionForm(on: On): { el: HTMLElement; render(s: { question: ShownQuestion | null; asks: string | null; noForm: boolean; held: boolean; busy: boolean; openInOrca: boolean }): void } {
   const make = (tag: string, className: string, text = ''): HTMLElement => {
     const e = document.createElement(tag)
     e.className = className
@@ -73,7 +73,7 @@ export function createQuestionForm(on: On): { el: HTMLElement; render(s: { quest
 
   return {
     el,
-    render({ question, asks, noForm, held, openInOrca }): void {
+    render({ question, asks, noForm, held, busy, openInOrca }): void {
       el.style.display = question || asks ? '' : 'none'
       sendBtn.style.display = question ? '' : 'none'
       // Drawn again only for another question, so that a refresh keeps the focus and the scroll
@@ -88,9 +88,13 @@ export function createQuestionForm(on: On): { el: HTMLElement; render(s: { quest
       }
       hint.textContent = question
         ? 'Send answer presses Esc in the terminal, which closes the question there, then sends your answer as a message that also asks the agent to go on.'
-        : !noForm ? 'Reading the question from the terminal.' : `This question can only be answered in its terminal.${openInOrca ? ' Open in Orca, above, shows it.' : ''}`
+        : !noForm ? 'Reading the question from the terminal.' : `This question can only be answered in Orca.${openInOrca ? ' Open in Orca, above, shows it.' : ''}`
       if (!question) return
-      for (const b of boxes) b.input.checked = b.picked = question.answers[b.question].picks.includes(b.option)
+      for (const b of boxes) {
+        b.input.checked = b.picked = question.answers[b.question].picks.includes(b.option)
+        b.input.disabled = busy
+      }
+      for (const text of texts) text.readOnly = busy
       for (const [i, text] of texts.entries()) if (text.value !== question.answers[i].text) text.value = question.answers[i].text
       sendBtn.disabled = held || !question.answers.every(answered)
     },

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { worktree } from '../test-support/fixtures/acme'
 import { ONE as ONE_OPEN } from '../test-support/fixtures/question'
-import type { ChatCard } from './chat'
+import { askId, type ChatCard } from './chat'
 import { buildTree } from './model'
 import { createDrawer, type DrawerCard } from './canvas/drawer'
 import { createDrawerController, type DrawerState } from './canvas/drawer-controller'
@@ -52,7 +52,7 @@ test('choosing sends nothing; one Send answer sends the choice, once', async () 
   d.c.sync(card())
   await tick()
   assert.equal(d.state().question, null)
-  assert.equal(d.state().closedAsk, card().asks)
+  assert.equal(d.state().closedAsk, askId(card()))
   assert.deepEqual([d.state().text, d.state().error], ['', null])
 })
 
@@ -124,8 +124,8 @@ test('another question brings another form; a screen caught half drawn changes n
 })
 
 test('the next question shows, read or not, right after an answer and over an older form', async () => {
-  const next = card({ asks: 'Which acme door? (Left · Right)' })
-  for (const answerFirst of [true, false]) {
+  const door = card({ asks: 'Which acme door? (Left · Right)' }), sameWords = card({ askedAt: 5000 })
+  for (const [next, answerFirst] of [[door, true], [door, false], [sameWords, true], [sameWords, false]] as const) {
     let form: Form = ONE
     const d = await drawer(() => form)
     d.c.pick(0, 1)
@@ -135,7 +135,7 @@ test('the next question shows, read or not, right after an answer and over an ol
     d.c.sync(next)
     await tick()
     assert.deepEqual([d.state().question, d.state().noForm], [null, true])
-    assert.notEqual(d.state().closedAsk, next.asks, 'its text is not hidden')
+    assert.notEqual(d.state().closedAsk, askId(next), 'its text is not hidden')
     assert.equal(/My answer: Green/.test(d.state().text), !answerFirst)
   }
 })
@@ -160,6 +160,13 @@ test('a Send answer whose end is not known claims nothing, and holds the answer 
   await tick()
   again.c.sendAnswer()
   await tick()
+  const none = await drawer(ONE, () => { if (fails) { fails = false; throw new Error('gone') } return { ok: false, message: 'No question.' } })
+  none.c.pick(0, 1)
+  none.c.sendAnswer()
+  await tick()
+  none.c.sendAnswer()
+  await tick()
+  assert.match(none.state().error ?? '', /may have arrived. After it: No question/)
   assert.deepEqual([again.of('graph.question.answer').length, again.state().question, again.state().error, again.state().sent.length], [2, null, null, 1])
 })
 
@@ -222,7 +229,7 @@ test('no form: another engine, a chat, a moved session and a screen not understo
 })
 
 class El {
-  className = ''; style: Record<string, string> = {}; value = ''; type = ''; name = ''; checked = false; disabled = false; placeholder = ''
+  className = ''; style: Record<string, string> = {}; value = ''; type = ''; name = ''; checked = false; disabled = false; readOnly = false; placeholder = ''
   scrollHeight = 0; scrollTop = 0; clientHeight = 0; kids: El[] = []; text = ''
   on: Record<string, (e: unknown) => void> = {}
   classList = { add: () => {}, remove: () => {} }
@@ -283,6 +290,7 @@ test('the drawer draws the form as text, one button sends it, and the reply box 
     radios[0].on.change({})
     assert.deepEqual([radios.map((r) => r.checked), button.disabled], [[true, false], false])
     button.on.click({})
+    assert.deepEqual([...radios.map((r) => r.disabled), ...texts.map((x) => x.readOnly)], [true, true, true, true], 'nothing to change while it is on its way')
     await tick()
     assert.equal(sent.length, 1)
     assert.deepEqual([ask.style.display, root.one('compose').style.display], ['none', ''])
@@ -293,7 +301,7 @@ test('the drawer draws the form as text, one button sends it, and the reply box 
     assert.deepEqual([ask.style.display, /Which acme door\?/.test(ask.textContent)], ['', true], 'the next question is not hidden')
     d.open(card() as DrawerCard)
     await tick()
-    assert.match(ask.textContent, /Which acme colour\? \(Red · Green\).*only be answered in its terminal. Open in Orca/)
+    assert.match(ask.textContent, /Which acme colour\? \(Red · Green\).*only be answered in Orca. Open in Orca/)
     assert.deepEqual([ask.all((e) => e.type === 'radio' || e.tag === 'textarea').length, button.style.display], [0, 'none'])
   } finally {
     g.document = before

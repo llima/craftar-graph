@@ -1,6 +1,6 @@
 // Controller for the chat drawer. No DOM, pure logic.
 
-import { drawerActions, groupConversation, type ChatCard, type ChatItem, type ConvMessage } from '../chat'
+import { askId, drawerActions, groupConversation, type ChatCard, type ChatItem, type ConvMessage } from '../chat'
 import { checkSendText } from '../send-text'
 import { t } from '../i18n'
 import { maskSecrets } from '../console'
@@ -111,8 +111,6 @@ export function createDrawerController(deps: Deps): {
       })
   }
 
-  // The question this drawer answered or closed: a snapshot read before that still names it
-  let doneKey: string | null = null
   // Reads of the form can come back out of order: one older than the last seen says nothing
   let asking = 0
   let seen = 0
@@ -143,11 +141,13 @@ export function createDrawerController(deps: Deps): {
       state.noForm = false
       return
     }
-    const asks = card.asks
+    const asks = askId(card)!
     if (state.question && state.question.asks !== asks) {
       letGo()
       state.noForm = false
     }
+    // Closed from here: the card names it until the next read
+    if (state.closedAsk === asks) return
     if (card.engine !== 'claude' || !drawerActions(card).send) {
       state.noForm = true
       return
@@ -157,14 +157,14 @@ export function createDrawerController(deps: Deps): {
     request('graph.question.read', { id: card.id, shown: card.handle, shownSession: card.session ?? null })
       .then((r) => {
         const form = (r as { form?: { key: string; questions: Asked[] } | null } | null)?.form
-        if (state !== readFrom || state.inFlight || state.moved || state.card?.asks !== asks || mine < seen) return
+        if (state !== readFrom || state.inFlight || state.moved || askId(state.card!) !== asks || mine < seen) return
         seen = mine
         // A screen caught half drawn takes no form down: the answer is checked against the terminal again before it goes
         if (!form && !state.question && !state.noForm) {
           state.noForm = true
           emit()
         }
-        if (!form || form.key === doneKey || form.key === state.question?.key) return
+        if (!form || form.key === state.question?.key) return
         letGo()
         state.closedAsk = undefined
         state.noForm = false
@@ -271,7 +271,6 @@ export function createDrawerController(deps: Deps): {
         sent: [],
       }
       readError = null
-      doneKey = null
       followQuestion()
       emit()
       doRead(card.id)
@@ -389,26 +388,23 @@ export function createDrawerController(deps: Deps): {
       const from = state
       from.inFlight = true
       emit()
-      const closed = (): void => {
-        from.closedAsk = q.asks
-        if (state === from) doneKey = q.key
-      }
       request('graph.question.answer', { id: card.id, shown: card.handle, shownSession: card.session ?? null, key: q.key, answers: q.answers })
         .then((r) => {
           const res = r as { ok: boolean; message?: string; closed?: boolean; unconfirmed?: boolean }
           if (res.ok) {
-            closed()
+            from.closedAsk = q.asks
             from.question = null
             from.sent.push({ text: maskSecrets(answerText(q.questions, q.answers)), at: Date.now() })
             if (!from.unconfirmed) from.error = null
             return
           }
           if (res.closed) {
-            closed()
+            from.closedAsk = q.asks
             dropQuestion(from, answerText(q.questions, q.answers))
           }
+          const line = res.message ?? t('cg.chat.notConfirmed')
+          from.error = q.unsure && !res.closed ? t('cg.chat.earlier', { line }) : held(from, line)
           if (res.unconfirmed) from.unconfirmed = true
-          from.error = res.message ?? t('cg.chat.notConfirmed')
         })
         .catch(() => {
           // Nothing says how far it came. The form stays while the question does: a second Send answer looks at the terminal first

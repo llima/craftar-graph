@@ -27,6 +27,8 @@ export type ChatCard = {
   session?: string | null
   /** The question the agent has open, as Orca gives it (masked). */
   asks?: string
+  /** When it began to wait: the same words asked again are another question. */
+  askedAt?: number | null
 }
 
 /** An agent type Orca gave no name for: empty, or unknown in any case. */
@@ -159,3 +161,6 @@ export function shownActions(s: { card: ChatCard; moved?: boolean; unconfirmed?:
 export function convKey(s: { card: { id: string } | null; items: ChatItem[]; sent: { text: string; at: number }[]; at: number | null }): string {
   return JSON.stringify([s.card?.id ?? null, s.items, s.sent, s.at])
 }
+
+/** One open question of a card, told from the next one even when the words are the same; undefined when none is open. */
+export const askId = (c: Pick<ChatCard, 'asks' | 'askedAt'>): string | undefined => (c.asks ? `${c.askedAt ?? ''} ${c.asks}` : undefined)
