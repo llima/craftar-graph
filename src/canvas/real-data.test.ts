@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { promptLine, type LogLine } from '../canvas-console'
+import { promptLine, toMessages, type LogLine } from '../canvas-console'
 import type { CanvasExtras } from '../canvas-types'
 import { buildTree } from '../model'
 import { t } from '../i18n'
@@ -28,6 +28,11 @@ test('a frame says its whole name and counts in a title, and its header stays in
   assert.match(DOCK_CSS, /\.region\.project \.rname \{[^}]*text-overflow: ellipsis/)
   const bad = regionHtml({ id: 'x', kind: 'project', x: 0, y: 0, w: 1, h: 1, name: '"><img src=x>', meta: '0 worktrees' })
   assert.doesNotMatch(bad, /<img/)
+})
+
+test('a run\'s name gives way to the branch, and is whole in a title', () => {
+  const html = regionHtml({ id: 'w', kind: 'wt', x: 0, y: 0, w: 1, h: 1, branch: 'feat/returns', run: '2026-12-01-acme-returns-flow' })
+  assert.match(html, /<span class="runtag" title="2026-12-01-acme-returns-flow">2026-12-01-acme-returns-flow<\/span>/)
 })
 
 test('a branch shows its short name wherever the tree is drawn', () => {
@@ -74,7 +79,19 @@ test('a wrapper tag around pasted text is dropped and the text inside stays', ()
   assert.equal(what('Look at this: <pasted_content id="1a2b">acme log'), 'Look at this: acme log')
   assert.equal(what('<pasted_content id="1a'), null, 'cut by Orca inside the tag')
   assert.equal(what('<system-reminder>acme note</system-reminder>'), 'acme note')
+  // A background task's note: its summary is the text, the ids around it are not.
+  const note = '<task-notification>\n<task-id>ab12</task-id>\n<status>completed</status>\n<summary>acme tests done</summary>\n</task-notification>'
+  assert.equal(what(note), 'acme tests done')
+  assert.equal(promptLine(note), 'acme tests done')
+  assert.equal(what('<task-notification>\n<task-id>ab12</task-id>')!.includes('<'), false)
+  // The drawer shows what the person wrote, its lines kept; an agent's own text stays as it is.
+  assert.deepEqual(toMessages([
+    { kind: 'message', role: 'user', text: '<pasted_content id="1a">\nacme log\nline two\n</pasted_content>' },
+    { kind: 'message', role: 'assistant', text: 'The <pasted_content> tag' },
+  ]).map((m) => m.text), ['acme log\nline two', 'The <pasted_content> tag'])
   // Text that only looks like a tag is the person's own.
+  assert.equal(what('why does <pasted_content show up in the acme cards?'), 'why does <pasted_content show up in the acme cards?')
+  assert.equal(what('Fix the <system-reminder handling'), 'Fix the <system-reminder handling')
   assert.equal(what('Fix <acme-button> and Map<string, number>'), 'Fix <acme-button> and Map<string, number>')
   assert.equal(treeOf(wt([agent({ conversationName: '<pasted_content id="1a2b"> acme refund' })])).agents.p1.title, 'acme refund')
   assert.equal(promptLine('<pasted_content id="1a2b">\nacme refund log'), 'acme refund log')

@@ -17,8 +17,14 @@ export const DOCK_CSS: string = `
 .region.project .rhead { top: 0; height: 62px; flex-wrap: wrap; align-content: center; row-gap: 0; }
 .region.project .rname { max-width: calc(100% - 42px); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; }
 .region.project .rmeta { max-width: 100%; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; }
+/* A worktree's header: the run's name gives way first, then the branch; both are whole in a title. */
 .wthead .wtb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* A card's console, from the bottom up: a line that does not fit whole wraps into a column out of sight, never cut. */
+.wthead .runtag { flex: 0 1000 auto; min-width: 24px; overflow: hidden; text-overflow: ellipsis; }
+/* A card's console, from the bottom up: a line that does not fit whole wraps into a column out of sight, never cut. The empty first item lets
+   the newest line wrap too; with less than two rows of room a message takes one. */
+.nlog { container-type: size; }
+.nlines::before { content: ''; width: 100%; height: 0; margin-top: -2px; flex: none; }
+@container (height < 2lh) { .nlines .ln.say span, .nlines .ln.ask span { -webkit-line-clamp: 1; } }
 .nlines { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column-reverse; flex-wrap: wrap; align-content: flex-start; row-gap: 2px; }
 .nlines .ln { width: 100%; margin-top: 0 !important; }
 .nlines .ln.run:last-child b { color: var(--sg-muted-fg); animation: none; }

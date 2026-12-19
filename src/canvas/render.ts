@@ -183,7 +183,7 @@ export function regionHtml(region: Region): string {
   if (region.kind === 'wt') {
     const need = region.need
     const bellHtml = BELL.replace('class="bell"', `class="bell${need ? ' on' : ''}"`)
-    const runHtml = region.run ? `<span class="runtag">${esc(region.run)}</span>` : ''
+    const runHtml = region.run ? `<span class="runtag" title="${esc(region.run)}">${esc(region.run)}</span>` : ''
     const stripHtml = region.agents && region.agents.length > 0 ? strip(region.agents) : ''
     return `<div class="wtframe${need ? ' need' : ''}" data-frame="${esc(region.id)}" style="left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px">
 <div class="wthead">${bellHtml}<b class="wtb" title="${esc(region.branch ?? '')}">${esc(region.branch ?? '')}</b><span class="hostchip">this computer</span>${runHtml}${stripHtml}</div>
@@ -214,7 +214,7 @@ export function kpisHtml(h: HeaderNumbers): string {
   const workingKpi = `<div class="kpi"><b>${h.working}</b><span>working</span></div>`
   const waitingKpi = `<div class="kpi${h.waiting > 0 ? ' attn' : ''}"><b>${h.waiting}</b><span>waiting for you</span></div>`
   const tokensTodayKpi = h.tokensToday !== null
-    ? `<div class="kpi"><b>${short(h.tokensToday)}</b><span>tokens today</span></div>`
+    ? `<div class="kpi"><b>${short(h.tokensToday)}</b><span>${h.tokensToday === 1 ? 'token' : 'tokens'} today</span></div>`
     : ''
   // Busiest window's title: <label>: <pct>% used, then when known: , runs out <runsOut>, , resets <resets>
   let busiestTitle = ''
