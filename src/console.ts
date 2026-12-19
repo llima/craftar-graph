@@ -65,13 +65,16 @@ export function shortBranch(b: string | null | undefined): string | null {
 
 // What an agent's program puts around text a person pasted or it added itself, whole or cut by Orca inside an attribute.
 const WRAPPER = /<\/?(?:pasted_content|system-reminder|task-notification)(?:\s+[\w-]+="[^"<>]*")*(?:\s*>|\s+[\w-]+=(?:"[^"<>]*)?$)/g
-// A background task's note: ids, a path and a state around one sentence for people, its summary. Cut before it, it says nothing.
+// A background task's note: ids, a path and a state around its summary and its result. Cut before them, it says nothing.
 const NOTE = /<task-notification>\s*<task-id>([\s\S]*?)(?:<\/task-notification>|$)/g
 
 /** A prompt without those tags, the text inside them kept. Any other tag is the person's own text and stays. */
 export function dropWrappers(text: string | null | undefined): string {
   return String(text ?? '')
-    .replace(NOTE, (_, body: string) => ` ${body.match(/<summary>([\s\S]*?)(?:<\/summary>|$)/)?.[1] ?? ''} `)
+    .replace(NOTE, (_, body: string) => {
+      const part = (tag: string): string => body.match(new RegExp(`<${tag}>([\\s\\S]*?)(?:</${tag}>|$)`))?.[1] ?? ''
+      return ` ${part('summary')}\n${part('result')} `
+    })
     .replace(WRAPPER, ' ')
 }
 

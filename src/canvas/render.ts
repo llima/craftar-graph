@@ -186,7 +186,7 @@ export function regionHtml(region: Region): string {
     const runHtml = region.run ? `<span class="runtag" title="${esc(region.run)}">${esc(region.run)}</span>` : ''
     const stripHtml = region.agents && region.agents.length > 0 ? strip(region.agents) : ''
     return `<div class="wtframe${need ? ' need' : ''}" data-frame="${esc(region.id)}" style="left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px">
-<div class="wthead">${bellHtml}<b class="wtb" title="${esc([region.branch, region.run].filter(Boolean).join(' \u00b7 '))}">${esc(region.branch ?? '')}</b><span class="hostchip">this computer</span>${runHtml}${stripHtml}</div>
+<div class="wthead">${bellHtml}<b class="wtb" title="${esc([region.branch, region.run].filter(Boolean).join(' \u00b7 '))}">${esc(region.branch ?? '')}</b><span class="hostchip" title="this computer">this computer</span>${runHtml}${stripHtml}</div>
 </div>`
   }
 

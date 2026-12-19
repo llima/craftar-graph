@@ -4,6 +4,7 @@ import { promptLine, toMessages, type LogLine } from '../canvas-console'
 import type { CanvasExtras } from '../canvas-types'
 import { buildTree } from '../model'
 import { t } from '../i18n'
+import { matchSessions } from '../tokens'
 import type { RawAgent, RawWorktree } from '../types'
 import { DOCK_CSS } from './dock-styles'
 import { groupRows, groupsHtml } from './dock-views'
@@ -26,6 +27,7 @@ test('a frame says its whole name and counts in a title, and its header stays in
   // The counts go below a long name, and a name longer than the frame ends in an ellipsis: measured in a browser.
   assert.match(DOCK_CSS, /\.region\.project \.rhead \{[^}]*flex-wrap: wrap/)
   assert.match(DOCK_CSS, /\.region\.project \.rname \{[^}]*text-overflow: ellipsis/)
+  assert.match(DOCK_CSS, /\.region\.project \.rmeta \{[^}]*text-overflow: ellipsis/)
   const bad = regionHtml({ id: 'x', kind: 'project', x: 0, y: 0, w: 1, h: 1, name: '"><img src=x>', meta: '0 worktrees' })
   assert.doesNotMatch(bad, /<img/)
 })
@@ -49,6 +51,7 @@ test('a branch shows its short name wherever the tree is drawn', () => {
   assert.match(shown, /<b>feat\/returns<\/b><i>no agent<\/i>/)
   assert.match(shown, /<span class="ws"[^>]*>main<\/span>/)
   assert.match(shown, new RegExp(`<span class="c-where" title="${PROJECT} \u00b7 main">`))
+  assert.match(DOCK_CSS, /\.c-top \.c-where \{ flex-shrink: 1000;[^}]*text-overflow: ellipsis/)
   assert.doesNotMatch(shown, /refs\/heads/)
 })
 
@@ -92,6 +95,9 @@ test('a wrapper tag around pasted text is dropped and the text inside stays', ()
   const note = '<task-notification>\n<task-id>ab12</task-id>\n<status>completed</status>\n<summary>acme tests done</summary>\n</task-notification>'
   assert.equal(what(note), 'acme tests done')
   assert.equal(promptLine(note), 'acme tests done')
+  const result = note.replace('</summary>', '</summary>\n<result>12 of 12\nacme</result>')
+  assert.equal(what(result), 'acme tests done')
+  assert.equal(toMessages([{ kind: 'message', role: 'user', text: result }])[0].text, 'acme tests done\n12 of 12\nacme')
   assert.equal(what('<task-notification> <task-id>ab12</task-id> <output-file>/tmp/acme/ab12'), null, 'cut before its summary')
   assert.equal(what('<pasted_content id='), null)
   // The drawer shows what the person wrote, its lines kept; an agent's own text stays as it is.
@@ -111,6 +117,14 @@ test('a wrapper tag around pasted text is dropped and the text inside stays', ()
   assert.doesNotMatch(what('<pasted_content id="1a2b">password=acme-hunter2')!, /hunter2/)
   const l = layoutCanvas(treeOf(wt([agent({ prompt: '<pasted_content id="1"><img src=x onerror=acme>' })])), {})
   assert.doesNotMatch(cardHtml(l.nodes[0]), /<img src=x/)
+})
+
+test('an agent whose name lost its tag still finds its session, so its tokens stay', () => {
+  const name = '<pasted_content id="1a2b"> acme refund log'
+  const tree = treeOf(wt([agent({ conversationName: name }), agent({ paneKey: 'p2', conversationName: 'acme other' })]))
+  const session = (sessionId: string, title: string) => ({ sessionId, agent: 'claude', title, workspaceId: 'w1', createdAt: 1, updatedAt: 5, totalTokens: 7, running: true })
+  const found = matchSessions(Object.values(tree.agents), [session('s1', name), session('s2', 'acme third')])
+  assert.deepEqual([...found].map(([id, s]) => [id, s.sessionId]), [['p1', 's1'], ['p2', 's2']])
 })
 
 test('a card\'s console keeps whole lines, the newest at the bottom', () => {
