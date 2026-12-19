@@ -62,7 +62,7 @@ const OLD_DEFAULT = '~/.local/share/craftar/orchestration/runs'
 
 /** The runs folders a setting names: every workspace's for the default, else the one folder written there. */
 function runsDirs(setting: string, home: string, fs: RunFs): string[] {
-  const trimmed = setting.replace(/\/+$/, '').trim()
+  const trimmed = setting.trim().replace(/(?<=.)\/+$/, '')
   if (trimmed && trimmed !== ALL_RUNS && trimmed !== OLD_DEFAULT) return [expandHome(trimmed, home)]
   const share = join(home, '.local', 'share')
   let names: string[]

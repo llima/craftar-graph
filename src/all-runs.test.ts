@@ -164,6 +164,12 @@ test('the default is read also when blank or written with a slash at its end', (
   for (const setting of ['', '  ', ALL_RUNS + '/', '~/.local/share/acme-shop/orchestration/runs/']) assert.deepEqual(read(home, setting).map((r) => r.run), ['r'], setting)
 })
 
+test('a setting of one slash is that folder, not every workspace', () => {
+  const listed: string[] = []
+  assert.deepEqual(readRuns('/', tempDir(), { ...nodeRunFs, readdir: (d) => { listed.push(d); return [] } }), [])
+  assert.deepEqual(listed, ['/'])
+})
+
 test('two runs with one name never mix', () => {
   const home = tempDir()
   run(home, 'acme-one', 'same', { 'coordinator.handle': 'term_c', 'agent-1.handle': 'term_a1' })
@@ -223,11 +229,12 @@ test('a name found by tab is masked like any other', () => {
   assert.ok(!JSON.stringify(link(home, { w: [['term_c', 'COORDENADOR'], ...AGENTS] })('term_a1')).includes('ops@acme.example'))
 })
 
-test('the worker opens no handle file again while its stamp stays, and a blank folder setting is the default', async () => {
+test('the worker opens no handle file again while its stamp stays, and a folder setting that is cleared goes back to the default', async () => {
   const home = tempDir()
   run(home, 'acme-shop', 'r', FILES)
   main.setHomeForTests(home)
   main.setAntigravityForTests({ open: null })
+  const settings = { orcaCli: '', craftarRuns: true, craftarRunsDir: ' ', refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' }
   main.setCliRunnerForTests(async (args) => {
     const key = `${args[0]} ${args[1]}`
     if (key === 'worktree ps') return { worktrees: [] }
@@ -239,11 +246,11 @@ test('the worker opens no handle file again while its stamp stays, and a blank f
   let opened = 0
   main.setRunFsForTests({ ...nodeRunFs, stamp: () => 'same', readFile: (p) => { opened++; return nodeRunFs.readFile(p) } })
   try {
-    const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: true, craftarRunsDir: ' ', refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } }) })
-    await w.request('graph.snapshot', { fresh: true })
-    assert.equal(opened, 2)
-    await w.request('graph.snapshot', { fresh: true })
-    assert.equal(opened, 2)
+    const w = await mountWorker(main, { host: mockHost({ results: { 'settings.get': () => ({ settings: { ...settings } }) } }) })
+    const opens = async (dir: string) => { opened = 0; settings.craftarRunsDir = dir; await w.request('graph.snapshot', { fresh: true }); return opened }
+    assert.deepEqual([await opens(' '), await opens(' ')], [2, 0])
+    assert.equal(await opens('/acme/nowhere'), 0)
+    assert.equal(await opens(''), 2)
     await w.deactivate()
   } finally {
     main.setRunFsForTests(null)
