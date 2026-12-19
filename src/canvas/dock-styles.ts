@@ -1,0 +1,36 @@
+// The left dock's styles, in the mockup's colours and type (styles.ts holds the mockup's own rules, unchanged).
+
+export const DOCK_CSS: string = `
+.ibtn.on { background: var(--sg-accent); color: var(--sg-fg); }
+.dock { position: fixed; left: 0; bottom: 0; width: min(380px, 100vw); z-index: 25; display: none; flex-direction: column; background: var(--sg-card); border-right: 1px solid var(--sg-border); box-shadow: 18px 0 40px rgba(0,0,0,.35); }
+.dock.show { display: flex; }
+body:has(.chat.show) .dock { width: max(240px, min(380px, calc(100vw - 440px))); }
+.dock-h { display: flex; align-items: center; gap: 8px; padding: 14px 12px 8px 24px; }
+.dock-h h2 { margin: 0; flex: 1; min-width: 0; font-size: 15px; font-weight: 650; }
+.dock-b { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 24px 32px; overflow-wrap: anywhere; }
+.dock h3, .dock h4 { margin: 0; font-size: 14px; font-weight: 650; }
+.dock .dk-h, .dock h4 { margin: 18px 0 4px; font-size: 13px; color: var(--sg-muted-fg); }
+.dock .dk-s { padding: 10px 0; border-bottom: 1px solid var(--sg-border); }
+.dock p { margin: 4px 0 0; font-size: 13.5px; }
+.dock .dk-none { margin: 8px 0; font-size: 13px; color: var(--sg-muted-fg); }
+.dock ul { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; }
+.dock small { display: block; margin-top: 3px; font-size: 12px; color: var(--sg-muted-fg); }
+.dock small.attn { color: var(--sg-attn); }
+.dock .dk-a { display: flex; align-items: center; gap: 8px; }
+.dock .dk-a .sicon { width: 18px; height: 18px; }
+.dock .dk-w { display: grid; grid-template-columns: 1fr 120px 44px; align-items: center; column-gap: 8px; margin-top: 8px; font-size: 13px; }
+.dock .dk-w .bar2 { margin: 0; }
+.dock .dk-w b { text-align: right; font-variant-numeric: tabular-nums; }
+.dock .dk-w small { grid-column: 1 / -1; }
+.dock .dk-r { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--sg-border); font-size: 13.5px; }
+.dock .dk-r span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock .dk-r b { font-variant-numeric: tabular-nums; }
+.dock .dk-r small { grid-column: 1 / -1; }
+.dock .dk-k { margin-top: 18px; }
+.dock .dk-k summary { cursor: pointer; font-size: 13px; color: var(--sg-muted-fg); }
+.dock .dk-g { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 10px; width: 100%; margin: 0 0 6px; padding: 9px 12px; text-align: left; border: 1px solid var(--sg-border); border-radius: 9px; background: transparent; cursor: pointer; }
+.dock .dk-g:hover { background: var(--sg-accent); }
+.dock .dk-g b { grid-column: 2; font-weight: 600; }
+.dock .dk-g small { grid-column: 2 / -1; }
+.ibtn:focus-visible, .dock button:focus-visible, .dock summary:focus-visible { outline: 2px solid var(--sg-ring); outline-offset: 2px; }
+`
