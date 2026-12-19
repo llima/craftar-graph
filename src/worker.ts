@@ -55,6 +55,7 @@ import { readRepoIcons, readBots, readBotAvatar, fetchFavicon, newAvatarCache, n
 import { answerQuestion, isClaude, keyOf } from './answer'
 import { readForm } from './question'
 import { canvasFile, localRoot } from './open-canvas'
+import { orcaDataDir, readOrcaStats, type OrcaStats, type StatsCache } from './orca-stats'
 import { isUnknownEngine, type ConversationSource } from './chat'
 
 export const COLLAPSED_KEY = 'collapsed'
@@ -218,6 +219,8 @@ export default function activate(orca: OrcaWorkerApi): void {
   const faviconCache: FaviconCache = newFaviconCache()
   const avatarCache: AvatarCache = newAvatarCache()
   let lastExtrasAt = 0
+  let orcaStats: OrcaStats | null = null
+  const statsCache: StatsCache = new Map()
   let lastRepoRows: RepoRow[] = []
   let lastBotRows: BotRow[] = []
   let lastAgentTokens: Record<string, number> = {}
@@ -475,6 +478,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       // Read repo list and bot list once per refreshSeconds, only while the Canvas is open
       if (now - lastExtrasAt >= refreshSeconds * 1000) {
         lastExtrasAt = now
+        orcaStats = await readOrcaStats(orcaDataDir(getHome(), process.platform, homeOverride === null ? process.env : {}), statsCache, now)
         // Read repo list (a failure keeps the previous rows)
         try {
           // Spec 64 §5.2: only a row matched to a drawn project is kept, even in memory
@@ -541,6 +545,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         logs: consoles.logs(tr),
         extras,
         today,
+        orca: orcaStats,
         direction: { plans: direction.plans, error: direction.error },
       } as CanvasSnapshot, orca.log, 'graph.canvas')
     })
