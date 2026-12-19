@@ -154,12 +154,12 @@ export function frameView(r: { x: number; y: number; w: number; h: number }, sta
 
 /**
  * How far what the person looks at moved between two drawings: the frame or worktree nearest the point `at`, of those in
- * both, the smallest one on a tie.
+ * both, the smallest one on a tie; null when nothing is in both.
  */
-export function movedBy(before: readonly Region[], after: readonly Region[], at: { x: number; y: number }): { x: number; y: number } {
+export function movedBy(before: readonly Region[], after: readonly Region[], at: { x: number; y: number }): { x: number; y: number } | null {
   const now = new Map(after.map((r) => [r.id, r]))
   const away = (r: Region): number => Math.hypot(Math.max(r.x - at.x, 0, at.x - r.x - r.w), Math.max(r.y - at.y, 0, at.y - r.y - r.h))
   const near = before.filter((r) => now.has(r.id)).sort((a, b) => away(a) - away(b) || a.w * a.h - b.w * b.h)[0]
   const to = near && now.get(near.id)
-  return to ? { x: to.x - near.x, y: to.y - near.y } : { x: 0, y: 0 }
+  return to ? { x: to.x - near.x, y: to.y - near.y } : null
 }

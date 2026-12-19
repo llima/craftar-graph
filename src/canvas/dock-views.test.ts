@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { accountsHtml, cleanupHtml, directionHtml, frameView, groupRows, groupsHtml, tokensHtml } from './dock-views'
+import { accountsHtml, cleanupHtml, directionHtml, frameView, groupRows, groupsHtml, movedBy, tokensHtml } from './dock-views'
 import { DOCK_CSS } from './dock-styles'
 import { layoutCanvas } from './model'
 import { buildTree } from '../model'
@@ -105,6 +105,17 @@ test('Groups counts the cards a frame draws, also in a coordinator\'s wide worke
   const frame = l.regions.find((r) => r.id === 'project-acme-shop')!
   for (const n of l.nodes.filter((x) => x.frame === frame.id)) assert.ok(n.x >= frame.x && n.x + n.w <= frame.x + frame.w, 'the frame is as wide as its worker row')
   assert.deepEqual(groupRows(l).map((r) => [r.name, r.agents, r.needs]), [['acme-shop', 5, ['WORKER 3']], ['acme-zed', 1, []]])
+})
+
+test('what the person looks at is the nearest thing in both drawings, the smallest one on a tie', () => {
+  const r = (id: string, x: number, y: number, w: number, h: number) => ({ id, kind: 'wt' as const, x, y, w, h })
+  const before = [r('far', 0, 0, 100, 100), r('frame', 500, 0, 400, 400), r('tile', 520, 60, 100, 100)]
+  const after = [r('far', 1, 2, 100, 100), r('frame', 700, 30, 400, 400), r('tile', 725, 95, 100, 100)]
+  assert.deepEqual(movedBy(before, after, { x: 550, y: 80 }), { x: 205, y: 35 }, 'inside both: the tile')
+  assert.deepEqual(movedBy(before, after, { x: 890, y: 390 }), { x: 200, y: 30 }, 'inside the frame only')
+  assert.deepEqual(movedBy(before, after, { x: 120, y: 50 }), { x: 1, y: 2 }, 'in none: the nearest')
+  assert.deepEqual(movedBy(before, [after[0]], { x: 550, y: 80 }), { x: 1, y: 2 }, 'only what is still there')
+  assert.equal(movedBy(before, [r('new', 0, 0, 9, 9)], { x: 0, y: 0 }), null)
 })
 
 test('a frame is brought between the dock and the drawer, whole and never enlarged', () => {

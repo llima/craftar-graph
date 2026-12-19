@@ -96,6 +96,7 @@ export function startApp(orca: OrcaFrameApi): void {
   let lastLayout: ReturnType<typeof layoutCanvas> | null = null
   let view = 'canvas'
   let firstRender = true
+  let shown = { w: 0, h: 0 } // the stage's last size on screen
   let selectedId: string | null = null
 
   // Positions for edge drawing and card selection
@@ -138,11 +139,15 @@ export function startApp(orca: OrcaFrameApi): void {
     apply()
   }
 
-  /** A project's frame came or went: what the person looks at, in the middle of the stage, stays where it was on screen. */
+  /**
+   * A frame came or went, or the Bots region took another height: what the person looks at, in the middle of the stage,
+   * stays where it was on screen. With none of it left, the new drawing is fitted.
+   */
   function keepPlace(before: readonly Region[], after: readonly Region[]): void {
-    const frames = (list: readonly Region[]): string => list.filter((r) => r.kind === 'project').map((r) => r.id).join('\n')
+    const frames = (list: readonly Region[]): string => list.filter((r) => r.kind === 'project' || r.kind === 'bots').map((r) => (r.kind === 'bots' ? `bots ${r.h}` : r.id)).join('\n')
     if (firstRender || frames(before) === frames(after)) return
-    const by = movedBy(before, after, { x: (stage.clientWidth / 2 - tx) / z, y: (stage.clientHeight / 2 - ty) / z })
+    const by = movedBy(before, after, { x: (shown.w / 2 - tx) / z, y: (shown.h / 2 - ty) / z })
+    if (!by) { firstRender = true; return }
     const dx = by.x * z, dy = by.y * z
     tx -= dx
     ty -= dy
@@ -153,6 +158,8 @@ export function startApp(orca: OrcaFrameApi): void {
   function renderSnapshot(s: CanvasSnapshot): void {
     snapshot = s
     const layout = layoutCanvas(s.tree, s.logs, s.extras)
+    // A hidden tab has no size: the middle is the one it had
+    if (stage.clientWidth > 0) shown = { w: stage.clientWidth, h: stage.clientHeight }
     if (lastLayout) keepPlace(lastLayout.regions, layout.regions)
     lastLayout = layout
     worldW = layout.width
