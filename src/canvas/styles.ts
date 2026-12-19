@@ -8,6 +8,8 @@
 // The approved Canvas mockup (2026-12-18) ported to real data.
 // Generated from the mockup's <style>, unchanged.
 
+import { FEED_CSS, ICON_CSS, TABS_CSS, TONES_CSS } from './feed-styles'
+
 export const CSS = `
 :root {
   --sg-bg: #18181a;
@@ -19,11 +21,7 @@ export const CSS = `
   --sg-ring: #6b8afd;
   --sg-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --sg-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --sg-region: color-mix(in oklab, var(--sg-fg) 4.5%, var(--sg-bg));
-  --sg-attn: color-mix(in oklab, #f08a24 86%, var(--sg-fg));
-  --sg-bad: color-mix(in oklab, #e5484d 86%, var(--sg-fg));
-  --sg-ok: color-mix(in oklab, #35b46a 86%, var(--sg-fg));
-  --sg-line: color-mix(in oklab, var(--sg-muted-fg) 45%, transparent);
+${TONES_CSS}
   --cg-run: color-mix(in oklab, #5b8def 80%, var(--sg-fg));
   --cg-sub: #8f74e0;
 }
@@ -36,11 +34,7 @@ button { font: inherit; color: inherit; }
 /* top bar */
 .bar { display: flex; align-items: center; gap: 32px; padding: 12px 16px 12px 24px; border-bottom: 1px solid var(--sg-border); min-width: 0; position: relative; z-index: 20; background: var(--sg-bg); }
 .brand { font-size: 13px; font-weight: 650; letter-spacing: .08em; color: var(--sg-muted-fg); white-space: nowrap; }
-.vtabs { display: flex; gap: 2px; padding: 3px; border-radius: 10px; border: 1px solid var(--sg-border); background: color-mix(in oklab, var(--sg-fg) 2%, var(--sg-bg)); }
-.vtab { border: 0; background: transparent; color: var(--sg-muted-fg); font-size: 13px; font-weight: 500; padding: 4px 12px; border-radius: 7px; cursor: pointer; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
-.vtab:hover { color: var(--sg-fg); }
-.vtab.on { color: var(--sg-fg); background: var(--sg-accent); font-weight: 600; }
-.vtab i { font-style: normal; font-size: 11px; color: var(--sg-attn); font-weight: 700; }
+${TABS_CSS}
 .kpis { display: flex; align-items: baseline; gap: 32px; flex: none; }
 .kpi { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
 .kpi b { font-size: 24px; line-height: 1.1; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
@@ -122,8 +116,7 @@ button { font: inherit; color: inherit; }
 .node.sel { border-color: var(--sg-fg); }
 .node.needs { border-color: var(--sg-attn); box-shadow: 0 0 0 1px var(--sg-attn); }
 .ntop { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: none; }
-.sicon { width: 24px; height: 24px; flex: none; display: block; }
-img.sicon.kiro { border-radius: 4px; }
+${ICON_CSS}
 .ntitle { font-size: 17px; font-weight: 650; line-height: 1.3; letter-spacing: -.01em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
 .nsub { display: flex; align-items: center; gap: 7px; font-size: 13.5px; min-width: 0; white-space: nowrap; flex: none; }
 .state { font-weight: 600; flex: none; }
@@ -242,41 +235,7 @@ img.sicon.kiro { border-radius: 4px; }
 .page { position: absolute; inset: 0; overflow-y: auto; padding: 24px 24px 80px; display: none; }
 .page.show { display: block; }
 .col { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-.sec { font-size: 13px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--sg-muted-fg); margin: 16px 0 0; display: flex; gap: 8px; align-items: baseline; }
-.sec .n { color: var(--sg-attn); }
-.card { background: var(--sg-card); border: 1px solid var(--sg-border); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
-.card.needs { border-color: var(--sg-attn); box-shadow: 0 0 0 1px var(--sg-attn); }
-.c-top { display: flex; gap: 10px; align-items: center; font-size: 12.5px; color: var(--sg-muted-fg); white-space: nowrap; min-width: 0; }
-.c-type { font-weight: 600; color: var(--sg-fg); }
-.c-type.attn { color: var(--sg-attn); }
-.c-from { display: inline-flex; gap: 6px; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.c-from .sicon { width: 16px; height: 16px; }
-.c-from b { color: var(--sg-fg); font-weight: 600; }
-.c-at { margin-left: auto; font-variant-numeric: tabular-nums; }
-.c-title { margin: 0; font-size: 15px; font-weight: 650; }
-.c-q { margin: 0; font-size: 15px; line-height: 1.45; }
-.c-opts { display: flex; flex-wrap: wrap; gap: 6px; }
-.c-opt { font-size: 13px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--sg-border); }
-.c-opt .rec { margin-left: 6px; color: var(--sg-muted-fg); font-size: 12px; }
-.c-k { color: var(--sg-muted-fg); margin-right: 6px; }
-.c-note { margin: 0; font-size: 14px; line-height: 1.45; }
-.c-ro { font-size: 12.5px; color: var(--sg-muted-fg); }
-.c-score { display: flex; gap: 24px; }
-.c-score div { display: flex; flex-direction: column; }
-.c-score b { font-size: 20px; font-weight: 650; }
-.c-score span { font-size: 12px; color: var(--sg-muted-fg); }
-.c-score .ok b { color: var(--sg-ok); }
-.c-score .bad b { color: var(--sg-bad); }
-.dg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
-.dg h5 { margin: 0 0 4px; font-size: 12.5px; color: var(--sg-muted-fg); font-weight: 600; }
-.dg ul { margin: 0; padding: 0; list-style: none; font-size: 13.5px; display: flex; flex-direction: column; gap: 3px; }
-.dg li .w { color: var(--sg-muted-fg); margin-left: 6px; }
-.dg li .w.attn { color: var(--sg-attn); }
-.entry { display: grid; grid-template-columns: 52px 22px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid color-mix(in oklab, var(--sg-line) 50%, transparent); font-size: 14px; }
-.entry time { color: var(--sg-muted-fg); font-variant-numeric: tabular-nums; font-size: 13px; }
-.entry .sicon { width: 16px; height: 16px; align-self: center; }
-.entry .who { font-weight: 600; margin-right: 6px; }
-.entry .muted { color: var(--sg-muted-fg); }
+${FEED_CSS}
 table.tasks { width: 100%; max-width: 1100px; margin: 0 auto; border-collapse: collapse; font-size: 13.5px; }
 .tasks th { text-align: left; font-weight: 600; font-size: 12.5px; color: var(--sg-muted-fg); padding: 8px 10px; border-bottom: 1px solid var(--sg-line); white-space: nowrap; }
 .tasks td { padding: 10px; border-bottom: 1px solid color-mix(in oklab, var(--sg-line) 50%, transparent); vertical-align: middle; }
