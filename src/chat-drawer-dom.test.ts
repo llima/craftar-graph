@@ -74,3 +74,9 @@ test('G14, G18: the drawer draws the card\'s own mark, and its Send again button
 test('G14: the Send label stays readable under the mouse', () => {
   assert.match(DRAWER_CSS, /\.chat \.send:hover \{ background: var\(--sg-fg\); \}/)
 })
+
+test('the drawer leaves free the strip at its right where Orca draws its floating button, beside Send and Send again', () => {
+  const right = (rule: string, value: RegExp) => Number(DRAWER_CSS.split('\n').find((l) => l.startsWith(rule))?.match(value)?.[1] ?? 0)
+  assert.ok(right('.chat .compose {', /padding-right: (\d+)px/) >= 24 + 50)
+  assert.ok(right('.chat .err {', /padding: 0 (\d+)px 12px 16px/) >= 24 + 50)
+})
