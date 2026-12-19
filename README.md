@@ -85,7 +85,7 @@ The actions it can take:
 
 0.7.0 draws the line from an agent to its subagent as the same curve as between agents, in violet, and leaves no line with a sharp corner. A project with no live agent has no frame on the Canvas any more: Groups lists it, disabled. The drawer's Send no longer stands where Orca draws its floating button by default. It was installed in the owner's Orca on 2026-12-19, at about 15:27, and Orca asked for no new approval; its Canvas header and the side panel were seen there. Nothing else of it was reported: the rest ran only in tests and a headless browser, with made-up `acme` data.
 
-0.7.1 is 0.7.0 with what the store shows: an icon, a cover, three screenshots and a new description. Its code is the same.
+0.7.1 adds what the store shows: an icon, a cover, three screenshots and a new description. It changes one thing in the Canvas: the drawer's reply box spans the drawer again, and the room for Orca's floating button is below it. 0.7.1 was not run in a real Orca; the box was checked in a headless browser.
 
 Measured for 0.3.0 on 2026-12-18, on a build of its code before the Send again button, without its shortcut: in a real Orca, the worker's send of a two-line text to a throwaway Claude terminal arrived as one message with both lines, submitted once. Orca's own help for `terminal send` points to `orchestration send` for messaging another agent; the drawer uses `terminal send --enter` because it types what a person wrote into the terminal they opened. The drawer itself (Shift+Enter, Send, Enter, the Not confirmed line, the hold and Send again) ran only in a headless browser with made-up `acme` data, never inside Orca. Only Claude was measured.
 
@@ -141,7 +141,7 @@ The worker's log (`orca plugin logs`) says when history could not be read, when 
 
 ## Store images
 
-`assets/icon.png` is drawn from `assets/icon.svg`. The cover and the three screenshots were drawn on 2026-12-19 by 0.7.0's own Canvas code in a
+`assets/icon.png` is drawn from `assets/icon.svg`. The cover and the three screenshots were drawn on 2026-12-19 by 0.7.1's own Canvas code in a
 headless browser, on made-up `acme` data put through the worker's own functions for the console lines, the conversation, the digest
 and Today, never from anybody's Orca. Draw them again when the Canvas changes.
 
