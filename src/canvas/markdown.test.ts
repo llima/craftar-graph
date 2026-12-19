@@ -9,10 +9,10 @@ type Node = { tag?: string; text?: string; kids: Node[]; attrs: Record<string, s
 const fake = {
   createElement: (tag: string): Node => {
     const n: Node = { tag, kids: [], attrs: {}, className: '', style: {} }
+    Object.defineProperty(n, 'textContent', { set: (v: string) => { n.kids = [{ text: v, kids: [], attrs: {}, className: '', style: {} }] } })
     return Object.assign(n, {
       appendChild: (k: Node) => { n.kids.push(k); return k },
       setAttribute: (k: string, v: string) => { n.attrs[k] = v },
-      set textContent(v: string) { n.kids = [{ text: v, kids: [], attrs: {}, className: '', style: {} }] },
     })
   },
   createTextNode: (text: string): Node => ({ text, kids: [], attrs: {}, className: '', style: {} }),
@@ -28,7 +28,7 @@ const md = (text: string): string => {
   drawMarkdown(root as never, text, fake as never)
   return root.kids.map(out).join('')
 }
-const words = (s: string) => s.match(/[A-Za-z0-9]+/g) ?? []
+const words = (s: string): string[] => s.match(/[A-Za-z0-9]+/g) ?? []
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
 
 test('paragraphs and line breaks', () => {
@@ -81,7 +81,8 @@ test('broken Markdown keeps every word: an unclosed fence, a short row, a stray 
     '<div class="mdt"><table><thead><tr><th>a</th><th>b</th><th>c</th><th></th></tr></thead><tbody><tr><td>one</td><td></td><td></td><td></td></tr><tr><td>x</td><td>y</td><td>z</td><td>extra</td></tr></tbody></table></div>')
   for (const text of ['**open bold and `open code', '[half link](no end', '- a\n   - b\n - c\n    1) d', '> q\n```\nx', '| a |\n|--|\n|', '# \n##', '* * *\n***b**', '_a *b_ c*', 'a\\']) {
     const got = plain(md(text))
-    for (const w of words(text)) assert.ok(words(got).includes(w), `${JSON.stringify(text)}: ${w} in ${got}`)
+    // A list's numbers are its items' numbers, drawn by the list itself.
+    for (const w of words(text.replace(/^\s*\d+[.)]\s/gm, ''))) assert.ok(words(got).includes(w), `${JSON.stringify(text)}: ${w} in ${got}`)
   }
 })
 
