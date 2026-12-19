@@ -12,19 +12,14 @@ import { isShellTool } from '../canvas-console'
 import type { CanvasNode, Region, Look, HeaderNumbers, SubCard } from './model'
 import { icon, engineName, BELL, BRANCH_SVG, LUCIDE, METRIC } from './icons'
 import { mark } from './marks'
+import { LABEL, shortAge } from '../views'
+
+export { LABEL, shortAge } from '../views'
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 
 export function esc(s: unknown): string {
   return String(s).replace(/[&<>"']/g, (c) => ESCAPES[c] || c)
-}
-
-export const LABEL: Record<string, string> = {
-  working: 'working',
-  needs: 'needs you',
-  waits: 'waits for workers',
-  done: 'finished',
-  paused: 'paused',
 }
 
 /** Format a number as short: 41.2M, 3.1B, etc. */
@@ -35,18 +30,6 @@ export function short(n: number): string {
   return String(n)
 }
 
-/** Format age in short form: "9 min", "2 h", "1 d" */
-export function shortAge(since: number | null, now?: number): string {
-  if (since === null) return ''
-  const ms = (now ?? Date.now()) - since
-  if (ms < 60_000) return 'now'
-  const min = Math.floor(ms / 60_000)
-  if (min < 60) return `${min} min`
-  const h = Math.floor(min / 60)
-  if (h < 24) return `${h} h`
-  const d = Math.floor(h / 24)
-  return `${d} d`
-}
 
 export function lineHtml(line: LogLine): string {
   const k = line.k

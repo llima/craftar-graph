@@ -18,7 +18,7 @@ import { createDrawer, type Drawer } from './drawer'
 import { createDock, type Dock } from './dock'
 import { frameView, groupRows, movedBy } from './dock-views'
 import { LEGEND_HTML, BAR } from './icons'
-import { taskRows, tasksHtml, feedCards, feedHtml } from './views'
+import { taskRows, tasksHtml, feedCards, feedHtml, waitingCount } from './views'
 
 export function startApp(orca: OrcaFrameApi): void {
   const root = document.body
@@ -254,7 +254,7 @@ export function startApp(orca: OrcaFrameApi): void {
     feedEl.innerHTML = `<div class="col" id="feedCol">${feedHtml(feedCardsData, feedDigest, feedEntries, s.tree)}</div>`
 
     // Update Feed tab count: N is the number of Feed cards of type "waits for an answer"
-    const waitCount = feedCardsData.filter((c) => c.type === 'waits for an answer').length
+    const waitCount = waitingCount(feedCardsData)
     const feedTab = vtabs.querySelector('[data-view="feed"]') as HTMLButtonElement | null
     if (feedTab) {
       feedTab.textContent = waitCount > 0 ? 'Feed ' : 'Feed'

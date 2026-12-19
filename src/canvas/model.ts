@@ -10,6 +10,7 @@
 import { curve, routeAround, type Slot } from './routes'
 import type { Tree, TreeAgent, TreeProject, TreeWorktree, NodeState } from '../types'
 import type { LogLine } from '../canvas-console'
+import { lookOf, type Look } from '../views'
 import type { Account } from '../accounts'
 import { formatMoney, type Price } from '../price'
 import type { CanvasSnapshot, CanvasExtras } from '../canvas-types'
@@ -29,7 +30,7 @@ export type CanvasCard = {
   askedAt?: number | null
 }
 
-export type Look = 'working' | 'needs' | 'waits' | 'done'
+export { lookOf, type Look } from '../views'
 
 export type CanvasNode = {
   card: CanvasCard
@@ -109,13 +110,6 @@ export function cardOf(tree: Tree, agent: TreeAgent): CanvasCard {
     look: lookOf(agent),
     ...(agent.asks ? { asks: agent.asks, askedAt: agent.stateSince } : {}),
   }
-}
-
-export function lookOf(agent: TreeAgent): Look {
-  if (agent.state === 'waiting') return 'needs'
-  if (agent.state === 'working' && agent.monitoring) return 'waits'
-  if (agent.state === 'working') return 'working'
-  return 'done'
 }
 
 const count = (n: number, one: string): string => `${n} ${n === 1 ? one : one + 's'}`

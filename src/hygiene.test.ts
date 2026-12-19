@@ -5,7 +5,7 @@ import { join, relative } from 'node:path'
 
 const ROOT = join(import.meta.dirname, '..')
 // Files ported from Swarm Graph: each keeps purp1le's notice. Later slices add to this list.
-const PORTED = ['src/sources.ts', 'src/console.ts', 'src/model.ts', 'src/worker.ts', 'src/plan.ts', 'src/tokens.ts', 'src/cost.ts', 'src/price.ts', 'src/direction.ts', 'src/accounts.ts', 'src/forecast.ts', 'src/git.ts', 'src/cleanup.ts', 'src/stuck.ts', 'src/agy.ts', 'src/today.ts', 'src/types.ts', 'src/i18n.ts', 'src/strings.ts', 'src/canvas-console.ts', 'src/canvas/styles.ts', 'src/canvas/icons.ts', 'src/canvas/model.ts', 'src/canvas/render.ts', 'src/canvas/drawer.ts', 'src/canvas/app.ts', 'src/canvas/main.ts', 'src/canvas/dock.ts', 'src/canvas/dock-styles.ts', 'src/canvas/dock-views.ts']
+const PORTED = ['src/sources.ts', 'src/console.ts', 'src/model.ts', 'src/worker.ts', 'src/plan.ts', 'src/tokens.ts', 'src/cost.ts', 'src/price.ts', 'src/direction.ts', 'src/accounts.ts', 'src/forecast.ts', 'src/git.ts', 'src/cleanup.ts', 'src/stuck.ts', 'src/agy.ts', 'src/today.ts', 'src/types.ts', 'src/i18n.ts', 'src/strings.ts', 'src/canvas-console.ts', 'src/canvas/styles.ts', 'src/canvas/icons.ts', 'src/views.ts', 'src/canvas/model.ts', 'src/canvas/render.ts', 'src/canvas/drawer.ts', 'src/canvas/app.ts', 'src/canvas/main.ts', 'src/canvas/dock.ts', 'src/canvas/dock-styles.ts', 'src/canvas/dock-views.ts']
 
 function files(dir: string): string[] {
   const out: string[] = []
