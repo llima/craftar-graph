@@ -21,6 +21,7 @@ import { findOrcaCli } from './orca-cli'
 import {
   makeCliRunner,
   readWorktrees,
+  readScreen,
   readTerminals,
   readDispatches,
   switchTerminal,
@@ -48,6 +49,8 @@ import { fileURLToPath } from 'node:url'
 import { newTodayMemory, noteStates, buildDigest, todayEntries, type TodayMemory, type Digest, type TodayEntry } from './today'
 import { t } from './i18n'
 import { readRepoIcons, readBots, readBotAvatar, fetchFavicon, newAvatarCache, newFaviconCache, httpsGet, type RepoRow, type BotRow, type AvatarCache, type FaviconCache, type HttpGet } from './canvas-extras'
+import { answerQuestion, isClaude, keyOf } from './answer'
+import { readForm } from './question'
 import { isUnknownEngine, type ConversationSource } from './chat'
 
 export const COLLAPSED_KEY = 'collapsed'
@@ -629,8 +632,55 @@ export default function activate(orca: OrcaWorkerApi): void {
     })
   )
 
+  // The form of the question a terminal agent has open, read from its screen while its drawer is open. null: not a form
+  // this plugin can answer, and the drawer shows the question's text only
+  disposables.push(
+    handleJson('graph.question.read', async (input) => {
+      const inp = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+      const agent = typeof inp.id === 'string' ? tree?.agents[inp.id] : undefined
+      if (!agent?.handle?.startsWith('term_') || !agent.asks || !isClaude(agent) || inp.shown !== agent.handle || inp.shownSession !== (agent.orcaSessionId ?? null)) {
+        return { ok: true, form: null }
+      }
+      const raw = worktreesCache.flatMap((w) => w.agents ?? []).find((a) => a.paneKey === agent.id)
+      try {
+        const form = raw ? readForm(await readScreen(run, agent.handle), raw) : null
+        if (!raw || !form) return { ok: true, form: null }
+        const questions = form.questions.map((q) => ({
+          header: maskSecrets(q.header),
+          question: maskSecrets(q.question),
+          options: q.options.map((o) => ({ label: maskSecrets(o.label), description: maskSecrets(o.description) })),
+          multi: q.multi,
+        }))
+        return { ok: true, form: { key: keyOf(form, raw), questions } }
+      } catch {
+        return { ok: true, form: null }
+      }
+    })
+  )
+
   // One send in flight per agent id
   const sendingTo = new Set<string>()
+
+  disposables.push(
+    handleJson('graph.question.answer', async (input) => {
+      const inp = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+      const agent = typeof inp.id === 'string' ? tree?.agents[inp.id] : undefined
+      if (!agent?.handle?.startsWith('term_') || !isClaude(agent)) return { ok: false, message: t('cg.chat.notRecognized') }
+      // The target is the tree's; the drawer only names the one it was opened on
+      if (inp.shown !== agent.handle || !('shownSession' in inp) || inp.shownSession !== (agent.orcaSessionId ?? null)) {
+        return { ok: false, message: t('cg.chat.moved') }
+      }
+      if (sendingTo.has(agent.id)) return { ok: false, message: t('cg.chat.busy') }
+      sendingTo.add(agent.id)
+      try {
+        const r = await answerQuestion(run, { id: agent.id, handle: agent.handle, session: agent.orcaSessionId ?? null }, inp.key, inp.answers)
+        if (r.ok) return { ok: true }
+        return { ok: false, message: t(r.why), ...(r.closed ? { closed: true } : {}), ...(r.unconfirmed ? { unconfirmed: true } : {}) }
+      } finally {
+        sendingTo.delete(agent.id)
+      }
+    })
+  )
 
   disposables.push(
     handleJson('graph.chat.send', async (input) => {

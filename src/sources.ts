@@ -5,7 +5,7 @@
 // MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
 // portions of the Software. Full text in LICENSE.
 
-// Orca CLI runner with an allow list: reads, two focus calls and one write, the drawer's terminal send (spec 64 G14). Cut from Swarm Graph to only the commands Craftar Graph uses.
+// Orca CLI runner with an allow list: reads, two focus calls and what the drawer sends on the person's click: a message, and the Esc that closes the question it answers (spec 64 G14). Cut from Swarm Graph to only the commands Craftar Graph uses.
 
 import { execFile } from 'node:child_process'
 import type { RawWorktree, RawDispatch, RawTerminal } from './types'
@@ -44,11 +44,13 @@ export function getOwnPluginKey(): string {
 
 /** Terminal handle pattern: term_ followed by alphanumerics, underscores and hyphens. */
 const TERM_HANDLE_RE = /^term_[A-Za-z0-9_-]+$/
+/** The one key the plugin sends by itself: the Esc that closes a question. */
+const ESC = '\u001b'
 /** A session id: starts with a letter or digit, then letters, digits, _ . : -, at most 200. */
 const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/
 
 /**
- * Validates that args match the allow list: all reads but terminal switch, plugin open and terminal send. Throws if not allowed.
+ * Validates that args match the allow list: all reads but terminal switch, plugin open and the two forms of terminal send. Throws if not allowed.
  * Allowed commands:
  *   worktree ps [--limit <digits>]
  *   terminal list [--limit <digits>] [--include-visual-layouts]
@@ -60,6 +62,8 @@ const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/
  *   repo list (no flags, spec 64 G19)
  *   bot list (no flags, spec 64 G17)
  *   terminal send --terminal <handle> --text <text> --enter (handle must match pattern, text validated)
+ *   terminal send --terminal <handle> --text <Esc> (the one key: it closes a question, never picks an option)
+ *   terminal read --terminal <handle> --screen (an open question's screen)
  */
 export function assertAllowed(args: string[]): void {
   if (args.length === 0) {
@@ -142,8 +146,21 @@ export function assertAllowed(args: string[]): void {
     return
   }
 
+  // terminal read --terminal <handle> --screen
+  if (args[0] === 'terminal' && args[1] === 'read') {
+    if (args.length !== 5 || args[2] !== '--terminal' || !TERM_HANDLE_RE.test(args[3]) || args[4] !== '--screen') {
+      throw new Error(`command not allowed: ${head}`)
+    }
+    return
+  }
+
+  // terminal send --terminal <handle> --text <Esc>
+  if (args.length === 6 && args[0] === 'terminal' && args[1] === 'send' && args[2] === '--terminal' && TERM_HANDLE_RE.test(args[3]) && args[4] === '--text' && args[5] === ESC) {
+    return
+  }
+
   // agent send is not admitted: replying in a chat waits until its --id form is measured in Orca (user's ruling,
-  // 2026-12-18); only terminal send below.
+  // 2026-12-18); only terminal send.
 
   // terminal send --terminal <handle> --text <text> --enter
   if (args[0] === 'terminal' && args[1] === 'send') {
@@ -232,7 +249,7 @@ export function makeCliRunner(getPath: () => string | null): CliRunner {
         [...args, '--json'],
         { timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024, windowsHide: true },
         (err, stdout) => {
-          let parsed: { ok?: boolean; result?: unknown; error?: { message?: string } } | null = null
+          let parsed: { ok?: boolean; result?: unknown; error?: { message?: string; code?: string } } | null = null
           try {
             parsed = JSON.parse(stdout)
           } catch {
@@ -242,7 +259,7 @@ export function makeCliRunner(getPath: () => string | null): CliRunner {
             return resolve(parsed.result)
           }
           const message = parsed?.error?.message || (err ? String(err.message || err) : 'no readable answer')
-          reject(new Error(message))
+          reject(Object.assign(new Error(message), { code: parsed?.error?.code }))
         }
       )
     })
@@ -342,6 +359,17 @@ export function sendAdmitted(handle: string, text: string): boolean {
   } catch {
     return false
   }
+}
+
+/** What a terminal shows now, as Orca draws it. */
+export async function readScreen(run: CliRunner, handle: string): Promise<unknown> {
+  const r = (await run(['terminal', 'read', '--terminal', handle, '--screen'], 5_000)) as { terminal?: unknown } | null
+  return r?.terminal ?? null
+}
+
+/** One Esc, which closes the question a terminal agent asks. One call, no retry. */
+export async function closeQuestion(run: CliRunner, handle: string): Promise<void> {
+  await run(['terminal', 'send', '--terminal', handle, '--text', ESC], 5_000)
 }
 
 /** Send a message to a terminal agent. One call, no retry. */
