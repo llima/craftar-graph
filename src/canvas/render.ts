@@ -10,7 +10,7 @@
 import type { LogLine } from '../canvas-console'
 import { isShellTool } from '../canvas-console'
 import type { CanvasNode, Region, Look, HeaderNumbers, SubCard } from './model'
-import { icon, engineName, BELL, BRANCH_SVG, LUCIDE, METRIC } from './icons'
+import { icon, engineName, BELL, BRANCH_SVG, LUCIDE } from './icons'
 import { mark } from './marks'
 import { LABEL, shortAge } from '../views'
 
@@ -211,18 +211,4 @@ export function kpisHtml(h: HeaderNumbers): string {
     : ''
 
   return `<div class="kpis">${workingKpi}${waitingKpi}${tokensTodayKpi}${busiestKpi}</div>`
-}
-
-export function mstripHtml(h: HeaderNumbers): string {
-  // Metric strip with total tokens and optional cost, using METRIC icons
-  const totalTokensMet = `<div class="met" title="Total tokens"><span class="mic">${METRIC['total tokens']}</span><b>${short(h.totalTokens)}</b><span>total ${h.totalTokens === 1 ? 'token' : 'tokens'}</span></div>`
-  const costMet = h.cost !== null
-    ? `<div class="met" title="Estimated cost"><span class="mic">${METRIC['est. cost']}</span><b>${esc(h.cost)}</b><span>est. cost</span></div>`
-    : ''
-
-  return `<div class="mstrip">${totalTokensMet}${costMet}</div>`
-}
-
-export function headerHtml(h: HeaderNumbers): string {
-  return kpisHtml(h) + mstripHtml(h)
 }

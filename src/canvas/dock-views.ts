@@ -69,7 +69,9 @@ export function tokensHtml(cost: CanvasSnapshot['cost'], today: CanvasSnapshot['
     group('Pull requests', cost.workspaces.filter((w) => w.kind === 'pr')) +
     group('Tasks', cost.tasks)
   if (!todayRow && !groups && !note) return none(t('cg.empty.noTokenData'))
-  return todayRow + (groups ? none(t('cg.cost.allTime')) + groups : '') + note
+  const total = cost.workspaces.reduce((n, w) => n + w.tokens, 0)
+  const totalRow = total > 0 ? `<div class="dk-r"><span>${esc(t('cg.cost.sessionsTotal'))}</span><b>${short(total)}</b></div>` : ''
+  return todayRow + (groups ? none(t('cg.cost.whatCounts')) + totalRow + groups : '') + note
 }
 
 export type CleanupScan = { rows: CleanupRow[]; at: number | null; error: string | null }

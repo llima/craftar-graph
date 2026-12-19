@@ -9,7 +9,7 @@ import type { RawAgent, RawWorktree } from '../types'
 import { DOCK_CSS } from './dock-styles'
 import { groupRows, groupsHtml } from './dock-views'
 import { layoutCanvas } from './model'
-import { cardHtml, kpisHtml, mstripHtml, regionHtml } from './render'
+import { cardHtml, kpisHtml, regionHtml } from './render'
 import { feedCards, feedHtml, taskRows, tasksHtml } from './views'
 
 // What a real Orca gives and the short acme names of the other tests hid: a long project name, a branch as a full ref,
@@ -63,8 +63,6 @@ test('a session named as its branch takes the workspace\'s name, as with a short
 test('one of a thing is singular, on the Canvas and in the panel', () => {
   const numbers = (n: number) => ({ working: 0, waiting: 0, tokensToday: n, busiest: null, totalTokens: n, cost: null })
   assert.match(kpisHtml(numbers(1)), /<span>token today</)
-  assert.match(mstripHtml(numbers(1)), /<span>total token</)
-  assert.match(mstripHtml(numbers(2)), /<span>total tokens</)
   const meta = (...w: RawWorktree[]) => layoutCanvas(treeOf(...w), {}).regions.find((r) => r.kind === 'project')!.meta
   assert.equal(meta(wt([agent()])), '1 worktree \u00b7 1 agent')
   const waits = agent({ paneKey: 'p2', state: 'waiting' })

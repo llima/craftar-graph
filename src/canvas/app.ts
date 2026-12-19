@@ -10,7 +10,7 @@
 import type { OrcaFrameApi } from 'orca/frame'
 import type { CanvasSnapshot } from '../canvas-types'
 import { layoutCanvas, headerOf, cardOf, type Edge, type Region } from './model'
-import { esc, regionHtml, cardHtml, subCardHtml, kpisHtml, mstripHtml } from './render'
+import { esc, regionHtml, cardHtml, subCardHtml, kpisHtml } from './render'
 import { curve } from './routes'
 import { keepPhase } from './marks'
 import { canvasErrorText } from './app-text'
@@ -18,6 +18,7 @@ import { createDrawer, type Drawer } from './drawer'
 import { createDock, type Dock } from './dock'
 import { frameView, groupRows, movedBy } from './dock-views'
 import { LEGEND_HTML, BAR } from './icons'
+import { chipsOf, stripHtml } from './strip'
 import { taskRows, tasksHtml, feedCards, feedHtml, waitingCount } from './views'
 
 export function startApp(orca: OrcaFrameApi): void {
@@ -236,7 +237,7 @@ export function startApp(orca: OrcaFrameApi): void {
     // Header: use headerOf to get header numbers directly from snapshot
     const h = headerOf(s)
     kpisEl.innerHTML = kpisHtml(h)
-    mstripEl.innerHTML = mstripHtml(h)
+    mstripEl.innerHTML = stripHtml(chipsOf(s))
 
     // Update drawer
     drawer.update(s)
@@ -323,6 +324,14 @@ export function startApp(orca: OrcaFrameApi): void {
     if (!changed && snapshot?.at && !snapshot.error) void refresh(false)
   }
   orca.plugin.on?.('graph.changed', drawChange)
+
+  // The second bar grows as its chips wrap: the dock and the drawer keep starting below it
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => {
+      const top = `${Math.max(0, stage.getBoundingClientRect().top)}px`
+      for (const aside of document.querySelectorAll<HTMLElement>('.dock, .chat')) aside.style.top = top
+    }).observe(mstripEl)
+  }
 
   // A mark drawn between two reads (the dock, the legend) turns in step with the others
   root.addEventListener('animationstart', keepPhase)

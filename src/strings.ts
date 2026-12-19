@@ -52,6 +52,8 @@ export const STRINGS: Record<string, string> = {
 
   // Actions
   'cg.action.openSession': 'Open session',
+  'cg.cost.sessionsTotal': 'These sessions together',
+  'cg.cost.whatCounts': "All time, from the sessions this plugin reads: Orca's newest 200 and Antigravity's. The bar's total tokens are Orca's own count, of the last 30 days.",
   'cg.action.openCanvas': 'Open Canvas',
   'cg.canvasOpen.noWorkspace': "No Canvas file here, and none was created: use Orca's + menu, Craftar Graph Canvas.",
   'cg.canvasOpen.notShown': 'Orca did not open the Canvas file. It is at the root of this workspace: open it from the file list.',
