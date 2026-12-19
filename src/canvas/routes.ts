@@ -1,5 +1,4 @@
-// The lines of the Canvas. Between an agent and a card in the row below it, a curve. To an agent that stands elsewhere a
-// curve would pass
+// The lines of the Canvas. Between an agent and a card in the row below it, a curve. To one that stands elsewhere it would pass
 // behind other cards and read as if one of them had started the other agent. The line keeps to the gaps and margins the
 // layout leaves empty.
 

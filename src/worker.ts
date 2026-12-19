@@ -487,7 +487,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         // For every project the Canvas or its Groups pane lists, also with no live agent (the user, 2026-12-19): not one that only holds a bot
         const drawn = new Set((tree?.projects ?? []).filter((p) => p.worktrees.some((wt) => !wt.bot)).map((p) => p.name))
         for (const row of lastRepoRows) {
-          if (!drawn.has(maskSecrets(row.displayName))) continue // spec 64 §5.2: only a matched frame's icon
+          if (!drawn.has(maskSecrets(row.displayName))) continue // spec 64 §5.2: only the icon of a project listed there
           if (row.repoIcon && row.repoIcon.source === 'favicon') {
             void fetchFavicon(row.repoIcon.src, getter, faviconCache)
           }
