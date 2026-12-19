@@ -26,24 +26,23 @@ const seen = (s: CanvasSnapshot) => chipsOf(s).map((c) => `${c.group}: ${c.value
 
 test('every number, in the order limits, agents, what is active, tokens, Orca\'s statistics', () => {
   assert.deepEqual(seen(snap()), [
-    'limits: 2 d 20 h until the reset',
-    'limits: in ~18 h runs out at this pace',
+    'limits: 2 d 20 h to reset',
+    'limits: in ~18 h runs out',
     'limits: 12% Claude \u00b7 5h',
     'limits: 20% Codex \u00b7 Week',
-    'agents: 3 finished since 09:12',
+    'agents: 3 finished',
     'agents: 0 stuck',
-    'agents: 1 subagent working',
+    'agents: 1 subagent',
     'active: 1 live project',
-    'active: 1 live worktree',
+    'active: 1 worktree',
     'active: 2 agents',
     'tokens: 1.0B acme 1, 50%',
     'orca: 59,756 agents started',
-    'orca: 8,489 h agents worked',
+    'orca: 8,489 h worked',
     'orca: 80 PRs created',
     'orca: 25.7B total tokens',
     'orca: 30 active days',
     'orca: 99% cache share',
-    'orca: Sep 23, 2026 tracking since',
   ])
 })
 
@@ -56,7 +55,7 @@ test('a number with no data has no chip and is never a 0', () => {
 
 test('one account with one window: its reset only, and the window itself stays in the bar above', () => {
   const s = snap({ accounts: { list: [account('k', 'Claude', [{ label: 'Week', used: 86, resetsAt: Date.now() + 5 * H + 60_000 }])], forecast: null, error: null } })
-  assert.deepEqual(seen(s).filter((x) => x.startsWith('limits')), ['limits: 5 h until the reset'])
+  assert.deepEqual(seen(s).filter((x) => x.startsWith('limits')), ['limits: 5 h to reset'])
 })
 
 test('only Orca\'s own count is called total tokens; the plugin\'s stays in the Tokens pane, which says what it counts', () => {
@@ -77,4 +76,12 @@ test('a label is text, never markup', () => {
   const evil = '<img src=x onerror=alert(1)>'
   const s = snap({ cost: { ...cost([5]), workspaces: [{ ...cost([5]).workspaces[0], label: evil }] }, accounts: { list: [account('k', evil, [{ label: evil, used: 9, resetsAt: Date.now() + 5 * H }, { label: evil, used: 5, resetsAt: null }])], forecast: null, error: null } })
   assert.ok(!stripHtml(chipsOf(s)).includes('<img src=x'))
+})
+
+test('what left the bar for want of room is in the tooltips: since when the plugin and Orca count', () => {
+  const title = (label: string) => chipsOf(snap()).find((c) => c.label === label)!.title
+  assert.match(title('finished'), /since the plugin started at 09:12/)
+  for (const l of ['agents started', 'worked', 'PRs created']) assert.match(title(l), /Counted since Sep 23, 2026/, l)
+  assert.match(title('runs out'), /at the pace of the last hour/)
+  assert.match(title('subagent'), /at work now/)
 })

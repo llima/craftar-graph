@@ -53,7 +53,7 @@ button { font: inherit; color: inherit; }
 .ibtn svg { width: 16px; height: 16px; }
 
 /* stage */
-.mstrip { box-sizing: border-box; max-width: 100vw; display: flex; align-items: center; gap: 6px; padding: 6px 16px 6px 24px; border-bottom: 1px solid var(--sg-border); background: var(--sg-bg); flex-wrap: wrap; max-height: min(124px, 28vh); overflow-y: auto; position: relative; z-index: 19; scrollbar-width: thin; }
+.mstrip { box-sizing: border-box; max-width: 100vw; display: flex; align-items: center; gap: 6px 4px; padding: 6px 16px 6px 24px; border-bottom: 1px solid var(--sg-border); background: var(--sg-bg); flex-wrap: wrap; max-height: min(124px, 28vh); overflow-y: auto; position: relative; z-index: 19; scrollbar-width: thin; }
 /* In a low window one row, so the drawer below keeps its button on screen. */
 @media (max-height: 599px) { .mstrip { max-height: 45px; } }
 .met { display: flex; align-items: center; gap: 7px; padding: 4px 12px 4px 5px; border: 1px solid var(--sg-border); border-radius: 9px; white-space: nowrap; flex: none; max-width: 100%; }
@@ -61,7 +61,7 @@ button { font: inherit; color: inherit; }
 .met .mic { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: rgba(255,255,255,.06); color: var(--sg-muted-fg); }
 .met .mic svg { width: 14px; height: 14px; }
 .met b { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.met span:last-child { font-size: 12px; color: var(--sg-muted-fg); min-width: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.met span:last-child { font-size: 12px; color: var(--sg-muted-fg); min-width: 0; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
 .met.na { border-style: dashed; }
 .chat { position: fixed; right: 0; bottom: 0; width: 440px; z-index: 30; background: var(--sg-bg); border-left: 1px solid var(--sg-border); box-shadow: -18px 0 40px rgba(0,0,0,.35); display: flex; flex-direction: column; transform: translateX(105%); transition: transform .18s ease; }
 .chat.show { transform: none; }
