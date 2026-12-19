@@ -20,6 +20,8 @@ export const DRAWER_CSS: string = `
 /* The question form: as wide as the drawer, its own scroll, with room for an option in a low window too; its button stands in a row like the reply box's (.crow). */
 .chat .ask { flex: 0 1 auto; min-height: 176px; max-height: 70%; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--sg-attn); padding: 12px ${SIDE}px ${BOTTOM}px; }
 .chat .ask .crow { flex: none; }
+/* With the question's text only, the reply box below needs the room. */
+.chat .ask:not(:has(.askq)), .chat .ask:not(:has(.askq)) .crow { min-height: 0; }
 .chat .ask .askb { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
 .chat .sendq, .chat .sendq:hover { background: var(--sg-fg); color: var(--sg-bg); border-color: var(--sg-fg); font-weight: 600; }
 .chat .sendq:disabled { opacity: .45; cursor: default; }
