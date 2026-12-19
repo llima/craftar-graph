@@ -102,5 +102,6 @@ test('one message holds each question with its answer, and asks the agent to go 
   assert.match(text, /Question: Which acme colour should the shop use\?\nMy answer: Green \(Recommended\)\nI add: the pale one\n\nQuestion: Which acme sizes should we stock\?\nMy answer: Small\n/)
   assert.match(text, /go on with this answer/)
   assert.match(text, /AskUserQuestion again/)
+  assert.equal(answerText(read(ONE)!.questions, [{ picks: [0], text: '' }], false), 'Question: Which acme colour should the shop use?\nMy answer: Red')
   assert.match(answerText(read(MANY)!.questions, [{ picks: [0, 2], text: '' }]), /My answer: Small; Large\n\n/)
 })

@@ -112,8 +112,8 @@ export function answersFor(questions: readonly Asked[], x: unknown): Answer[] | 
 
 export const answered = (a: Answer): boolean => a.picks.length > 0 || a.text.trim() !== ''
 
-/** The one message that carries every question and its answer. What has no answer is left out. */
-export function answerText(questions: readonly Asked[], answers: readonly Answer[]): string {
+/** The one message that carries every question and its answer. What has no answer is left out, and so are the plugin's own lines when this answer did not close the question. */
+export function answerText(questions: readonly Asked[], answers: readonly Answer[], closedHere = true): string {
   const parts = questions.flatMap((q, i) => {
     const a = answers[i]
     if (!a || !answered(a)) return []
@@ -121,5 +121,6 @@ export function answerText(questions: readonly Asked[], answers: readonly Answer
     const text = a.text.trim()
     return [`Question: ${q.question || q.header}\nMy answer: ${labels && text ? `${labels}\nI add: ${text}` : labels || text}`]
   })
+  if (!closedHere) return parts.join('\n\n')
   return ['I answered your question outside the terminal, so it was closed there. I did not decline it.', ...parts, 'Please go on with this answer. When you need another decision from me, ask with AskUserQuestion again: I see those questions and answer them this way.'].join('\n\n')
 }

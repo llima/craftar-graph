@@ -25,7 +25,7 @@ export type DrawerState = {
   /** The open question has no form here: only its text is shown. */
   noForm?: boolean
   /** This drawer closed the question its card may still name until the next read. */
-  closedHere?: boolean
+  closedAsk?: string
 }
 
 type Deps = {
@@ -113,14 +113,24 @@ export function createDrawerController(deps: Deps): {
 
   // The question this drawer answered or closed: a snapshot read before that still names it
   let doneKey: string | null = null
+  // Reads of the form can come back out of order: one older than the last seen says nothing
+  let asking = 0
+  let seen = 0
 
-  /** The form goes; what the person had answered moves to the reply box, as the message it would have been. */
-  function dropQuestion(s: DrawerState, keep: boolean): void {
-    const q = s.question
+  /** The form goes; what the person had answered moves to the reply box. */
+  function dropQuestion(s: DrawerState, text: string): void {
     s.question = null
-    if (!q || !keep || !q.answers.some(answered)) return
-    const text = answerText(q.questions, q.answers)
     s.text = s.text.trim() === '' ? text : `${text}\n\n${s.text}`
+  }
+
+  /** The question on the form is no longer the one that is open. */
+  function letGo(): void {
+    const q = state.question
+    state.question = null
+    if (!q || !q.answers.some(answered)) return
+    dropQuestion(state, answerText(q.questions, q.answers, false))
+    if (q.unsure) state.unconfirmed = true
+    if (!state.moved) state.error = t(q.unsure ? 'cg.ask.notConfirmed' : 'cg.ask.dropped')
   }
 
   /** Follows the card's open question: its form is read while it is open, and goes when it is not. */
@@ -128,32 +138,37 @@ export function createDrawerController(deps: Deps): {
     const card = state.card
     if (!card || state.inFlight) return
     if (!card.asks || state.moved) {
-      if (state.question?.answers.some(answered) && !state.moved) state.error = t('cg.ask.dropped')
-      dropQuestion(state, true)
-      state.closedHere = false
+      letGo()
+      state.closedAsk = undefined
       state.noForm = false
       return
+    }
+    const asks = card.asks
+    if (state.question && state.question.asks !== asks) {
+      letGo()
+      state.noForm = false
     }
     if (card.engine !== 'claude' || !drawerActions(card).send) {
       state.noForm = true
       return
     }
     const readFrom = state
+    const mine = ++asking
     request('graph.question.read', { id: card.id, shown: card.handle, shownSession: card.session ?? null })
       .then((r) => {
         const form = (r as { form?: { key: string; questions: Asked[] } | null } | null)?.form
-        if (state !== readFrom || state.inFlight || state.moved || !state.card?.asks) return
+        if (state !== readFrom || state.inFlight || state.moved || state.card?.asks !== asks || mine < seen) return
+        seen = mine
         // A screen caught half drawn takes no form down: the answer is checked against the terminal again before it goes
         if (!form && !state.question && !state.noForm) {
           state.noForm = true
           emit()
         }
         if (!form || form.key === doneKey || form.key === state.question?.key) return
-        if (state.question?.answers.some(answered)) state.error = t('cg.ask.dropped')
-        dropQuestion(state, true)
-        state.closedHere = false
+        letGo()
+        state.closedAsk = undefined
         state.noForm = false
-        state.question = { key: form.key, questions: form.questions, answers: form.questions.map(() => ({ picks: [], text: '' })) }
+        state.question = { key: form.key, asks, questions: form.questions, answers: form.questions.map(() => ({ picks: [], text: '' })) }
         emit()
       })
       .catch(() => { /* the drawer keeps showing the question's text */ })
@@ -357,7 +372,8 @@ export function createDrawerController(deps: Deps): {
     pick(i: number, option: number): void {
       change(i, (a, q) => {
         const on = a.picks.includes(option)
-        return { ...a, picks: q.multi ? (on ? a.picks.filter((p) => p !== option) : [...a.picks, option]) : [option] }
+        // Picked again, an option is let go, in a single choice too
+        return { ...a, picks: on ? a.picks.filter((p) => p !== option) : q.multi ? [...a.picks, option] : [option] }
       })
     },
 
@@ -374,30 +390,30 @@ export function createDrawerController(deps: Deps): {
       from.inFlight = true
       emit()
       const closed = (): void => {
-        from.closedHere = true
+        from.closedAsk = q.asks
         if (state === from) doneKey = q.key
-        dropQuestion(from, true)
       }
       request('graph.question.answer', { id: card.id, shown: card.handle, shownSession: card.session ?? null, key: q.key, answers: q.answers })
         .then((r) => {
           const res = r as { ok: boolean; message?: string; closed?: boolean; unconfirmed?: boolean }
           if (res.ok) {
-            if (state === from) doneKey = q.key
-            from.closedHere = true
+            closed()
+            from.question = null
             from.sent.push({ text: maskSecrets(answerText(q.questions, q.answers)), at: Date.now() })
-            dropQuestion(from, false)
             if (!from.unconfirmed) from.error = null
             return
           }
-          if (res.closed) closed()
+          if (res.closed) {
+            closed()
+            dropQuestion(from, answerText(q.questions, q.answers))
+          }
           if (res.unconfirmed) from.unconfirmed = true
           from.error = res.message ?? t('cg.chat.notConfirmed')
         })
         .catch(() => {
-          // Nothing says how far it came
-          closed()
-          from.unconfirmed = true
-          from.error = t('cg.ask.notConfirmed')
+          // Nothing says how far it came. The form stays while the question does: a second Send answer looks at the terminal first
+          from.question = { ...q, unsure: true }
+          from.error = t('cg.ask.unknown')
         })
         .finally(() => {
           from.inFlight = false

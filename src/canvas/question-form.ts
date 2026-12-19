@@ -2,7 +2,8 @@
 
 import { answered, type Answer, type Asked } from '../question'
 
-export type ShownQuestion = { key: string; questions: Asked[]; answers: Answer[] }
+/** `asks` is the card's text of it; `unsure` after a Send answer whose end is not known. */
+export type ShownQuestion = { key: string; asks: string; questions: Asked[]; answers: Answer[]; unsure?: boolean }
 type On = { pick(question: number, option: number): void; write(question: number, text: string): void; send(): void }
 
 export function createQuestionForm(on: On): { el: HTMLElement; render(s: { question: ShownQuestion | null; asks: string | null; noForm: boolean; held: boolean; openInOrca: boolean }): void } {
@@ -25,7 +26,7 @@ export function createQuestionForm(on: On): { el: HTMLElement; render(s: { quest
   el.appendChild(row)
 
   let drawn = ''
-  let boxes: { input: HTMLInputElement; question: number; option: number }[] = []
+  let boxes: { input: HTMLInputElement; question: number; option: number; picked: boolean }[] = []
   let texts: HTMLTextAreaElement[] = []
 
   function draw(q: ShownQuestion): void {
@@ -40,14 +41,24 @@ export function createQuestionForm(on: On): { el: HTMLElement; render(s: { quest
         const input = document.createElement('input')
         input.type = asked.multi ? 'checkbox' : 'radio'
         input.name = `cg-ask-${i}`
-        input.addEventListener('change', () => on.pick(i, k))
+        const box = { input, question: i, option: k, picked: false }
+        input.addEventListener('change', () => { if (input.checked !== box.picked) on.pick(i, k) })
+        // A radio button alone cannot be let go: a second click or Space on it does
+        if (!asked.multi) {
+          input.addEventListener('click', () => { if (box.picked) on.pick(i, k) })
+          input.addEventListener('keyup', (e) => {
+            if (e.key !== ' ' || !box.picked) return
+            e.preventDefault()
+            on.pick(i, k)
+          })
+        }
         const words = make('span', '')
         words.appendChild(make('b', '', o.label))
         if (o.description) words.appendChild(make('small', '', o.description))
         line.appendChild(input)
         line.appendChild(words)
         part.appendChild(line)
-        boxes.push({ input, question: i, option: k })
+        boxes.push(box)
       }
       if (asked.options.length === 0) part.appendChild(make('small', 'askn', 'The terminal shows the options of one question at a time, so this one takes your own words.'))
       const text = document.createElement('textarea')
@@ -76,10 +87,10 @@ export function createQuestionForm(on: On): { el: HTMLElement; render(s: { quest
         }
       }
       hint.textContent = question
-        ? 'Send answer presses Esc in the terminal, which closes the question there, then sends your answer as a message.'
+        ? 'Send answer presses Esc in the terminal, which closes the question there, then sends your answer as a message that also asks the agent to go on.'
         : !noForm ? 'Reading the question from the terminal.' : `This question can only be answered in its terminal.${openInOrca ? ' Open in Orca, above, shows it.' : ''}`
       if (!question) return
-      for (const b of boxes) b.input.checked = question.answers[b.question].picks.includes(b.option)
+      for (const b of boxes) b.input.checked = b.picked = question.answers[b.question].picks.includes(b.option)
       for (const [i, text] of texts.entries()) if (text.value !== question.answers[i].text) text.value = question.answers[i].text
       sendBtn.disabled = held || !question.answers.every(answered)
     },

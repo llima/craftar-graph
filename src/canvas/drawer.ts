@@ -252,7 +252,7 @@ export function createDrawer(
       const can = shownActions({ card: state.card, moved: state.moved, unconfirmed: state.unconfirmed, question: state.question })
       openInOrcaBtn.style.display = can.openInOrca ? '' : 'none'
       compose.style.display = can.send ? '' : 'none'
-      form.render({ question: state.question ?? null, asks: state.moved || state.closedHere ? null : state.card.asks ?? null, noForm: state.noForm === true, held: state.inFlight || state.moved === true, openInOrca: can.openInOrca })
+      form.render({ question: state.question ?? null, asks: state.moved || state.closedAsk === state.card.asks ? null : state.card.asks ?? null, noForm: state.noForm === true, held: state.inFlight || state.moved === true, openInOrca: can.openInOrca })
       againBtn.style.display = can.sendAgain ? '' : 'none'
       textarea.placeholder = info.placeholder
       hint.textContent = info.hint

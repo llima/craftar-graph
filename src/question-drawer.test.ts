@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { worktree } from '../test-support/fixtures/acme'
+import { ONE as ONE_OPEN } from '../test-support/fixtures/question'
 import type { ChatCard } from './chat'
+import { buildTree } from './model'
 import { createDrawer, type DrawerCard } from './canvas/drawer'
 import { createDrawerController, type DrawerState } from './canvas/drawer-controller'
 import { answerText, type Asked } from './question'
@@ -49,7 +52,7 @@ test('choosing sends nothing; one Send answer sends the choice, once', async () 
   d.c.sync(card())
   await tick()
   assert.equal(d.state().question, null)
-  assert.equal(d.state().closedHere, true)
+  assert.equal(d.state().closedAsk, card().asks)
   assert.deepEqual([d.state().text, d.state().error], ['', null])
 })
 
@@ -82,16 +85,14 @@ test('once the question is closed, an answer that did not go waits in the reply 
   d.c.sendAnswer()
   await tick()
   assert.deepEqual([d.state().question, d.state().text, d.state().error, d.state().unconfirmed ?? false], [null, `${want}\n\nmy draft`, 'Closed.', false])
-  for (const reply of [() => ({ ok: false, message: 'Maybe.', closed: true, unconfirmed: true }), () => { throw new Error('gone') }]) {
-    const u = await drawer(ONE, reply)
-    u.c.pick(0, 1)
-    u.c.sendAnswer()
-    await tick()
-    assert.deepEqual([u.state().text, u.state().unconfirmed], [want, true])
-    u.c.send()
-    await tick()
-    assert.equal(u.of('graph.chat.send').length, 0, 'only Send again sends it')
-  }
+  const u = await drawer(ONE, () => ({ ok: false, message: 'Maybe.', closed: true, unconfirmed: true }))
+  u.c.pick(0, 1)
+  u.c.sendAnswer()
+  await tick()
+  assert.deepEqual([u.state().text, u.state().unconfirmed], [want, true])
+  u.c.send()
+  await tick()
+  assert.equal(u.of('graph.chat.send').length, 0, 'only Send again sends it')
 })
 
 test('a question answered elsewhere takes its form away, and what was chosen stays readable', async () => {
@@ -100,7 +101,8 @@ test('a question answered elsewhere takes its form away, and what was chosen sta
   d.c.sync(card({ asks: undefined, state: 'working' }))
   assert.equal(d.state().question, null)
   assert.match(d.state().text, /My answer: Green/)
-  assert.match(d.state().error ?? '', /no longer open. Nothing was sent/)
+  assert.match(d.state().error ?? '', /no longer open. Your answer was not sent/)
+  assert.ok(!d.state().text.includes('I answered your question'), 'this answer closed nothing')
   const untouched = await drawer(ONE)
   untouched.c.sync(card({ asks: undefined, state: 'working' }))
   assert.deepEqual([untouched.state().text, untouched.state().error], ['', null])
@@ -119,6 +121,89 @@ test('another question brings another form; a screen caught half drawn changes n
   await tick()
   assert.deepEqual([d.state().question?.key, d.state().question?.answers[0].picks], ['k2', []])
   assert.match(d.state().text, /My answer: Green/)
+})
+
+test('the next question shows, read or not, right after an answer and over an older form', async () => {
+  const next = card({ asks: 'Which acme door? (Left · Right)' })
+  for (const answerFirst of [true, false]) {
+    let form: Form = ONE
+    const d = await drawer(() => form)
+    d.c.pick(0, 1)
+    if (answerFirst) d.c.sendAnswer()
+    await tick()
+    form = null
+    d.c.sync(next)
+    await tick()
+    assert.deepEqual([d.state().question, d.state().noForm], [null, true])
+    assert.notEqual(d.state().closedAsk, next.asks, 'its text is not hidden')
+    assert.equal(/My answer: Green/.test(d.state().text), !answerFirst)
+  }
+})
+
+test('a Send answer whose end is not known claims nothing, and holds the answer once the question is gone', async () => {
+  let fails = true
+  const d = await drawer(ONE, () => { if (fails) throw new Error('gone'); return { ok: true } })
+  d.c.pick(0, 1)
+  d.c.sendAnswer()
+  await tick()
+  assert.match(d.state().error ?? '', /nothing says whether/)
+  assert.deepEqual([d.state().question?.answers[0].picks, d.state().closedAsk, d.state().text], [[1], undefined, ''])
+  d.c.sync(card({ asks: undefined, state: 'working' }))
+  assert.match(d.state().error ?? '', /may have arrived/)
+  assert.equal(d.state().unconfirmed, true)
+  d.c.send()
+  assert.equal(d.of('graph.chat.send').length, 0)
+  fails = false
+  const again = await drawer(ONE, () => { if (!fails) { fails = true; throw new Error('gone') } return { ok: true } })
+  again.c.pick(0, 1)
+  again.c.sendAnswer()
+  await tick()
+  again.c.sendAnswer()
+  await tick()
+  assert.deepEqual([again.of('graph.question.answer').length, again.state().question, again.state().error, again.state().sent.length], [2, null, null, 1])
+})
+
+test('an Esc that may have arrived is not called nothing once the question is gone', async () => {
+  const d = await drawer(ONE, () => ({ ok: false, message: 'The Esc may have arrived.' }))
+  d.c.pick(0, 1)
+  d.c.sendAnswer()
+  await tick()
+  d.c.sync(card({ asks: undefined, state: 'working' }))
+  assert.ok(!/Nothing was sent/.test(d.state().error ?? ''))
+})
+
+test('late replies: an older read, another drawer, and an answer on its way change nothing', async () => {
+  const waiting: ((x: unknown) => void)[] = []
+  let state: DrawerState | null = null
+  const c = createDrawerController({
+    request: (name) => (name === 'graph.chat.read' ? Promise.resolve({ ok: true, at: 1, messages: [] }) : new Promise((r) => { waiting.push(r) })),
+    render: (s) => { state = s },
+  })
+  const now = () => state as DrawerState | null
+  const two = { key: 'k2', questions: [SIZES] }
+  c.open(card())
+  c.sync(card())
+  waiting[1]({ ok: true, form: two })
+  await tick()
+  waiting[0]({ ok: true, form: ONE })
+  await tick()
+  assert.equal(now()?.question?.key, 'k2', 'the older read came last')
+  c.close()
+  c.open(card())
+  c.close()
+  c.open(card({ id: 'tB:l', handle: 'term_b' }))
+  waiting[2]({ ok: true, form: ONE })
+  await tick()
+  assert.equal(now()?.question ?? null, null, 'read for the drawer that was open before')
+  waiting[3]({ ok: true, form: ONE })
+  await tick()
+  c.pick(0, 1)
+  c.sendAnswer()
+  c.pick(0, 0)
+  c.write(0, 'late')
+  c.sync(card({ id: 'tB:l', handle: 'term_b', asks: undefined }))
+  assert.deepEqual(now()?.question?.answers, [{ picks: [1], text: '' }], 'nothing moves while it is on its way')
+  assert.equal(waiting.length, 5)
 })
 
 test('no form: another engine, a chat, a moved session and a screen not understood show the text only', async () => {
@@ -174,17 +259,38 @@ test('the drawer draws the form as text, one button sends it, and the reply box 
     assert.equal(root.one('compose').style.display, 'none')
     const radios = ask.all((e) => e.type === 'radio'), texts = ask.all((e) => e.tag === 'textarea')
     assert.deepEqual([radios.length, texts.length, button.disabled], [2, 2, true])
+    radios[1].checked = true
+    radios[1].on.click({})
     radios[1].on.change({})
     texts[1].value = 'Small'
     texts[1].on.input({})
     assert.deepEqual([radios.map((r) => r.checked), button.disabled], [[false, true], false])
     assert.equal(ask.all((e) => e.type === 'radio')[1], radios[1], 'not drawn again: the focus stays')
     assert.equal(sent.length, 0)
+    // A second click lets a single choice go; the change event the browser adds then does not bring it back
+    radios[1].on.click({})
+    radios[1].on.change({})
+    assert.deepEqual([radios.map((r) => r.checked), button.disabled], [[false, false], true])
+    let kept = true
+    radios[1].checked = true
+    radios[1].on.change({})
+    radios[1].on.keyup({ key: 'Tab', preventDefault: () => { kept = false } })
+    assert.deepEqual([radios[1].checked, kept], [true, true])
+    radios[1].on.keyup({ key: ' ', preventDefault: () => { kept = false } })
+    assert.deepEqual([radios[1].checked, kept], [false, false])
+    radios[0].checked = true
+    radios[0].on.click({})
+    radios[0].on.change({})
+    assert.deepEqual([radios.map((r) => r.checked), button.disabled], [[true, false], false])
     button.on.click({})
     await tick()
     assert.equal(sent.length, 1)
     assert.deepEqual([ask.style.display, root.one('compose').style.display], ['none', ''])
     form = null
+    const next = { ...ONE_OPEN.agent, orcaSessionId: 's1', programStatus: { state: 'blocked', kind: 'question', message: 'answer: Which acme door? (Left · Right)', observedAt: 9000 } }
+    d.update({ tree: buildTree({ worktrees: [worktree({ agents: [next] })], terminals: [], dispatches: [], runs: [] }) } as never)
+    await tick()
+    assert.deepEqual([ask.style.display, /Which acme door\?/.test(ask.textContent)], ['', true], 'the next question is not hidden')
     d.open(card() as DrawerCard)
     await tick()
     assert.match(ask.textContent, /Which acme colour\? \(Red · Green\).*only be answered in its terminal. Open in Orca/)
