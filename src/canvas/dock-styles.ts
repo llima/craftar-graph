@@ -23,9 +23,9 @@ export const DOCK_CSS: string = `
 .nlines .ln { width: 100%; margin-top: 0 !important; }
 .nlines .ln.run:last-child b { color: var(--sg-muted-fg); animation: none; }
 .nlines .ln.run:first-child b { color: var(--sg-fg); animation: breathe 1.6s ease-in-out infinite; }
-/* A feed card's project and branch give way before its time does. */
+/* A feed card's project and branch give way first, then who asks, never its time. */
 .c-top .c-type, .c-top .c-at { flex: none; }
-.c-top .c-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.c-top .c-where { flex-shrink: 1000; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* The No activity row: a name too long for it ends in an ellipsis inside its chip, and +N says what did not fit. */
 .idlec { min-width: 0; }
 .idlec b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
