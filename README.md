@@ -74,7 +74,9 @@ The actions it can take:
 
 **The Canvas of 0.2.0 to 0.4.2 drew nothing in Orca: its tab was blank.** Orca only imports an editor's entry, and the Canvas's entry exported a function that nothing called. The browser those versions were checked in called it by itself, which hid the fault. The panel was not affected. 0.4.3 starts the Canvas when its entry is imported, and fits it to the tab only once the tab has a size; it was seen drawn in the owner's Orca on 2026-12-19, its Canvas view only: Feed, Tasks, the dock and the drawer ran only in a headless browser that loads the entry as Orca does, with made-up `acme` data.
 
-0.4.4 fixes what real data showed in that view: a long project name ran out of its frame, a branch showed as `refs/heads/main`, one of a thing was counted as "1 worktrees", the top console line of a card could be cut in half, and a card or its drawer could show the tag a program puts around pasted text. It ran only in that browser, with `acme` data of the same shape, and was not yet seen in Orca.
+0.4.4 fixes what real data showed in that view: a long project name ran out of its frame, a branch showed as `refs/heads/main`, one of a thing was counted as "1 worktrees", the top console line of a card could be cut in half, and a card or its drawer could show the tag a program puts around pasted text. It ran only in that browser, with `acme` data of the same shape, until its Canvas view was seen in the owner's Orca on 2026-12-19, by the coordinator of its work and by the owner, who opened a terminal agent's drawer there.
+
+0.5.0 gives each subagent a small card of its own, marks every state as Orca's sidebar does, shows a new state as soon as the worker has read it, and downloads the favicon of every project on the Canvas. It ran only in a headless browser with made-up `acme` data, and was not yet seen in Orca.
 
 Measured for 0.3.0 on 2026-12-18, on a build of its code before the Send again button, without its shortcut: in a real Orca, the worker's send of a two-line text to a throwaway Claude terminal arrived as one message with both lines, submitted once. Orca's own help for `terminal send` points to `orchestration send` for messaging another agent; the drawer uses `terminal send --enter` because it types what a person wrote into the terminal they opened. The drawer itself (Shift+Enter, Send, Enter, the Not confirmed line, the hold and Send again) ran only in a headless browser with made-up `acme` data, never inside Orca. Only Claude was measured.
 
@@ -84,7 +86,7 @@ Measured on a live Orca (2026-12-18): a worker of a local `orchestration dispatc
 
 ## Canvas
 
-Open the Canvas from Orca's `+` menu or the command palette ("Craftar Graph Canvas"). The plugin writes no file: the untitled tab is Orca's (whether Orca keeps an untitled file on disk was not measured).
+Open the Canvas from Orca's `+` menu or the command palette ("Craftar Graph Canvas"). The plugin writes no file: the untitled tab is Orca's and Orca does leave an empty `untitled.cgcanvas` on disk for it, at the root of the open workspace (seen on 2026-12-19, Orca 1.4.314), which git lists as untracked. You can delete that file once its tab is closed.
 
 The header numbers show working and waiting agent counts, tokens today, the busiest account window (when it runs out at this pace and when it resets), total tokens, and the estimated cost when a price is set. The console lines on each card come from `agent read`, masked and kept in memory only, read only while a Canvas is open, on a pass every 15 s, sooner while a session is still unread (1.5 s) and 200 ms after the Canvas asks (8 sessions a pass, 3 at once, not again within 25 s). The Canvas counts as open until 20 s after its last request; it asks every 5 s.
 
@@ -93,6 +95,10 @@ Tasks shows each agent's progress when it has a `progress N%` mark in its last m
 Clicking an agent's card opens its drawer: the header, the conversation the console already read (masked, kept in memory only, tool runs folded, with the time of that read), and, for a terminal agent, a box to reply. Send (or Enter) sends the typed text once to that agent's terminal; nothing is sent on open, close or refresh. A chat's drawer, a bot's chat card included, is read only for now and says so. Open in Orca focuses a terminal agent's terminal. A bot's terminal card sends the same way, with no Open in Orca; a bot listed with no session has no drawer. A terminal Orca does not see as an agent offers only Open in Orca (a bot's card on such a terminal offers neither, and says why). When the card's agent moves to another session, the drawer says so, reads and sends nothing more, and is opened again from the card.
 
 Every agent has one card, with a link to the agent that started it. A child agent is drawn below its parent, at any depth, also in the Bots region; an agent a coordinator dispatched stays in its own worktree, and a worktree's first coordinator stays on top. A worktree with no live agent has no card: its project's No activity row lists it. A project with none at all shows only that row, at the right of the projects with agents, in as many columns as keep the first view largest; what its row has no room for is counted as "+N". Archived worktrees and a bot's own are left out, and the panel still lists only worktrees with a live agent. An engine with no mark of its own here gets a neutral one.
+
+Each subagent `worktree ps` lists has a small card below the agent that started it, with a line to it: its type, its task, its state and how long ago it started. It is not counted as an agent. It has no console and no conversation of its own, so a click on it opens its parent's drawer.
+
+Each state has one mark, the same on the cards, the worktree headers, Feed, Tasks, Groups and the drawer: a yellow ring that turns is working, a green check is finished, an orange bubble needs you, and a still, dashed ring waits for its workers. With reduced motion set on your system the ring stands still. Orca tells the worker when an agent's state changes; while the Canvas is open the worker reads again half a second after the last such event, two seconds after the first at most, and the Canvas draws that at once. What Orca sends no event for shows at the next read (`refreshSeconds`).
 
 The header's five buttons open a dock at the left, read only; the same button, its X or Esc closes it:
 
@@ -112,7 +118,7 @@ Canvas reads while open, `repo list` and `bot list` at most once each per `refre
 
 ### Network
 
-The only network request the plugin makes is the worker's download of the favicon Orca stored (the `repoIcon.source` is `favicon`) for each project with a live agent, once per URL while the worker runs (a failure is not retried until Orca restarts the plugin), https only, no cookie or extra header, at most one redirect to https, 5 s timeout, 64 KB limit, images only, kept in memory. It tells that service each such project's domain and this machine's address.
+The only network request the plugin makes is the worker's download of the favicon Orca stored (the `repoIcon.source` is `favicon`) for every project the Canvas shows, also one with no live agent, only while a Canvas is open and once per URL while the worker runs (a failed download is tried once more, five minutes later or after, and never again until Orca restarts the plugin), https only, no cookie or extra header, at most one redirect to https, 5 s timeout, 64 KB limit, images only, kept in memory. It tells that service the domain of each such project, idle ones included, and this machine's address.
 
 ## Log
 
