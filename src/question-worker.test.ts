@@ -52,6 +52,17 @@ test('the form comes from the one terminal\'s screen, and the answer goes as an 
   await w.deactivate()
 })
 
+test('an answer and a typed message never go at the same time', async () => {
+  const w = await ready()
+  const { form } = (await w.request('graph.question.read', AT)) as Read
+  calls.length = 0
+  const answer = w.request('graph.question.answer', { ...AT, key: form!.key, answers: [{ picks: [2], text: '' }] })
+  const typed = (await w.request('graph.chat.send', { ...AT, text: 'acme' })) as { ok: boolean }
+  assert.deepEqual([((await answer) as { ok: boolean }).ok, typed.ok], [true, false])
+  assert.equal(calls.filter((c) => c[1] === 'send').length, 2)
+  await w.deactivate()
+})
+
 test('a drawer opened on something else reads no screen and sends nothing', async () => {
   const w = await ready()
   for (const at of [null, { id: '' }, { ...AT, id: 'tZ:l' }, { ...AT, shown: 'term_z' }, { ...AT, shownSession: 'sz' }, { id: 'tA:l' }]) {

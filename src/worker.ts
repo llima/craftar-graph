@@ -6,7 +6,8 @@
 // portions of the Software. Full text in LICENSE.
 
 // Craftar Graph worker: builds a snapshot of the tree by reading from Orca and serves it to the side panel.
-// It writes nothing but the text the person sends from a Canvas drawer (graph.chat.send), and
+// It writes nothing but what the person sends from a Canvas drawer, the text they typed (graph.chat.send) or the answer
+// to a question (graph.question.answer: one Esc, then one message), and
 // runs `terminal switch` on a click. Ported from Swarm Graph, cut to what Craftar Graph needs.
 
 import type { OrcaWorkerApi, Disposable } from 'orca/worker'
