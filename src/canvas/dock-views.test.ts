@@ -78,7 +78,7 @@ test('Groups: Bots and each frame of the Canvas, with its agents and who needs y
   safe(groupsHtml([{ id: EVIL, name: EVIL, agents: 1, needs: [EVIL], icon: null }]))
 })
 
-test('Groups counts the cards a frame draws, also a worker row wider than its tile', () => {
+test('Groups counts the cards a frame draws, also in a coordinator\'s wide worker row', () => {
   const kids = [0, 1, 2, 3].map((i) => agent({ paneKey: `k${i}:l`, address: `term_k${i}`, parentPaneKey: 'c0:l', displayName: `WORKER ${i}`, state: i === 3 ? 'waiting' : 'working' }))
   const coord = agent({ paneKey: 'c0:l', address: 'term_c0', displayName: 'COORD' })
   const tree = buildTree({ terminals: [], dispatches: [], runs: [], worktrees: [worktree({ worktreeId: 'c', repo: 'acme-shop', agents: [coord, ...kids] }), raw('z', 'acme-zed', [{}])] })

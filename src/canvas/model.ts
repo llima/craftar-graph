@@ -29,7 +29,7 @@ export type Look = 'working' | 'needs' | 'waits' | 'done'
 
 export type CanvasNode = {
   card: CanvasCard
-  frame?: string // the id of the Bots or project region it is drawn for; a wide worker row can reach past that region
+  frame?: string // the id of the Bots or project region it is drawn in
   size: 'agent' | 'worker' | 'bot'
   look: Look
   what: string | null
@@ -171,7 +171,6 @@ type TileInfo = {
   coordWorkers: Branch[] // what the coordinator started itself
   columns: { agent: TreeAgent; workers: Branch[] }[]
   need: boolean // one of them waits for the person
-  first: boolean // one whose own worktree this is waits: the tiles' order
   mostRecentUpdatedAt: number
 }
 
@@ -298,7 +297,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       })
       under.push(...started.filter((b) => !under.includes(b)))
       // A row wider than its card moves the two of them right, only as far as the region's edge or the last row asks
-      bx = Math.max(bx, rowLeft + (rowOf(under) - SZ.bot[0]) / 2)
+      if (under.length > 0) bx = Math.max(bx, rowLeft + (rowOf(under) - SZ.bot[0]) / 2)
 
       nodes.push({
         frame: 'bots',
@@ -431,15 +430,14 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
         coordWorkers,
         columns,
         need: drawn.some((a) => lookOf(a) === 'needs'),
-        first: wtAgents.some((a) => lookOf(a) === 'needs'),
         mostRecentUpdatedAt,
       })
     }
 
     // Sort tiles: who needs you first (rank 0), then most recent activity first
     tiles.sort((a, b) => {
-      const ra = a.first ? 0 : 1
-      const rb = b.first ? 0 : 1
+      const ra = a.need ? 0 : 1
+      const rb = b.need ? 0 : 1
       if (ra !== rb) return ra - rb
       return b.mostRecentUpdatedAt - a.mostRecentUpdatedAt
     })

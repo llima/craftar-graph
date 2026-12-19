@@ -88,6 +88,20 @@ test('a coordinator\'s wide worker row widens its worktree instead of covering t
   check(t, layoutCanvas(t, {}))
 })
 
+test('the worktree where the waiting card is drawn comes first, also when the agent works in another one', () => {
+  const t = tree({ 'acme-shop': [wt('w1'), wt('w2'), wt('w3')] }, ag('a', { worktreeId: 'w1' }), kid('c', 'a', { worktreeId: 'w2', state: 'waiting', updatedAt: 9 }), ag('o', { worktreeId: 'w3', updatedAt: 5 }))
+  const l = layoutCanvas(t, {})
+  check(t, l)
+  assert.deepEqual(l.regions.filter((r) => r.kind === 'wt').map((r) => [r.id, r.need]), [['w1', true], ['w2', false], ['w3', false]])
+})
+
+test('a bot with nothing under it stays next to the one before, however wide that one\'s row is', () => {
+  const t = tree({ 'acme-desk': [wt('wd', 'Acme Desk'), wt('wn', 'Acme Night')] }, ag('b', { worktreeId: 'wd' }), ...[1, 2, 3, 4, 5, 6].map((i) => kid(`k${i}`, 'b', { worktreeId: 'wd' })), ag('n', { worktreeId: 'wn' }))
+  const l = layoutCanvas(t, {}), n = by(l)
+  check(t, l)
+  assert.equal(n.n.x, n.b.x + n.b.w + 24)
+})
+
 test('generated trees: the cards are the agents, once each, with their links and without overlaps', () => {
   let seed = 20261219
   const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n) }
