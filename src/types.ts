@@ -45,6 +45,7 @@ export type RawWorktree = {
   displayName?: string | null
   branch?: string | null
   isMainWorktree?: boolean
+  isArchived?: boolean
   path?: string | null
   bot?: string | null
   botHome?: boolean
@@ -131,6 +132,7 @@ export type TreeWorktree = {
   worktreeSelector: string | null // address.worktree from Orca: identity:wt2:local:<uuid> for git worktrees
   roots: string[]
   bot?: string | null // the bot name from the raw worktree, masked
+  idle?: boolean // no live agent: the Canvas folds it into its No activity row; the panel never gets it
 }
 
 export type TreeProject = {

@@ -524,6 +524,28 @@ export function buildTree(input: {
     }
   }
 
+  // Worktrees with no live agent, flagged: the Canvas's No activity row. An archived one and a bot's are left out.
+  const withAgents = new Set(agents.map((b) => b.worktreeId))
+  for (const raw of input.worktrees) {
+    if (!raw.worktreeId || withAgents.has(raw.worktreeId)) continue
+    if (raw.isArchived || raw.bot || raw.botHome) continue
+    const label = workspaceLabel(raw)
+    const projectName = masked(raw.repo) ?? (masked(label) ?? label)
+    const proj = projectMap.get(projectName) ?? { worktrees: new Map(), agents: [] }
+    projectMap.set(projectName, proj)
+    proj.worktrees.set(raw.worktreeId, {
+      id: raw.worktreeId,
+      label: masked(label) ?? label,
+      branch: masked(raw.branch),
+      path: raw.path ?? null,
+      isMain: raw.isMainWorktree ?? false,
+      worktreeSelector: raw.address?.worktree ?? null,
+      roots: [],
+      bot: null,
+      idle: true,
+    })
+  }
+
   // Find roots: agents with no parent that belong to this worktree
   for (const [, proj] of projectMap) {
     for (const [wtId, wt] of proj.worktrees) {
@@ -557,4 +579,12 @@ export function buildTree(input: {
   }
 
   return { projects, agents: agentsMap }
+}
+
+/** The tree without its idle worktrees, nor the projects left with none: what runs now, as the panel shows it. */
+export function liveTree(tree: Tree): Tree {
+  const projects = tree.projects
+    .map((p) => ({ ...p, worktrees: p.worktrees.filter((w) => !w.idle) }))
+    .filter((p) => p.worktrees.length > 0)
+  return { ...tree, projects }
 }
