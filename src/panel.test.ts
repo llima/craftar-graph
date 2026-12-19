@@ -4,8 +4,8 @@ import { El, withFrame } from '../test-support/frame-dom'
 import { buildTree } from './model'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 
-const tree = (name: string) => buildTree({
-  worktrees: [worktree({ agents: [agent({ paneKey: 'tA:l', address: 'term_a', taskTitle: name })] })],
+const tree = (name: string, state = 'working') => buildTree({
+  worktrees: [worktree({ agents: [agent({ paneKey: 'tA:l', address: 'term_a', taskTitle: name, state })] })],
   terminals: [terminal('term_a', 'tA', 'l')], dispatches: [], runs: [],
 })
 const settle = () => new Promise((r) => setImmediate(r))
@@ -21,9 +21,11 @@ test('the panel, as Orca loads it: what it asks, what a click does, and what a f
     asked.push([name, input])
     if (name === 'graph.canvas.open') return canvas
     if (name !== 'graph.snapshot') return { ok: true }
+    if (held) return held()
     if (snapshot instanceof Error) throw snapshot
     return JSON.parse(JSON.stringify(snapshot))
   }
+  let held: (() => Promise<unknown>) | null = null
   const last = () => asked.splice(0)
   await withFrame(request, async ({ head, byId, post }) => {
     await import('./panel')
@@ -34,10 +36,27 @@ test('the panel, as Orca loads it: what it asks, what a click does, and what a f
     await settle()
     assert.deepEqual(last(), [['graph.snapshot', { fresh: false, watching: true }]], 'and only then')
 
-    const list = byId('list'), say = byId('say'), open = byId('openCanvas')
-    const tabs = (globalThis as unknown as { document: { querySelectorAll(s: string): El[] } }).document.querySelectorAll('[data-tab]')
+    const list = byId('list'), say = byId('say'), fault = byId('fault'), open = byId('openCanvas')
+    const doc = (globalThis as unknown as { document: { activeElement: El | null; body: El; querySelectorAll(s: string): El[] } }).document
+    const tabs = doc.querySelectorAll('[data-tab]'), on = [true, false], pressed = ['', '']
+    tabs.forEach((b, i) => {
+      b.classList.toggle = ((_: string, to: boolean) => (on[i] = to)) as never
+      b.setAttribute = ((_: string, to: string) => { pressed[i] = to }) as never
+    })
+    // A browser's list goes back to its top, and loses the focus, when its markup is replaced.
+    let html = list.innerHTML
+    const focused: string[] = []
+    const focusable = (selector: string) => Object.assign(new El(), { focus: () => { focused.push(selector) } })
+    Object.defineProperty(list, 'innerHTML', { get: () => html, set: (x: string) => { html = x; list.scrollTop = 0; doc.activeElement = doc.body } })
+    list.contains = ((e: El) => e.dataset.agent !== undefined) as never
+    list.querySelector = ((selector: string) => (html.includes(selector.slice(1, -1)) ? focusable(selector) : null)) as never
+    list.scrollTop = 30
     tabs[1].onclick!()
     assert.match(list.innerHTML, /data-agent="tA:l" aria-pressed="false"/)
+    assert.deepEqual([on, pressed, list.scrollTop], [[false, true], ['false', 'true'], 0])
+    tabs[0].onclick!()
+    assert.equal(list.scrollTop, 30, 'each tab keeps its place')
+    tabs[1].onclick!()
     list.on.click(clickOn({ agent: 'tA:l' }))
     assert.match(list.innerHTML, /data-agent="tA:l" aria-pressed="true"/)
     assert.deepEqual(last(), [], 'a press on a row only chooses it')
@@ -48,6 +67,8 @@ test('the panel, as Orca loads it: what it asks, what a click does, and what a f
     list.on.click(clickOn({ group: 'working' }))
 
     list.scrollTop = 70
+    const row = () => Object.assign(new El(), { dataset: { agent: 'tA:l' } })
+    doc.activeElement = row()
     snapshot = { tree: tree('Paint acme'), at: 2, error: null, today: null }
     byId('readAgain').onclick!()
     await settle()
@@ -55,26 +76,66 @@ test('the panel, as Orca loads it: what it asks, what a click does, and what a f
     assert.match(list.innerHTML, /Paint acme/)
     assert.match(list.innerHTML, /aria-pressed="true"/, 'the chosen row stays')
     assert.equal(list.scrollTop, 70)
+    assert.deepEqual(focused.splice(0), ['[data-agent="tA:l"]'], 'the focused row stays focused')
+
+    doc.activeElement = row()
+    snapshot = { tree: tree('Paint acme', 'done'), at: 3, error: null, today: null }
+    post('graph.changed')
+    await settle()
+    assert.deepEqual(focused.splice(0), ['[data-group="done"]'], 'a row that went into a closed group leaves the focus on it')
+
+    snapshot = { tree: tree('Paint acme', 'waiting'), at: 4, error: null, today: null }
+    post('graph.changed')
+    await settle()
+    assert.deepEqual([tabs[0].textContent, tabs[0].kids.map((k) => k.textContent)], ['Feed ', ['1']], 'how many wait')
+
+    // Two reads at once: the older answer comes last, and is not drawn.
+    const answers: ((x: unknown) => void)[] = []
+    held = () => new Promise((r) => { answers.push(r) })
+    post('graph.changed')
+    post('graph.changed')
+    answers[1]({ tree: tree('New acme'), at: 6, error: null, today: null })
+    await settle()
+    answers[0]({ tree: tree('Old acme'), at: 5, error: null, today: null })
+    await settle()
+    assert.match(list.innerHTML, /New acme/)
+    held = null
+    last()
 
     let answer = (_: unknown) => {}
     canvas = new Promise((r) => { answer = r })
+    let refocused = 0
+    Object.assign(open, { focus: () => { refocused++ } })
+    doc.activeElement = open
     open.onclick!()
+    doc.activeElement = doc.body // as a browser does when the focused button is disabled
     open.onclick!()
     assert.equal(open.disabled, true)
     assert.equal(last().length, 1, 'one at a time')
     answer({ ok: false, message: 'Use the + menu' })
     await settle()
     assert.deepEqual([open.disabled, say.hidden, say.textContent], [false, false, 'Use the + menu'])
+    assert.equal(refocused, 1, 'the button has its focus back')
     canvas = Promise.resolve({ ok: true })
     open.onclick!()
     await settle()
     assert.equal(say.hidden, true, 'a new try takes the old message down')
 
+    canvas = Promise.resolve({ ok: false, message: 'Use the + menu' })
+    open.onclick!()
     snapshot = new Error('Orca CLI not found')
     post('graph.changed')
     await settle()
-    assert.match(say.textContent, /Orca CLI not found/)
-    assert.equal(say.hidden, false)
-    assert.match(list.innerHTML, /Paint acme/, 'a failed read keeps what was read before')
+    assert.match(fault.textContent, /Orca CLI not found/)
+    assert.deepEqual([fault.hidden, say.hidden, say.textContent], [false, false, 'Use the + menu'], 'an error does not hide the answer of Open Canvas')
+    assert.match(list.innerHTML, /New acme/, 'a failed read keeps what was read before')
+    snapshot = { tree: tree('New acme'), at: 7, error: null, today: null }
+    post('graph.changed')
+    await settle()
+    assert.equal(fault.hidden, true, 'a good read takes the error down')
+    snapshot = { tree: tree('New acme'), at: 8, error: 'Orca CLI not found', today: null }
+    post('graph.changed')
+    await settle()
+    assert.match(fault.textContent, /Orca CLI not found/, 'an error the worker says is shown too')
   })
 })

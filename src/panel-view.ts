@@ -36,6 +36,7 @@ export function shellHtml(): string {
   const tab = (id: PanelTab, label: string) => `<button class="vtab" type="button" data-tab="${id}" aria-pressed="false">${esc(label)}</button>`
   return `<main class="shell">
 <header>${LOGO}<h1 title="${esc(t('cg.panel.name'))}">${esc(t('cg.panel.name'))}</h1>${iconButton('openCanvas', t('cg.action.openCanvas'), GRAPH)}${iconButton('readAgain', t('cg.action.readAgain'), BAR['Read again'])}</header>
+<div class="say bad" id="fault" role="status" hidden></div>
 <div class="say" id="say" role="status" hidden></div>
 <nav class="tabs" aria-label="${esc(t('cg.tabs.label'))}"><div class="vtabs">${tab('feed', t('cg.tabs.feed'))}${tab('tasks', t('cg.tabs.tasks'))}</div></nav>
 <div class="list" id="list"></div>

@@ -6,7 +6,7 @@ import { canvasErrorText } from './canvas/app-text'
 import { keepPhase } from './canvas/marks'
 import { PANEL_CSS } from './panel-styles'
 import { isOpen, listHtml, shellHtml, type Choice, type PanelSnapshot, type PanelTab } from './panel-view'
-import { feedCards, waitingCount, type Look } from './views'
+import { feedCards, lookOf, waitingCount, type Look } from './views'
 import { t } from './i18n'
 
 const style = document.createElement('style')
@@ -15,7 +15,7 @@ document.head.appendChild(style)
 document.body.innerHTML = shellHtml()
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement
-const list = $('list'), say = $('say'), openCanvas = $('openCanvas') as HTMLButtonElement, readAgain = $('readAgain') as HTMLButtonElement
+const list = $('list'), say = $('say'), fault = $('fault'), openCanvas = $('openCanvas') as HTMLButtonElement, readAgain = $('readAgain') as HTMLButtonElement
 const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-tab]')]
 
 const choice: Choice = { tab: 'feed', selected: null, open: {} }
@@ -25,20 +25,20 @@ let snapshot: PanelSnapshot | null = null
 let readError: string | null = null
 let canvasNote: string | null = null
 let drawn = ''
+/** How many reads were asked for: only the newest one's answer is drawn. */
+let asked = 0
 
-/** The button that holds the focus, by what it is for, so that the one drawn in its place takes it. */
-function focusKey(): string | null {
-  const at = document.activeElement as HTMLElement | null
-  if (!at || !list.contains(at)) return null
-  for (const k of ['agent', 'group', 'open']) if (at.dataset[k]) return `[data-${k}="${CSS.escape(at.dataset[k]!)}"]`
+/** A button of the list, by what it is for: the one drawn in the place of another answers to the same. */
+function find(what: DOMStringMap): HTMLElement | null {
+  for (const k of ['agent', 'group', 'open']) if (what[k]) return list.querySelector<HTMLElement>(`[data-${k}="${CSS.escape(what[k]!)}"]`)
   return null
 }
 
 function draw(): void {
-  const note = readError ?? canvasErrorText(snapshot?.error) ?? canvasNote
-  say.textContent = note ?? ''
-  say.hidden = !note
-  say.classList.toggle('bad', note !== null && note !== canvasNote)
+  for (const [line, text] of [[fault, readError ?? canvasErrorText(snapshot?.error)], [say, canvasNote]] as const) {
+    line.textContent = text ?? ''
+    line.hidden = !text
+  }
   const waits = snapshot ? waitingCount(feedCards(snapshot.tree)) : 0
   for (const b of tabs) {
     const on = b.dataset.tab === choice.tab
@@ -51,28 +51,41 @@ function draw(): void {
   if (!snapshot) return
   const html = listHtml(snapshot, choice, Date.now())
   if (html === drawn) return
-  const focused = focusKey(), top = list.scrollTop
+  const at = document.activeElement as HTMLElement | null
+  const focused = at && list.contains(at) ? { ...at.dataset } : null, top = list.scrollTop
   list.innerHTML = drawn = html
   list.scrollTop = top
-  if (focused) list.querySelector<HTMLElement>(focused)?.focus({ preventScroll: true })
+  if (focused) {
+    const moved = snapshot.tree.agents[focused.agent ?? focused.open ?? '']
+    const to = find(focused) ?? (moved ? find({ group: lookOf(moved) }) : null) // a row in a group that is closed
+    to?.focus({ preventScroll: true })
+  }
   keepPhase()
 }
 
 async function load(how: { fresh?: boolean; opened?: boolean } = {}): Promise<void> {
+  const mine = ++asked
   try {
-    snapshot = (await orca.plugin.request('graph.snapshot', { fresh: how.fresh === true, watching: true, ...(how.opened ? { opened: true } : {}) })) as PanelSnapshot
+    const answer = (await orca.plugin.request('graph.snapshot', { fresh: how.fresh === true, watching: true, ...(how.opened ? { opened: true } : {}) })) as PanelSnapshot
+    if (mine !== asked) return
+    snapshot = answer
     readError = null
   } catch (e) {
+    if (mine !== asked) return
     readError = canvasErrorText(e)
   }
   draw()
 }
 
-/** Runs `work` with its button off, so that a second press starts nothing. */
+/** Runs `work` with its button off, so that a second press starts nothing, and gives the button its focus back. */
 async function once(button: HTMLButtonElement, work: () => Promise<void>): Promise<void> {
   if (button.disabled) return
+  const held = document.activeElement === button
   button.disabled = true
-  try { await work() } finally { button.disabled = false }
+  try { await work() } finally {
+    button.disabled = false
+    if (held && (!document.activeElement || document.activeElement === document.body)) button.focus()
+  }
 }
 
 openCanvas.onclick = () => void once(openCanvas, async () => {
