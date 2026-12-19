@@ -132,7 +132,9 @@ export function toMessages(entries: RawEntry[]): ConvMessage[] {
       out.push({ role: 'tool', text: '', name: maskSecrets(toolName(e.name)), ...(e.state ? { state: String(e.state) } : {}) })
     } else if (e.kind === 'message' || e.kind === 'error') {
       const text = String(e.text ?? '')
-      if (text && !NOISE.test(text)) out.push({ role: e.role === 'user' ? 'user' : 'assistant', text: shortPath(maskSecrets(text)) })
+      // A person's message without the tags put around pasted text; what an agent wrote stays as it is.
+      const shown = e.role === 'user' ? dropWrappers(text).trim() : text
+      if (shown && !NOISE.test(text)) out.push({ role: e.role === 'user' ? 'user' : 'assistant', text: shortPath(maskSecrets(shown)) })
       for (const x of e.tools ?? []) if (x?.name) out.push({ role: 'tool', text: '', name: maskSecrets(toolName(x.name)) })
     }
   }

@@ -185,11 +185,11 @@ function agentTitle(b: Built): string {
 
 /** Sort key for a child agent (not masked for deterministic sorting). */
 function agentSortKey(b: Built): string {
-  const task = cleanText(b.taskTitle)
+  const task = cleanText(dropWrappers(b.taskTitle))
   if (task) return task
-  const display = cleanText(b.displayName)
+  const display = cleanText(dropWrappers(b.displayName))
   if (display) return display
-  const conversation = cleanText(b.conversationName)
+  const conversation = cleanText(dropWrappers(b.conversationName))
   if (conversation && !conversationMatchesWorkspace(b)) return conversation
   return b.worktreeLabel
 }
