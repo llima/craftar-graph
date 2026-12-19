@@ -10,7 +10,7 @@ What is left out: Swarm Graph's group editor, cards inbox, bot asks, option butt
 
 ## Install
 
-From Orca's plugin store: search for Craftar Graph there and install it. The store shows it once it is listed; until then, or if you
+From Orca's plugin store: search for Craftar Graph there and install it. The store lists it since 2026-12-19; if you
 do not find it, install it from the repository:
 
 ```
@@ -36,7 +36,7 @@ The manifest asks for exactly six capabilities:
 - `workspace:read`: lists the workspaces and their paths.
 - `agent:read`: reads the agent states in each workspace.
 - `history:read`: reads the token counts of past sessions.
-- `storage:own`: not used since 0.9.1, which stores nothing. Earlier versions stored which sections of the panel were collapsed.
+- `storage:own`: not used since 0.9.1, which stores nothing. Earlier versions stored which sections of the panel were collapsed; that small record is left where it was, and nothing reads it.
 - `settings:own`: reads its own settings.
 - `terminal:send`: declared so that Orca's approval screen says the plugin types into terminals; what the drawer sends goes through the Orca CLI (`terminal send`), which no capability gates, never through `terminal.sendText`.
 
@@ -122,7 +122,7 @@ Or press **Open Canvas** at the top of the side panel. It looks for plain `.cgca
 
 The header numbers show working and waiting agent counts, tokens today, and the busiest account window (when it runs out at this pace and when it resets). The console lines on each card come from `agent read`, masked and kept in memory only, read only while a Canvas is open, on a pass every 15 s, sooner while a session is still unread (1.5 s) and 200 ms after the Canvas asks (8 sessions a pass, 3 at once, not again within 25 s). The Canvas counts as open until 20 s after its last request; it asks every 5 s.
 
-Feed and Tasks are also the two tabs of the side panel, from the same data; the number on the Feed tab is how many agents wait for you. There every agent has the same two lines: its state, its name and how long it has been so, then its task, or the tool it runs when the task only repeats its name. A long name or task is cut at the edge. Feed shows an open question in full, then who is stuck and why, the digest, and what finished or ran close to a limit today; in the panel, who waits or is stuck is not listed again under Today. Tasks groups the agents by state, with Finished closed at first. A press on a row there chooses that agent: its details show below it, with Open session when it has a terminal. Accounts, limits and tokens by workspace are in the Canvas's dock.
+Feed and Tasks are also the two tabs of the side panel, from the same data; the number on the Feed tab is how many agents wait for you. There every agent has the same two lines: its state, its name and how long it has been so, then its task, or the tool it runs when the task only repeats its name. A long name or task is cut at the edge. Feed shows an open question in full, then who is stuck and why, the digest, and what finished or ran close to a limit today; in the panel, who waits or is stuck is not listed again under Today, and a finished agent that works again shows no task there. Tasks groups the agents by state, with Finished closed at first. A press on a row there chooses that agent: its details show below it, with Open session when it has a terminal. Accounts, limits and tokens by workspace are in the Canvas's dock.
 
 Tasks shows each agent's progress when it has a `progress N%` mark in its last message. The Feed shows agents waiting for you and those marked stuck, the digest from Today's memory, and the Today entries; no option buttons.
 
@@ -170,7 +170,7 @@ The worker's log (`orca plugin logs`) says when history could not be read, when 
 
 `assets/icon.png` is drawn from `assets/icon.svg`. The cover and the three screenshots were drawn on 2026-12-19 by 0.7.1's own Canvas code in a
 headless browser, on made-up `acme` data put through the worker's own functions for the console lines, the conversation, the digest
-and Today, never from anybody's Orca. They do not show the question form of 0.8.0 nor the second bar of 0.9.0. Draw them again when the Canvas changes.
+and Today, never from anybody's Orca. They show older versions: the Direction and Cleanup buttons, which are gone, the former gap between the top bar's icons and a cost chip, and neither the question form of 0.8.0 nor the second bar of 0.9.0. Draw them again when the Canvas changes.
 
 ## Logos
 
