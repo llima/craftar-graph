@@ -653,7 +653,7 @@ export type HeaderNumbers = {
 }
 
 /** When the window runs out at this pace, from the forecast rows: "in ~18 h", or null when it lasts past its reset. */
-function runsOutOf(forecast: unknown, accountKey: string, windowLabel: string): string | null {
+export function runsOutOf(forecast: unknown, accountKey: string, windowLabel: string): string | null {
   const rows = (forecast as { rows?: { key: string; windows: { label: string; exhaustAt: number | null; beforeReset: boolean }[] }[] } | null)?.rows
   const w = rows?.find((r) => r.key === accountKey)?.windows.find((x) => x.label === windowLabel)
   if (!w || !w.beforeReset || typeof w.exhaustAt !== 'number') return null

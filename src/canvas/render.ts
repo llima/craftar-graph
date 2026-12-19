@@ -134,7 +134,7 @@ function strip(agents: [string, Look][]): string {
   return `<span class="strip">${shown}${agents.length > 4 ? `<span class="more">+${agents.length - 4}</span>` : ''}</span>`
 }
 
-function projIcon(name: string, icon?: { color: string | null; src: string | null } | null): string {
+export function projIcon(name: string, icon?: { color: string | null; src: string | null } | null): string {
   // If we have a src (image), show it
   if (icon?.src) {
     return `<span class="picon"><img src="${esc(icon.src)}" alt=""></span>`
