@@ -3,7 +3,7 @@
   "id": "craftar-graph",
   "name": "Craftar Graph",
   "version": "0.9.0",
-  "description": "See your Orca agents as one live graph: who started whom, who is working and who waits for you. Reply to a terminal agent from its card, answer a question of Claude Code, and follow tokens and cost. Send answer presses Esc in that agent's terminal and then sends a message; to show the question, the plugin reads that terminal's screen. Open Canvas creates one empty .cgcanvas file in your workspace when it has none. The Canvas reads four of Orca's internal statistics files and keeps only numbers and days.",
+  "description": "See your Orca agents as one live graph: who started whom, who is working and who waits for you. Reply to a terminal agent from its card, answer a question of Claude Code, and follow tokens and cost. Send answer presses Esc in that agent's terminal and then sends a message; to show the question, the plugin reads that terminal's screen. Open Canvas creates one empty .cgcanvas file in your workspace when its root holds no plain one. The Canvas reads four of Orca's internal statistics files and keeps only numbers and days.",
   "author": {
     "name": "Luiz Lima"
   },

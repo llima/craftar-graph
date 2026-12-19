@@ -26,7 +26,7 @@ function standing(path: string): 'file' | 'other' | null {
   }
 }
 
-/** The Canvas file at the root of that folder, created empty when it holds none. Throws when it cannot be. */
+/** The Canvas file at the root of that folder, created empty when it holds no plain one. Throws when it cannot be. */
 export function canvasFile(root: string): string {
   const names = readdirSync(root).filter((n) => n.endsWith(CANVAS_EXTENSION)).sort()
   for (const name of [NEW_FILE, ...names]) {

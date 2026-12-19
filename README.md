@@ -40,7 +40,7 @@ The manifest asks for exactly six capabilities:
 - `settings:own`: reads its own settings.
 - `terminal:send`: declared so that Orca's approval screen says the plugin types into terminals; what the drawer sends goes through the Orca CLI (`terminal send`), which no capability gates, never through `terminal.sendText`.
 
-Capabilities not asked for: `workspace:write`, `agent:launch`, `secrets:own`, any hook. Orca has no capability for writing a file, so its approval screen does not mention the one file the plugin can write: on your click on Open Canvas, an empty `untitled.cgcanvas` in the workspace in focus, when it has none.
+Capabilities not asked for: `workspace:write`, `agent:launch`, `secrets:own`, any hook. Orca has no capability for writing a file, so its approval screen does not mention the one file the plugin can write: on your click on Open Canvas, an empty `untitled.cgcanvas` in the workspace in focus, when its root holds no plain `.cgcanvas` file.
 
 ## Orca CLI commands
 
@@ -81,7 +81,7 @@ The actions it can take:
 - `plugin open <its own key> --panel tree`: opens the panel, run by the status bar item and the keybinding.
 - `plugin open <its own key> --editor <file>`: opens a `.cgcanvas` file in the Canvas, run by the panel's Open Canvas button.
 
-The one file it writes, only when you press Open Canvas in the panel: an empty `untitled.cgcanvas` at the root of the workspace in focus, and only when that folder holds no `.cgcanvas` file. It never writes over or into a file, and never to `.gitignore` or `.git/info/exclude`.
+The one file it writes, only when you press Open Canvas in the panel: an empty `untitled.cgcanvas` at the root of the workspace in focus, and only when that folder holds no plain `.cgcanvas` file (a link or a folder with that ending does not count). It never writes over or into a file, and never to `.gitignore` or `.git/info/exclude`.
 
 ## Status
 
@@ -121,7 +121,7 @@ A `coordinator.handle` always wins, also one whose terminal is closed, that hold
 
 Open the Canvas from Orca's `+` menu or the command palette ("Craftar Graph Canvas"). The untitled tab is Orca's, and Orca does leave an empty `untitled.cgcanvas` on disk for it, at the root of the open workspace (seen on 2026-12-19, Orca 1.4.314), which git lists as untracked. You can delete that file once its tab is closed.
 
-Or press **Open Canvas** at the top of the side panel. It looks for `.cgcanvas` files at the root of the workspace in focus, no deeper, and opens `untitled.cgcanvas`, or else the first by name. When there is none it creates an empty `untitled.cgcanvas` there, the same file the `+` menu leaves, and opens it. A link or a folder under that name is not followed, opened nor replaced. With no workspace in focus, one on another computer (SSH, WSL or a paired Orca server) or a folder it cannot write, it writes nothing and says to use the `+` menu. The button has not been run in a real Orca yet.
+Or press **Open Canvas** at the top of the side panel. It looks for plain `.cgcanvas` files (not a link or a folder with that ending) at the root of the workspace in focus, no deeper, and opens `untitled.cgcanvas`, or else the first by name. When there is none it creates an empty `untitled.cgcanvas` there, the same file the `+` menu leaves, and opens it. A link or a folder under that name is not followed, opened nor replaced. With no workspace in focus, one on another computer (SSH, WSL or a paired Orca server) or a folder it cannot write, it writes nothing and says to use the `+` menu. The button has not been run in a real Orca yet.
 
 The header numbers show working and waiting agent counts, tokens today, and the busiest account window (when it runs out at this pace and when it resets). The console lines on each card come from `agent read`, masked and kept in memory only, read only while a Canvas is open, on a pass every 15 s, sooner while a session is still unread (1.5 s) and 200 ms after the Canvas asks (8 sessions a pass, 3 at once, not again within 25 s). The Canvas counts as open until 20 s after its last request; it asks every 5 s.
 
