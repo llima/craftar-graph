@@ -102,7 +102,27 @@ const TILE_GAP = 24
 const P_PAD = 24
 const P_HEAD = 64
 const P_INNER = 1700
-const IDLE_GAP = 40 // between the stacked frames of projects with no live agent
+const IDLE_GAP = 40 // between the frames of projects with no live agent
+const IDLE_W = 368 + 2 * P_PAD
+const IDLE_H = P_HEAD + 52 + TILE_GAP
+
+/**
+ * How many frames of projects with no live agent go in a column: the split that gives the largest first zoom, with the
+ * fewest columns on a tie. The zoom is fit()'s (app.ts) in a 1600x900 window, whose stage is 796 high under the header;
+ * one fixed size, so that the frames stay where they are when the window changes.
+ */
+function idlePerColumn(n: number, left: number, top: number, width: number, height: number): number {
+  let best = { rows: n, zoom: 0 }
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols)
+    const used = Math.ceil(n / rows)
+    const w = Math.max(width, left + used * IDLE_W + (used - 1) * IDLE_GAP)
+    const h = Math.max(height, top + rows * IDLE_H + (rows - 1) * IDLE_GAP)
+    const zoom = Math.min((1600 - 80) / w, (796 - 120) / h, 1)
+    if (zoom > best.zoom + 1e-9) best = { rows, zoom }
+  }
+  return best.rows
+}
 
 function rank(agents: TreeAgent[]): number {
   // 0 when any agent needs you, 1 otherwise
@@ -332,15 +352,29 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
     return nonBotWorktrees.length > 0
   })
 
-  // Projects with a live agent first, side by side (the first is the wide one); those with none stack in one column
-  // at their right, so they neither take the wide layout nor stretch the Canvas.
+  // Projects with a live agent first, side by side (the first is the wide one); those with none stack at their
+  // right, in as many columns as keep the first zoom largest, so they neither take the wide layout nor shrink the rest.
   const agentWorktrees = new Set(Object.values(tree.agents).map((a) => a.worktreeId))
   const hasLive = (p: (typeof framed)[number]): boolean => p.worktrees.some((wt) => !wt.bot && agentWorktrees.has(wt.id))
-  const projectsToRender = [...framed.filter(hasLive), ...framed.filter((p) => !hasLive(p))]
+  const live = framed.filter(hasLive)
+  const projectsToRender = [...live, ...framed.filter((p) => !hasLive(p))]
 
   let py = projectsStartY
+  let idleX = 0
+  let perColumn = 1
   let projectIndex = 0
   for (const project of projectsToRender) {
+    const idleIndex = projectIndex - live.length
+    if (idleIndex === 0) {
+      idleX = px
+      const bottom = regions.reduce((max, r) => Math.max(max, r.y + r.h), 0)
+      const right = regions.reduce((max, r) => Math.max(max, r.x + r.w), 0)
+      perColumn = idlePerColumn(projectsToRender.length - live.length, idleX, projectsStartY, right, bottom)
+    }
+    if (idleIndex >= 0) {
+      px = idleX + Math.floor(idleIndex / perColumn) * (IDLE_W + IDLE_GAP)
+      py = projectsStartY + (idleIndex % perColumn) * (IDLE_H + IDLE_GAP)
+    }
     // Build tiles for each worktree that has agents (excluding bot worktrees)
     const tiles: TileInfo[] = []
     const idleItems: { id: string; branch: string }[] = []
@@ -622,8 +656,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       ? `${project.worktrees.filter((w) => !w.bot).length} worktrees \u00b7 ${nAgents} agents \u00b7 ${nNeeds} need you`
       : `${project.worktrees.filter((w) => !w.bot).length} worktrees \u00b7 ${nAgents} agents`
 
-    if (tiles.length > 0) px += projectRegion.w + 80
-    else py += projectRegion.h + IDLE_GAP
+    px += projectRegion.w + 80
     projectIndex++
   }
 

@@ -13,6 +13,11 @@ export const DOCK_CSS: string = `
 .kpis { flex-wrap: wrap; gap: 12px 32px; height: 27px; overflow: hidden; }
 .navs, .acts, .vtabs { flex: none; }
 @media (max-width: 760px) { .bar { gap: 16px; } }
+/* The No activity row: a name too long for it ends in an ellipsis inside its chip, and +N says what did not fit. */
+.idlec { min-width: 0; }
+.idlec b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.idlel, .idlec i, .idlem { flex: none; }
+.idlem { font-size: 13px; font-weight: 650; color: var(--sg-muted-fg); }
 .ibtn.on { background: var(--sg-accent); color: var(--sg-fg); }
 .dock { position: fixed; left: 0; bottom: 0; width: min(380px, 100vw); z-index: 25; display: none; flex-direction: column; background: var(--sg-card); border-right: 1px solid var(--sg-border); box-shadow: 18px 0 40px rgba(0,0,0,.35); }
 .dock.show { display: flex; }

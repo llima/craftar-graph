@@ -148,6 +148,25 @@ export function projIcon(name: string, icon?: { color: string | null; src: strin
   return ''
 }
 
+/**
+ * How many chips of a No activity row fit whole, the first one always; the rest is said as +N. Widths are estimated from
+ * the row's styles, on the wide side: a chip is its padding, bell and "no agent" (104) and its name in 12.5px monospace
+ * (7.6 a letter). When a font is wider still, the name ends in an ellipsis (dock-styles.ts), never cut.
+ */
+function chipsThatFit(branches: string[], width: number): number {
+  const GAP = 10
+  const room = width - 30 - 112 // the row's padding and border, and its label
+  let used = 0
+  let n = 0
+  for (const b of branches) {
+    used += GAP + 104 + 7.6 * b.length
+    const more = n + 1 < branches.length ? GAP + 30 : 0
+    if (n > 0 && used + more > room) break
+    n++
+  }
+  return n
+}
+
 export function regionHtml(region: Region): string {
   if (region.kind === 'project') {
     // Escape meta, then highlight "need you" part if present
@@ -172,9 +191,12 @@ export function regionHtml(region: Region): string {
 
   if (region.kind === 'idle') {
     const items = region.items ?? []
-    const itemsHtml = items.map((item) => `<span class="idlec" title="${esc(item.branch)}: no agent">${BELL}<b>${esc(item.branch)}</b><i>no agent</i></span>`).join('')
+    const shown = items.slice(0, chipsThatFit(items.map((i) => i.branch), region.w))
+    const itemsHtml = shown.map((item) => `<span class="idlec" title="${esc(item.branch)}: no agent">${BELL}<b>${esc(item.branch)}</b><i>no agent</i></span>`).join('')
+    const all = esc(items.map((i) => i.branch).join(', '))
+    const more = items.length > shown.length ? `<span class="idlem" title="${all}">+${items.length - shown.length}</span>` : ''
     return `<div class="idlerow" data-frame="${esc(region.id)}" style="left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px">
-<span class="idlel" title="${esc(items.map((i) => i.branch).join(', '))}">No activity \u00b7 ${items.length}</span>${itemsHtml}
+<span class="idlel" title="${all}">No activity \u00b7 ${items.length}</span>${itemsHtml}${more}
 </div>`
   }
 
