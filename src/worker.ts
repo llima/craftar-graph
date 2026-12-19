@@ -427,8 +427,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         schedulePoll()
       }
 
-      if (inp.fresh || !tree) await refresh()
-      else if (opens) await openView()
+      await readFor(inp.fresh === true, opens)
 
       // Build Today section from memory, never stored; null when there is none (undefined is not JSON to Orca)
       const today = buildTodaySection() ?? null
@@ -461,8 +460,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       lastCanvasWatch = Date.now()
       // The Canvas asks every 5 s: arm the periodic refresh only when none is pending, never push it back
       if (!pollTimer) schedulePoll()
-      if (inp.fresh || !tree) await refresh()
-      else if (opens) await openView()
+      await readFor(inp.fresh === true, opens)
       consoles.wake()
       const tr = tree ?? { projects: [], agents: {} }
       const now = Date.now()
@@ -818,10 +816,15 @@ export default function activate(orca: OrcaWorkerApi): void {
     armEventRead()
   }
 
-  /** Someone starts to look: never at an old tree, and from now on at the open pace. */
-  async function openView(): Promise<void> {
-    armEventRead()
-    if (Date.now() - (treeAt ?? 0) > EVENT_GAP_MS) await (refreshing ?? refresh())
+  /**
+   * The read a view's request needs. One that opens never shows an old tree, and from then on events are read at the open
+   * pace. A later one starts none, also with no tree yet: each read posts graph.changed, which makes the panel ask again.
+   */
+  async function readFor(fresh: boolean, opens: boolean): Promise<void> {
+    if (fresh) return refresh()
+    if (opens) armEventRead()
+    if (lastReadAt === 0 || (opens && Date.now() - (treeAt ?? 0) > EVENT_GAP_MS)) await (refreshing ?? refresh())
+    else if (!tree) await refreshing
   }
 
   disposables.push(orca.events.on('agent.status.changed', onEvent))

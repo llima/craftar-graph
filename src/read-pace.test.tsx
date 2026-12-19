@@ -8,12 +8,14 @@ import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 // Each read costs Orca several processes, and busy agents send an event every moment: here the clock is the test's own.
 let state: 'working' | 'done' = 'working'
 let reads: number[] = []
+let broken = false
 let slow: Promise<void> | null = null // what a read waits for, when a test holds one
 main.setAntigravityForTests({ open: null })
 main.setCliRunnerForTests(async (args) => {
   const key = `${args[0]} ${args[1]}`
   if (key === 'worktree ps') {
     reads.push(Date.now())
+    if (broken) throw new Error('acme: no answer')
     await slow
     return { worktrees: [worktree({ repo: 'acme-shop', agents: [agent({ paneKey: 'tA:l', address: 'term_a', state })] })] }
   }
@@ -33,6 +35,7 @@ const pass = async (ms: number) => { for (let t = 0; t < ms; t += 100) { mock.ti
 async function start(refreshSeconds: number) {
   state = 'working'
   reads = []
+  broken = false
   mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_800_000_000_000 })
   main.setHomeForTests(tempDir())
   const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: false, refreshSeconds, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } }) })
@@ -151,6 +154,28 @@ test('opening during a read waits for that one, and an event that came during it
   await pass(2_500)
   assert.equal(reads.length, 3)
   assert.equal(await ask('graph.snapshot', { fresh: false, watching: true }), 'done')
+  await w.deactivate()
+})
+
+test('while no read has ever worked, the panel and the worker do not set each other off', async () => {
+  const { w, ask } = await start(20)
+  broken = true
+  const changes = () => w.posts.filter((p) => p.event === 'graph.changed').length
+  await ask('graph.snapshot', { fresh: false, watching: true, opened: true })
+  assert.equal(reads.length, 1)
+  // As the panel does: each graph.changed makes it ask again
+  let heard = 0
+  const listen = async (ms: number) => {
+    for (let t = 0; t < ms; t += 100) {
+      if (changes() > heard) { heard = changes(); await ask('graph.snapshot', { fresh: false, watching: true }) }
+      await pass(100)
+    }
+  }
+  await listen(60_000)
+  assert.ok(reads.length >= 3 && reads.length <= 4, `${reads.length} reads in a minute`)
+  broken = false
+  await listen(21_000)
+  assert.equal(await ask('graph.snapshot', { fresh: false, watching: true }), 'working', 'it goes on by itself once Orca answers')
   await w.deactivate()
 })
 
