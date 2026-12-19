@@ -21,9 +21,6 @@ export const STRINGS: Record<string, string> = {
   'ab.hmin': '{h} h {m} min',
   'ab.now': 'now',
 
-  // Panel sections
-  'cg.section.today': 'Today',
-
   // Empty states
   'cg.empty.noTokenData': 'No token data',
   'cg.empty.noAccounts': 'No accounts',
@@ -33,28 +30,18 @@ export const STRINGS: Record<string, string> = {
   'cg.action.openSession': 'Open session',
   'cg.cost.sessionsTotal': 'These sessions together',
   'cg.cost.whatCounts': "All time: Orca's newest 200 sessions, of the workspaces it still lists, and Antigravity's. The bar's total tokens are Orca's own count, of the last 30 days.",
+  'cg.panel.name': 'Craftar Graph',
+  'cg.action.readAgain': 'Read again',
   'cg.action.openCanvas': 'Open Canvas',
   'cg.canvasOpen.noWorkspace': "No Canvas file here, and none was created: use Orca's + menu, Craftar Graph Canvas.",
   'cg.canvasOpen.notShown': 'Not confirmed that the Canvas opened. Its file is at the root of this workspace: if you do not see it, open it from the file list.',
   'cg.tabs.label': 'Views',
   'cg.tabs.feed': 'Feed',
-  'cg.tabs.feedCount': 'Feed ({n})',
   'cg.tabs.tasks': 'Tasks',
-  'cg.feed.waiting': '{n|# agent waits|# agents wait} for you',
-  'cg.feed.none': 'Nothing waits for you',
-  'cg.feed.waitingList': 'Agents that wait for you',
-  'cg.feed.stuckList': 'Agents that look stuck',
-  'cg.tasks.group': '{label} ({n})',
-  'cg.tasks.more': '{label}, continued',
-  'cg.tasks.needs': 'Needs you',
+  'cg.tasks.needs': 'Waiting for you',
   'cg.tasks.working': 'Working',
   'cg.tasks.waits': 'Waits for workers',
   'cg.tasks.done': 'Finished',
-  'cg.row.needs': 'needs you',
-  'cg.row.working': 'working',
-  'cg.row.waits': 'waits',
-  'cg.row.done': 'finished',
-  'cg.row.limit': 'limit',
 
   // Details labels
   'cg.detail.description': 'Description',
@@ -67,7 +54,6 @@ export const STRINGS: Record<string, string> = {
 
   // State texts
   'cg.state.since': '{state} since {m} min',
-  'cg.state.stuck': 'stuck',
 
   // Link texts (source labels)
   'cg.link.coordinates': 'coordinates {n|# agent|# agents}',
@@ -77,13 +63,6 @@ export const STRINGS: Record<string, string> = {
   'cg.link.noLink': 'no recorded link',
 
   // Today section
-  'cg.today.working': 'Working',
-  'cg.today.waiting': 'Waiting',
-  'cg.today.stuck': 'Stuck',
-  'cg.today.doneSince': 'Finished since {time}',
-  'cg.today.tokensToday': 'Tokens today',
-  'cg.today.tokensTodayPartial': 'Tokens today (partial)',
-  'cg.today.tightest': 'Tightest limit',
   'cg.today.waitingForYou': 'waiting for you',
   'cg.today.finished': 'finished',
   'cg.today.limitUsed': '{window}: {pct}% used',
@@ -109,9 +88,6 @@ export const STRINGS: Record<string, string> = {
 
   // Antigravity
   'cg.agy.unread': 'An Antigravity conversation could not be read',
-
-  // Callout titles
-  'cg.callout.snapshot': 'Orca not readable',
 
   // CLI error messages
   'cg.cli.notFound': 'Orca CLI not found',
