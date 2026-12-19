@@ -55,6 +55,7 @@ export function stubOrcaCli(opts: StubOptions = {}): OrcaCliStub {
     `  "agent read --id "*) /bin/cat ${q(join(dir, 'ar.json'))} ;;`,
     `  "bot list --json") /bin/cat ${q(join(dir, 'bl.json'))} ;;`,
     `  "repo list --json") /bin/cat ${q(join(dir, 'rl.json'))} ;;`,
+    `  "terminal send --terminal "*) /bin/cat ${q(join(dir, 'sw.json'))} ;;`,
     '  *) exit 2 ;;',
     'esac',
     '',

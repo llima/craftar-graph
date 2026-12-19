@@ -9,12 +9,13 @@
 
 import type { OrcaFrameApi } from 'orca/frame'
 import { CSS } from './styles'
+import { DRAWER_CSS } from './drawer-styles'
 import { startApp } from './app'
 
 export default function activate(orca: OrcaFrameApi): void {
   // Inject CSS
   const style = document.createElement('style')
-  style.textContent = CSS
+  style.textContent = CSS + DRAWER_CSS
   document.head.appendChild(style)
 
   // Start the app

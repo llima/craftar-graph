@@ -163,4 +163,22 @@ export const STRINGS: Record<string, string> = {
   'cg.cleanup.merge.pr-merged': 'PR merged',
   'cg.cleanup.merge.pr-closed': 'PR closed',
   'cg.cleanup.merge.ahead': 'ahead of main',
+
+  // Chat send
+  'cg.chat.empty': 'Type a message first.',
+  'cg.chat.tooLong': 'The message is longer than 4000 characters.',
+  'cg.chat.control': 'The message holds control characters. Remove them and send again.',
+  'cg.chat.dash': 'A message cannot start with "-": Orca would read it as an option.',
+  'cg.chat.moved': 'This card now shows another session. Close the drawer and open the card again.',
+  'cg.chat.agentGone': 'This terminal no longer holds the agent this drawer opened. Nothing was sent.',
+  'cg.chat.checkFailed': 'Could not check that the agent is still in this terminal. Nothing was sent.',
+  'cg.chat.noSession': 'Orca gives no session for this card, so there is nothing to reply to here.',
+  'cg.chat.noConversation': 'Orca gives no session for this agent, so its conversation cannot be shown here.',
+  'cg.chat.noAgent': 'Orca does not see a running agent in this terminal, so there is nothing to reply to here.',
+  'cg.chat.notAdmitted': 'Orca\'s send cannot reach this session from here. Nothing was sent.',
+  'cg.chat.chatNotYet': 'Replying in a chat is not available yet.',
+  'cg.chat.notRecognized': 'Orca does not see a running agent in this terminal. Nothing was sent.',
+  'cg.chat.busy': 'A message to this session is still being sent.',
+  'cg.chat.earlier': 'An earlier send was not confirmed and may have arrived. After it: {line}',
+  'cg.chat.notConfirmed': 'Not confirmed. Check the session in Orca before sending again.',
 }

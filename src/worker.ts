@@ -6,7 +6,8 @@
 // portions of the Software. Full text in LICENSE.
 
 // Craftar Graph worker: builds a snapshot of the tree by reading from Orca and serves it to the side panel.
-// It sends nothing except `terminal switch` on a click. Ported from Swarm Graph, cut to what Craftar Graph needs.
+// It writes nothing but the text the person sends from a Canvas drawer (graph.chat.send), and
+// runs `terminal switch` on a click. Ported from Swarm Graph, cut to what Craftar Graph needs.
 
 import type { OrcaWorkerApi, Disposable } from 'orca/worker'
 import { homedir } from 'node:os'
@@ -27,6 +28,9 @@ import {
   setOwnPluginKey,
   getOwnPluginKey,
   openPanel,
+  checkSendText,
+  sendToTerminal,
+  sendAdmitted,
   type CliRunner,
 } from './sources'
 import { readRunHandles, expandHome, nodeRunFs, type RunFs } from './runs'
@@ -44,6 +48,7 @@ import { fileURLToPath } from 'node:url'
 import { newTodayMemory, noteStates, buildDigest, todayEntries, type TodayMemory, type Digest, type TodayEntry } from './today'
 import { t } from './i18n'
 import { readRepoIcons, readBots, readBotAvatar, fetchFavicon, newAvatarCache, newFaviconCache, httpsGet, type RepoRow, type BotRow, type AvatarCache, type FaviconCache, type HttpGet } from './canvas-extras'
+import { isUnknownEngine, type ConversationSource } from './chat'
 
 export const COLLAPSED_KEY = 'collapsed'
 
@@ -107,6 +112,12 @@ let runFsOverride: RunFs | null = null
 /** For tests: replace the filesystem for run handles. */
 export function setRunFsForTests(fs: RunFs | null): void {
   runFsOverride = fs
+}
+
+let conversations: ConversationSource | null = null
+/** For tests: replace the conversation source. */
+export function setConversationSourceForTests(source: ConversationSource | null): void {
+  conversations = source
 }
 
 let homeOverride: string | null = null
@@ -433,6 +444,10 @@ export default function activate(orca: OrcaWorkerApi): void {
     })
   )
 
+  // A handler whose every answer goes through orcaJson, as the panel's and the Canvas's own do
+  const handleJson = (name: string, answer: (input: unknown) => Promise<unknown>) =>
+    orca.panels.handle(name, async (input) => orcaJson(await answer(input), orca.log, name))
+
   disposables.push(
     orca.panels.handle('graph.canvas', async (input) => {
       const inp = (input ?? {}) as { fresh?: boolean }
@@ -517,7 +532,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   )
 
   disposables.push(
-    orca.panels.handle('graph.open', async (input) => {
+    handleJson('graph.open', async (input) => {
       const inp = input as { id: string } | undefined
       // Find the agent in current tree; never refresh, never re-read tree
       if (!tree) {
@@ -547,6 +562,165 @@ export default function activate(orca: OrcaWorkerApi): void {
         return { ok: true }
       } catch (e) {
         return { ok: false, message: shortError(e) }
+      }
+    })
+  )
+
+  disposables.push(
+    handleJson('graph.chat.read', async (input) => {
+      // Validate tree is loaded
+      if (!tree) {
+        return { ok: false, message: t('cg.worker.noTree') }
+      }
+
+      // Validate input
+      if (!input || typeof input !== 'object' || Array.isArray(input)) {
+        return { ok: false, message: t('cg.worker.invalidInput') }
+      }
+      const inp = input as Record<string, unknown>
+      if (typeof inp.id !== 'string') {
+        return { ok: false, message: t('cg.worker.invalidInput') }
+      }
+      const id = inp.id
+
+      // Find agent in current tree only
+      const agent = tree.agents[id]
+      if (!agent) {
+        return { ok: false, message: t('cg.worker.agentNotFound') }
+      }
+
+      // A drawer opened on another session than the card's now gets nothing of the new one
+      if (inp.session !== undefined && inp.session !== (agent.orcaSessionId ?? null)) {
+        return { ok: false, message: t('cg.chat.moved') }
+      }
+      if (!agent.orcaSessionId) {
+        return { ok: false, message: t('cg.chat.noConversation') }
+      }
+
+      // What the Canvas console already read, in memory (a test may put its own source in its place)
+      const source: ConversationSource = conversations ?? consoles
+
+      // Prioritize the session once
+      source.prioritize(agent.orcaSessionId)
+
+      // Get the conversation from memory
+      const conv = source.conversationOf(agent.orcaSessionId)
+      if (!conv) {
+        return { ok: true, at: null, messages: [] }
+      }
+
+      // Mask secrets in each message
+      const messages = conv.messages.map((m) => ({
+        role: m.role,
+        text: maskSecrets(m.text),
+        ...(m.name !== undefined ? { name: maskSecrets(m.name) } : {}),
+        ...(m.state !== undefined ? { state: maskSecrets(String(m.state)) } : {}),
+      }))
+
+      return { ok: true, at: conv.at, messages }
+    })
+  )
+
+  // One send in flight per agent id
+  const sendingTo = new Set<string>()
+
+  disposables.push(
+    handleJson('graph.chat.send', async (input) => {
+      // Validate tree is loaded
+      if (!tree) {
+        return { ok: false, message: t('cg.worker.noTree') }
+      }
+
+      // Validate input
+      if (!input || typeof input !== 'object' || Array.isArray(input)) {
+        return { ok: false, message: t('cg.worker.invalidInput') }
+      }
+      const inp = input as Record<string, unknown>
+      if (typeof inp.id !== 'string') {
+        return { ok: false, message: t('cg.worker.invalidInput') }
+      }
+      const id = inp.id
+
+      // Validate text
+      const text = inp.text
+      const reason = checkSendText(text)
+      if (reason !== null) {
+        return { ok: false, message: t(reason) }
+      }
+
+      // Find agent in current tree only (never refresh, never use handle/session from input)
+      const agent = tree.agents[id]
+      if (!agent || !agent.handle) {
+        return { ok: false, message: t('cg.worker.agentNotFound') }
+      }
+
+      // Determine kind from handle
+      const handle = agent.handle
+      const isTerminal = handle.startsWith('term_')
+      const isChat = handle.startsWith('orca_session_id:')
+
+      if (!isTerminal && !isChat) {
+        return { ok: false, message: t('cg.worker.agentNotFound') }
+      }
+
+      // Replying in a chat waits until agent send's --id form is measured in Orca (user's ruling, 2026-12-18)
+      if (isChat) {
+        return { ok: false, message: t('cg.chat.chatNotYet') }
+      }
+
+      // A terminal agent whose agentType is empty or unknown is not recognized
+      if (isTerminal && isUnknownEngine(agent.agentType)) {
+        return { ok: false, message: t('cg.chat.notRecognized') }
+      }
+
+      // The drawer names the handle and the Orca session it was opened on; a send that names none, or another than
+      // the tree's, sends nothing.
+      // The target is still the tree's, never the input's.
+      if (inp.shown !== handle || !('shownSession' in inp) || inp.shownSession !== (agent.orcaSessionId ?? null)) {
+        return { ok: false, message: t('cg.chat.moved') }
+      }
+
+      // One send in flight per agent id
+      if (sendingTo.has(id)) {
+        return { ok: false, message: t('cg.chat.busy') }
+      }
+
+      // A form the allow list would refuse is said before anything runs, not after as "Not confirmed"
+      if (!sendAdmitted(handle, text as string)) {
+        return { ok: false, message: t('cg.chat.notAdmitted') }
+      }
+
+      sendingTo.add(id)
+      try {
+        // Typed text with --enter reaches a shell if the agent has left its terminal since the last refresh: read
+        // worktree ps again just before, and send only while the same agent is still there and recognized
+        let fresh: Awaited<ReturnType<typeof readWorktrees>>
+        try {
+          fresh = await readWorktrees(run)
+        } catch {
+          return { ok: false, message: t('cg.chat.checkFailed') }
+        }
+        const now = fresh.flatMap((w) => w.agents ?? []).find((a) => a.paneKey === id)
+        if (
+          !now ||
+          now.hasLivePty === false ||
+          now.address !== handle ||
+          (now.orcaSessionId ?? null) !== (agent.orcaSessionId ?? null) ||
+          isUnknownEngine(now.agentType) ||
+          now.agentType !== agent.agentType
+        ) {
+          return { ok: false, message: t('cg.chat.agentGone') }
+        }
+        try {
+          await sendToTerminal(run, handle, text as string)
+          return { ok: true }
+        } catch {
+          // It may have arrived: the drawer holds its Send on this mark. An error Orca answers counts too: nothing says
+          // whether it came before or after the text was typed
+          return { ok: false, unconfirmed: true, message: t('cg.chat.notConfirmed') }
+        }
+      } finally {
+        sendingTo.delete(id)
       }
     })
   )

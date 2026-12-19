@@ -5,11 +5,14 @@
 // MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
 // portions of the Software. Full text in LICENSE.
 
-// Orca CLI runner with a read only allow list. Cut from Swarm Graph to only the commands Craftar Graph uses.
+// Orca CLI runner with an allow list: reads, two focus calls and one write, the drawer's terminal send (spec 64 G14). Cut from Swarm Graph to only the commands Craftar Graph uses.
 
 import { execFile } from 'node:child_process'
 import type { RawWorktree, RawDispatch, RawTerminal } from './types'
 import { t } from './i18n'
+import { checkSendText, SEND_TEXT_MAX } from './send-text'
+
+export { SEND_TEXT_MAX, checkSendText } from './send-text'
 
 export type CliRunner = (args: string[], timeoutMs: number) => Promise<unknown>
 
@@ -45,7 +48,7 @@ const TERM_HANDLE_RE = /^term_[A-Za-z0-9_-]+$/
 const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/
 
 /**
- * Validates that args match the read only allow list. Throws if not allowed.
+ * Validates that args match the allow list: all reads but terminal switch, plugin open and terminal send. Throws if not allowed.
  * Allowed commands:
  *   worktree ps [--limit <digits>]
  *   terminal list [--limit <digits>] [--include-visual-layouts]
@@ -56,6 +59,7 @@ const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/
  *   agent read --id <session> --limit <1..100> (the Canvas's console lines, spec 64 G12), local only
  *   repo list (no flags, spec 64 G19)
  *   bot list (no flags, spec 64 G17)
+ *   terminal send --terminal <handle> --text <text> --enter (handle must match pattern, text validated)
  */
 export function assertAllowed(args: string[]): void {
   if (args.length === 0) {
@@ -133,6 +137,26 @@ export function assertAllowed(args: string[]): void {
   // plugin open <own key> --panel tree
   if (args[0] === 'plugin' && args[1] === 'open') {
     if (args.length !== 5 || args[2] !== currentPluginKey || args[3] !== '--panel' || args[4] !== 'tree') {
+      throw new Error(`command not allowed: ${head}`)
+    }
+    return
+  }
+
+  // agent send is not admitted: replying in a chat waits until its --id form is measured in Orca (user's ruling,
+  // 2026-12-18); only terminal send below.
+
+  // terminal send --terminal <handle> --text <text> --enter
+  if (args[0] === 'terminal' && args[1] === 'send') {
+    if (args.length !== 7 || args[2] !== '--terminal' || args[4] !== '--text' || args[6] !== '--enter') {
+      throw new Error(`command not allowed: ${head}`)
+    }
+    const handle = args[3]
+    if (!TERM_HANDLE_RE.test(handle)) {
+      throw new Error(`command not allowed: ${head}`)
+    }
+    const text = args[5]
+    const reason = checkSendText(text)
+    if (reason !== null) {
       throw new Error(`command not allowed: ${head}`)
     }
     return
@@ -303,4 +327,24 @@ export async function switchTerminal(run: CliRunner, handle: string): Promise<vo
 /** Open the plugin's panel. */
 export async function openPanel(run: CliRunner, key: string): Promise<void> {
   await run(['plugin', 'open', key, '--panel', 'tree'], 5_000)
+}
+
+/** The argument array of the drawer's send: terminal send with --enter to a terminal agent (the only send form). */
+export function sendArgs(handle: string, text: string): string[] {
+  return ['terminal', 'send', '--terminal', handle, '--text', text, '--enter']
+}
+
+/** True when the allow list admits that send, checked before anything runs. Never throws, never names the text. */
+export function sendAdmitted(handle: string, text: string): boolean {
+  try {
+    assertAllowed(sendArgs(handle, text))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Send a message to a terminal agent. One call, no retry. */
+export async function sendToTerminal(run: CliRunner, handle: string, text: string): Promise<void> {
+  await run(sendArgs(handle, text), 15_000)
 }

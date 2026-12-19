@@ -5,28 +5,292 @@
 // MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
 // portions of the Software. Full text in LICENSE.
 
-// The approved Canvas mockup (2026-12-18) ported to real data.
+// The chat drawer of the approved Canvas mockup (2026-12-18), spec 64 G14. DOM through textContent only.
 
-import type { CanvasCard } from './model'
+import { createDrawerController, type DrawerState } from './drawer-controller'
+import { headerOf, composeOf, readAtLabel, shownActions, convKey } from '../chat'
+import { checkSendText } from '../send-text'
+import { cardOf, type CanvasCard } from './model'
 import type { CanvasSnapshot } from '../canvas-types'
 
+declare const orca: { plugin: { request: <T>(name: string, input: unknown) => Promise<T> } }
+
+/** A card the drawer opens: a Canvas card, marked when it is a bot's. */
+export type DrawerCard = CanvasCard & { bot?: boolean; handle?: string | null; session?: string | null }
+
 export type Drawer = {
-  open(card: CanvasCard): void
+  /** mark: the icon the card shows on the Canvas (its engine's, or the bot's avatar); the drawer draws a copy. */
+  open(card: DrawerCard, mark?: Element | null): void
   update(s: CanvasSnapshot): void
   close(): void
 }
 
-export function createDrawer(_root: HTMLElement): Drawer {
-  // Slice 2 replaces this with the actual drawer implementation
+export function createDrawer(
+  root: HTMLElement,
+  request: (name: string, input: unknown) => Promise<unknown> = (name, input) =>
+    orca.plugin.request(name as never, input as never),
+  /** Where the drawer's top edge goes, in pixels: under the Canvas header, as the mockup places it. */
+  topOf: () => number = () => 0
+): Drawer {
+  // Build DOM structure
+  const aside = document.createElement('aside')
+  aside.className = 'chat'
+
+  // Header
+  const header = document.createElement('div')
+  header.className = 'ch'
+
+  // The mockup's chIcon: holds the card's own mark
+  const iconSlot = document.createElement('span')
+
+  const who = document.createElement('div')
+  who.className = 'who'
+
+  const nameB = document.createElement('b')
+  const stateSmall = document.createElement('small')
+  const stb = document.createElement('span')
+  stb.className = 'stb'
+  const stbDot = document.createElement('i')
+  stb.appendChild(stbDot)
+  const stbText = document.createTextNode('')
+  stb.appendChild(stbText)
+  stateSmall.appendChild(stb)
+
+  const wtl = document.createElement('div')
+  wtl.className = 'wtl'
+
+  who.appendChild(nameB)
+  who.appendChild(stateSmall)
+  who.appendChild(wtl)
+
+  const openInOrcaBtn = document.createElement('button')
+  openInOrcaBtn.className = 'tbtn'
+  openInOrcaBtn.textContent = 'Open in Orca'
+
+  const closeBtn = document.createElement('button')
+  closeBtn.className = 'tbtn xbtn'
+  closeBtn.setAttribute('aria-label', 'Close')
+  closeBtn.textContent = '\u00D7'
+
+  header.appendChild(iconSlot)
+  header.appendChild(who)
+  header.appendChild(openInOrcaBtn)
+  header.appendChild(closeBtn)
+
+  // Conversation area
+  const conv = document.createElement('div')
+  conv.className = 'conv'
+
+  // Read time line
+  const readAtDiv = document.createElement('div')
+  readAtDiv.className = 'readat'
+
+  // Compose area
+  const compose = document.createElement('div')
+  compose.className = 'compose'
+
+  const textarea = document.createElement('textarea')
+
+  const crow = document.createElement('div')
+  crow.className = 'crow'
+
+  const hint = document.createElement('div')
+  hint.className = 'hint'
+
+  const sendBtn = document.createElement('button')
+  sendBtn.className = 'tbtn send'
+  sendBtn.textContent = 'Send'
+
+  crow.appendChild(hint)
+  crow.appendChild(sendBtn)
+
+  const errDiv = document.createElement('div')
+  errDiv.className = 'err'
+  const errText = document.createElement('span')
+  // Apart from Send, so that a second press there never sends a second copy
+  const againBtn = document.createElement('button')
+  againBtn.className = 'tbtn again'
+  againBtn.textContent = 'Send again'
+  errDiv.appendChild(errText)
+  errDiv.appendChild(againBtn)
+
+  compose.appendChild(textarea)
+  compose.appendChild(crow)
+
+  aside.appendChild(header)
+  aside.appendChild(conv)
+  aside.appendChild(readAtDiv)
+  aside.appendChild(compose)
+  // Outside the box: the line a drawer that cannot send opens with stays readable
+  aside.appendChild(errDiv)
+
+  root.appendChild(aside)
+
+  // Controller
+  const controller = createDrawerController({
+    request,
+    render,
+  })
+
+  // Event handlers
+  closeBtn.addEventListener('click', () => {
+    controller.close()
+  })
+
+  openInOrcaBtn.addEventListener('click', () => {
+    controller.openInOrca()
+  })
+
+  textarea.addEventListener('input', () => {
+    controller.input(textarea.value)
+  })
+
+  textarea.addEventListener('keydown', (e) => {
+    if (controller.key({ key: e.key, shiftKey: e.shiftKey, isComposing: e.isComposing || e.keyCode === 229 })) {
+      e.preventDefault()
+    }
+  })
+
+  sendBtn.addEventListener('click', () => {
+    controller.send()
+  })
+
+  againBtn.addEventListener('click', () => {
+    controller.sendAgain()
+  })
+
+  // What the conversation box last showed
+  let shownKey = ''
+  let shownCardId: string | null = null
+
+  function drawConversation(state: DrawerState): void {
+    conv.textContent = ''
+    for (const item of state.items) {
+      if (item.kind === 'message') {
+        const msgDiv = document.createElement('div')
+        msgDiv.className = `msg ${item.role === 'user' ? 'u' : 'a'}`
+        msgDiv.textContent = item.text
+        conv.appendChild(msgDiv)
+      } else {
+        const details = document.createElement('details')
+        details.className = 'tools'
+        const summary = document.createElement('summary')
+        summary.textContent = item.summary
+        details.appendChild(summary)
+        const ul = document.createElement('ul')
+        for (const line of item.lines) {
+          const li = document.createElement('li')
+          li.textContent = line
+          ul.appendChild(li)
+        }
+        details.appendChild(ul)
+        conv.appendChild(details)
+      }
+    }
+
+    // Sent messages
+    for (const s of state.sent) {
+      const sentDiv = document.createElement('div')
+      sentDiv.className = 'msg u sent'
+      sentDiv.textContent = s.text
+      const timeEl = document.createElement('time')
+      const d = new Date(s.at)
+      const hh = String(d.getHours()).padStart(2, '0')
+      const mm = String(d.getMinutes()).padStart(2, '0')
+      // The styles add "sent to the terminal" or "sent to the chat"
+      timeEl.textContent = `${hh}:${mm}`
+      sentDiv.appendChild(timeEl)
+      conv.appendChild(sentDiv)
+    }
+  }
+
+  function render(state: DrawerState): void {
+    // Show/hide
+    if (state.open) {
+      aside.style.top = `${Math.max(0, topOf())}px`
+      aside.classList.add('show')
+    } else {
+      aside.classList.remove('show')
+    }
+
+    // Card-based class
+    if (state.card?.kind === 'chat') {
+      aside.classList.add('is-chat')
+    } else {
+      aside.classList.remove('is-chat')
+    }
+
+    // Header
+    if (state.card) {
+      const h = headerOf(state.card)
+      nameB.textContent = h.name
+      // The mockup's state classes: waiting reads as needs
+      stb.className = `stb ${state.card.state === 'waiting' ? 'needs' : state.card.state}`
+      // Update the text node after the dot
+      stbText.textContent = ' ' + h.state
+      wtl.textContent = h.where
+
+      // Open in Orca visibility
+      const info = composeOf()
+      const can = shownActions({ card: state.card, moved: state.moved, unconfirmed: state.unconfirmed })
+      openInOrcaBtn.style.display = can.openInOrca ? '' : 'none'
+      compose.style.display = can.send ? '' : 'none'
+      againBtn.style.display = can.sendAgain ? '' : 'none'
+      textarea.placeholder = info.placeholder
+      hint.textContent = info.hint
+    }
+
+    // Conversation: redrawn only when what it shows changed, keeping the scroll and the open tool groups
+    const key = convKey(state)
+    if (key !== shownKey) {
+      const sameCard = shownCardId !== null && shownCardId === (state.card?.id ?? null)
+      const atBottom = conv.scrollHeight - conv.scrollTop - conv.clientHeight < 8
+      const scrollTop = conv.scrollTop
+      const openGroups = new Set<number>()
+      conv.querySelectorAll('details.tools').forEach((d, i) => { if ((d as HTMLDetailsElement).open) openGroups.add(i) })
+      drawConversation(state)
+      if (sameCard) {
+        conv.querySelectorAll('details.tools').forEach((d, i) => { if (openGroups.has(i)) (d as HTMLDetailsElement).open = true })
+        conv.scrollTop = atBottom ? conv.scrollHeight : scrollTop
+      } else {
+        conv.scrollTop = conv.scrollHeight
+      }
+      shownKey = key
+      shownCardId = state.card?.id ?? null
+    }
+
+    // Read time
+    readAtDiv.textContent = readAtLabel(state.at)
+
+    // Textarea sync
+    if (textarea.value !== state.text) {
+      textarea.value = state.text
+    }
+
+    // Send button disabled state
+    const reason = checkSendText(state.text)
+    sendBtn.disabled = reason !== null || state.inFlight || state.moved === true || state.unconfirmed === true
+    againBtn.disabled = reason !== null || state.inFlight
+
+    // Error
+    errText.textContent = state.error ?? ''
+    errDiv.style.display = state.error ? '' : 'none'
+  }
+
   return {
-    open(_card: CanvasCard): void {
-      // No-op for slice 1
+    open(card: DrawerCard, mark?: Element | null): void {
+      iconSlot.replaceChildren(...(mark ? [mark.cloneNode(true)] : []))
+      controller.open(card)
     },
-    update(_s: CanvasSnapshot): void {
-      // No-op for slice 1
+    update(snapshot: CanvasSnapshot): void {
+      const open = controller.state().card
+      if (!open) return
+      const agent = snapshot.tree.agents[open.id]
+      controller.sync(agent ? { ...cardOf(snapshot.tree, agent), handle: agent.handle ?? null, session: agent.orcaSessionId ?? null } : null)
+      controller.update()
     },
     close(): void {
-      // No-op for slice 1
+      controller.close()
     },
   }
 }
