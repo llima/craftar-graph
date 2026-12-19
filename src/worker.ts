@@ -479,8 +479,8 @@ export default function activate(orca: OrcaWorkerApi): void {
         }
         // Start favicon downloads for each repo whose repoIcon.source is 'favicon' (do not await)
         const getter = faviconGetterOverride ?? httpsGet
-        // Only for a project with a live agent: one with none keeps its colour and letter, and no service hears of it
-        const drawn = new Set((tree ? liveTree(tree).projects : []).map((p) => p.name))
+        // For every project the Canvas frames, also with no live agent (the user, 2026-12-19); one that only holds a bot has no frame
+        const drawn = new Set((tree?.projects ?? []).filter((p) => p.worktrees.some((wt) => !wt.bot)).map((p) => p.name))
         for (const row of lastRepoRows) {
           if (!drawn.has(maskSecrets(row.displayName))) continue // spec 64 §5.2: only a matched frame's icon
           if (row.repoIcon && row.repoIcon.source === 'favicon') {

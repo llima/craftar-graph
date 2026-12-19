@@ -16,13 +16,21 @@ test('G19: a download still under way is never started again, even when it never
   assert.equal(cache.get(URL_A) ?? null, null) // nothing to show while it runs
 })
 
-test('G19: a getter that throws is a failure, cached, never retried', async () => {
+test('G19: a failed download gets one new try after five minutes, never a third', async () => {
   let calls = 0
   const boom: HttpGet = async () => { calls++; throw new Error('acme down') }
   const cache = newFaviconCache()
-  assert.equal(await fetchFavicon(URL_A, boom, cache), null)
-  assert.equal(await fetchFavicon(URL_A, boom, cache), null)
-  assert.equal(calls, 1)
+  const at = async (minutes: number) => { assert.equal(await fetchFavicon(URL_A, boom, cache, minutes * 60_000), null); return calls }
+  assert.deepEqual([await at(0), await at(4.9), await at(5), await at(6), await at(60), await at(6000)], [1, 1, 2, 2, 2, 2])
+  let tries = 0
+  const back: HttpGet = async () => { if (tries++ === 0) throw new Error('acme down'); return { status: 200, location: null, contentType: 'image/png', body: Buffer.from('acme') } }
+  const again = newFaviconCache()
+  assert.equal(await fetchFavicon(URL_A, back, again, 0), null)
+  assert.match(String(await fetchFavicon(URL_A, back, again, 300_000)), /^data:image\/png/)
+  // An address that is never asked for is not tried again either.
+  assert.equal(await fetchFavicon('http://icons.acme.example/a.png', back, again, 0), null)
+  assert.equal(await fetchFavicon('http://icons.acme.example/a.png', back, again, 300_000), null)
+  assert.equal(tries, 2)
 })
 
 test('G19: a favicon URL carrying a user name or password is never requested', async () => {

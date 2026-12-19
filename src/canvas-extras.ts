@@ -177,28 +177,35 @@ export function avatarFdMatches(fd: { isFile(): boolean; size: number; mtimeMs: 
 
 export type HttpGet = (url: string, opts: { timeoutMs: number; maxBytes: number }) => Promise<{ status: number; location: string | null; contentType: string | null; body: Buffer }>
 
-export type FaviconCache = Map<string, string | null> & { pending?: Set<string> }
+/** `failed`: when a download failed first; taken out when it is tried again, so that there is one new try and no more. */
+export type FaviconCache = Map<string, string | null> & { pending?: Set<string>; failed?: Map<string, number> }
+
+const FAVICON_RETRY_MS = 5 * 60_000
 
 export function newFaviconCache(): FaviconCache {
   const cache: FaviconCache = new Map()
   cache.pending = new Set()
+  cache.failed = new Map()
   return cache
 }
 
 /**
  * Fetches a favicon from a URL.
  * Returns a data:<content-type>;base64,... URI or null on any failure.
- * Caches by URL for the cache's life (success or failure cached, failure never retried).
+ * Caches by URL for the cache's life. A failed download is tried once more, five minutes later or after, and then never.
  * A download under way is never started again: a second call while pending returns null at once.
  */
-export async function fetchFavicon(url: string, get: HttpGet, cache: FaviconCache): Promise<string | null> {
-  // Ensure pending set exists
-  if (!cache.pending) cache.pending = new Set()
+export async function fetchFavicon(url: string, get: HttpGet, cache: FaviconCache, now = Date.now()): Promise<string | null> {
+  cache.pending ??= new Set()
+  cache.failed ??= new Map()
 
   // Check cache first (includes failures)
-  if (cache.has(url)) {
+  const failedAt = cache.failed.get(url)
+  const again = failedAt !== undefined && now - failedAt >= FAVICON_RETRY_MS && !cache.pending.has(url)
+  if (cache.has(url) && !again) {
     return cache.get(url) ?? null
   }
+  cache.failed.delete(url)
 
   // A download under way is never started again
   if (cache.pending.has(url)) {
@@ -225,9 +232,11 @@ export async function fetchFavicon(url: string, get: HttpGet, cache: FaviconCach
   try {
     const result = await fetchOnce(url, get, 5000)
     cache.set(url, result)
+    if (result === null && !again) cache.failed.set(url, now)
     return result
   } catch {
     cache.set(url, null)
+    if (!again) cache.failed.set(url, now)
     return null
   } finally {
     cache.pending.delete(url)
