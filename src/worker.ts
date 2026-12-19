@@ -33,7 +33,7 @@ import {
   sendAdmitted,
   type CliRunner,
 } from './sources'
-import { readRunHandles, expandHome, nodeRunFs, type RunFs } from './runs'
+import { ALL_RUNS, readRuns, type RunCache, expandHome, nodeRunFs, type RunFs } from './runs'
 import { readDirection, type Direction } from './direction'
 import { costView, type CostView, type CostSession } from './cost'
 import { parsePrice } from './price'
@@ -169,7 +169,8 @@ export default function activate(orca: OrcaWorkerApi): void {
   let lastCanvasWatch = 0
   let refreshSeconds = 20
   let craftarRuns = true
-  let craftarRunsDir = '~/.local/share/craftar/orchestration/runs'
+  let craftarRunsDir = ALL_RUNS
+  const runCache: RunCache = new Map()
   let planPath = ''
   let pricePerMillion = ''
   let cliPath: string | null = null
@@ -214,7 +215,12 @@ export default function activate(orca: OrcaWorkerApi): void {
   let lastBotRows: BotRow[] = []
   let lastAgentTokens: Record<string, number> = {}
 
-  // Timers
+  // Each read starts several processes of Orca's CLI, so those that events ask for keep a distance: 2 s while someone
+  // looks, refreshSeconds with both closed, where only Today and the stuck rule need them.
+  const EVENT_QUIET_MS = 500
+  const EVENT_GAP_MS = 2_000
+  let eventSince: number | null = null // the first event since the last read started
+  let lastReadAt = 0
   let eventTimer: ReturnType<typeof setTimeout> | null = null
   let pollTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -226,9 +232,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       refreshSeconds = clampRefresh(s.refreshSeconds)
       currentRefreshForTests = refreshSeconds
       craftarRuns = s.craftarRuns !== false
-      if (typeof s.craftarRunsDir === 'string' && s.craftarRunsDir.trim()) {
-        craftarRunsDir = s.craftarRunsDir.trim()
-      }
+      craftarRunsDir = typeof s.craftarRunsDir === 'string' && s.craftarRunsDir.trim() ? s.craftarRunsDir.trim() : ALL_RUNS
       planPath = typeof s.planPath === 'string' ? s.planPath.trim() : ''
       pricePerMillion = typeof s.pricePerMillion === 'string' ? s.pricePerMillion.trim() : ''
       cliPath = findOrcaCli(typeof s.orcaCli === 'string' ? s.orcaCli : '', process.env.PATH ?? '')
@@ -245,6 +249,11 @@ export default function activate(orca: OrcaWorkerApi): void {
   }
 
   async function doRefresh(): Promise<void> {
+    // A read covers the events before it
+    if (eventTimer) clearTimeout(eventTimer)
+    eventTimer = null
+    eventSince = null
+    lastReadAt = Date.now()
     await loadSettings()
     const now = Date.now()
 
@@ -297,11 +306,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         readDispatches(run).catch(() => []), // Failed dispatches count as none, not as failure
       ])
 
-      let runs: Awaited<ReturnType<typeof readRunHandles>> = []
-      if (craftarRuns) {
-        const dir = expandHome(craftarRunsDir, getHome())
-        runs = readRunHandles(dir, runFsOverride ?? nodeRunFs)
-      }
+      const runs = craftarRuns ? readRuns(craftarRunsDir, getHome(), runFsOverride ?? nodeRunFs, runCache) : []
 
       tree = buildTree({ worktrees, terminals, dispatches, runs })
       for (const a of Object.values(tree.agents)) a.stuck = detectStuck(a, now, stuck, noteAction(trails, a, now))
@@ -415,15 +420,14 @@ export default function activate(orca: OrcaWorkerApi): void {
   // Panel handlers
   disposables.push(
     orca.panels.handle('graph.snapshot', async (input) => {
-      const inp = (input ?? {}) as { fresh?: boolean; watching?: boolean }
+      const inp = (input ?? {}) as { fresh?: boolean; watching?: boolean; opened?: boolean }
+      const opens = inp.watching !== false && (inp.opened === true || !isWatching())
       if (inp.watching !== false) {
         lastWatch = Date.now()
         schedulePoll()
       }
 
-      if (inp.fresh || !tree) {
-        await refresh()
-      }
+      await readFor(inp.fresh === true, opens)
 
       // Build Today section from memory, never stored; null when there is none (undefined is not JSON to Orca)
       const today = buildTodaySection() ?? null
@@ -452,10 +456,11 @@ export default function activate(orca: OrcaWorkerApi): void {
   disposables.push(
     orca.panels.handle('graph.canvas', async (input) => {
       const inp = (input ?? {}) as { fresh?: boolean }
+      const opens = !isWatching()
       lastCanvasWatch = Date.now()
       // The Canvas asks every 5 s: arm the periodic refresh only when none is pending, never push it back
       if (!pollTimer) schedulePoll()
-      if (inp.fresh || !tree) await refresh()
+      await readFor(inp.fresh === true, opens)
       consoles.wake()
       const tr = tree ?? { projects: [], agents: {} }
       const now = Date.now()
@@ -796,23 +801,30 @@ export default function activate(orca: OrcaWorkerApi): void {
   )
 
   // Event handlers
-  const EVENT_QUIET_MS = 500
-  const EVENT_MAX_MS = 2_000
-  let eventSince: number | null = null
-  function onEvent(): void {
-    if (disposed) return
-    // Read once events pause for EVENT_QUIET_MS. Busy agents never pause: while someone looks, the read waits no longer
-    // than EVENT_MAX_MS after the first one.
-    const now = Date.now()
-    eventSince ??= now
-    const wait = isWatching() ? Math.max(0, Math.min(EVENT_QUIET_MS, eventSince + EVENT_MAX_MS - now)) : EVENT_QUIET_MS
+  /** Arms the one read that events wait for, at the pace of now: later events never push it back. */
+  function armEventRead(): void {
+    if (disposed || eventSince === null) return
+    const gap = isWatching() ? EVENT_GAP_MS : refreshSeconds * 1000
     if (eventTimer) clearTimeout(eventTimer)
-    eventTimer = setTimeout(() => {
-      eventTimer = null
-      eventSince = null
-      void refresh()
-    }, wait)
+    eventTimer = setTimeout(() => void refresh(), Math.max(0, Math.max(eventSince + EVENT_QUIET_MS, lastReadAt + gap) - Date.now()))
     ;(eventTimer as { unref?: () => void }).unref?.()
+  }
+
+  function onEvent(): void {
+    if (eventSince !== null) return
+    eventSince = Date.now()
+    armEventRead()
+  }
+
+  /**
+   * The read a view's request needs. One that opens never shows an old tree, and from then on events are read at the open
+   * pace. A later one starts none, also with no tree yet: each read posts graph.changed, which makes the panel ask again.
+   */
+  async function readFor(fresh: boolean, opens: boolean): Promise<void> {
+    if (fresh) return refresh()
+    if (opens) armEventRead()
+    if (lastReadAt === 0 || (opens && Date.now() - (treeAt ?? 0) > EVENT_GAP_MS)) await (refreshing ?? refresh())
+    else if (!tree) await refreshing
   }
 
   disposables.push(orca.events.on('agent.status.changed', onEvent))

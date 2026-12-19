@@ -7,7 +7,7 @@
 
 // The approved Canvas mockup (2026-12-18) ported to real data.
 
-import { routeAround } from './routes'
+import { routeAround, type Slot } from './routes'
 import type { Tree, TreeAgent, TreeWorktree, NodeState } from '../types'
 import type { LogLine } from '../canvas-console'
 import type { Account } from '../accounts'
@@ -157,52 +157,98 @@ function headOf(name: string, meta: string, w: number, icon: boolean): number {
   return 14 * name.length + 12 + 8 * meta.length > room ? P_HEAD_TWO : P_HEAD
 }
 
-/** What stands in a row below an agent: an agent it started, with its own row below it, or the block of its subagents. */
-type Branch = { agent: TreeAgent; below: Block[]; w: number; h: number }
+/**
+ * What stands in a row below an agent: an agent with its own row below it, a grid of agents with nothing below them, or
+ * the block of its subagents. `w` is the room it takes with all that is below it, `h` the height of its own level only.
+ */
+type Branch = { agent: TreeAgent; size: 'agent' | 'worker'; below: Block[]; w: number; h: number }
+type Grid = { cells: Branch[]; cols: number; cw: number; ch: number; w: number; h: number }
 type Subs = { of: TreeAgent; cols: number; w: number; h: number }
-type Block = Branch | Subs
+type Block = Branch | Grid | Subs
 
-const rowOf = (row: Block[]): number => row.reduce((s, b) => s + b.w + WG, 0) - WG
-const agentsOf = (row: Block[]): TreeAgent[] => row.flatMap((b) => ('agent' in b ? [b.agent, ...agentsOf(b.below)] : []))
-/** The height a row takes below a card, with the gap above it. */
-const rowHeight = (row: Block[]): number => (row.length > 0 ? VY + Math.max(...row.map((b) => b.h)) : 0)
-/** An agent's subagents as one block: rows of one to three small cards, each with a gutter at its left for its line. */
-function subsOf(agent: TreeAgent): Subs[] {
-  const n = agent.subagents.length
-  if (n === 0) return []
-  const cols = n <= 2 ? n : n <= 4 ? 2 : 3
-  const rows = Math.ceil(n / cols)
-  return [{ of: agent, cols, w: cols * (SZ.sub[0] + WG), h: rows * SZ.sub[1] + (rows - 1) * WG }]
+const rowOf = (row: Block[], gap = WG): number => row.reduce((s, b) => s + b.w + gap, 0) - gap
+const agentsOf = (row: Block[]): TreeAgent[] => row.flatMap((b) => ('agent' in b ? [b.agent, ...agentsOf(b.below)] : 'cells' in b ? b.cells.map((c) => c.agent) : []))
+const colsOf = (n: number): number => (n <= 2 ? n : n <= 4 ? 2 : 3)
+/** The room of n small cards in rows of one to three, each with a gutter at its left for its line. */
+const roomOf = (n: number, w: number, h: number): { cols: number; w: number; h: number } => {
+  const cols = colsOf(n), rows = Math.ceil(n / cols)
+  return { cols, w: cols * (w + WG), h: rows * h + (rows - 1) * WG }
+}
+const subsOf = (agent: TreeAgent): Subs[] => (agent.subagents.length > 0 ? [{ of: agent, ...roomOf(agent.subagents.length, SZ.sub[0], SZ.sub[1]) }] : [])
+const gridOf = (cells: Branch[]): Grid => {
+  const cw = Math.max(...cells.map((c) => c.w)), ch = Math.max(...cells.map((c) => c.h))
+  return { cells, cw, ch, ...roomOf(cells.length, cw, ch) }
 }
 
 /**
- * The agents each agent started, and the agents that are nobody's worker card: the bots' own, every one that is not a
- * child, and a child whose parent is not in the tree. In a cycle of parents the first one found again is taken as one.
- * So following `below` from those reaches every agent of the tree once.
+ * The levels of a frame, by depth. They are shared by all that stands in it, so that between two of them a strip with no
+ * card goes from side to side: the lines to other frames use it.
  */
-function family(tree: Tree, botOwn: Set<string>): { isTop: (a: TreeAgent) => boolean; below: (a: TreeAgent) => Block[]; branch: (a: TreeAgent) => Branch } {
-  const top = new Set(botOwn)
+type Levels = { y: number[]; bottom: number[] }
+function levelsOf(row: Block[], top: number): Levels {
+  const h: number[] = []
+  const visit = (blocks: Block[], depth: number): void => {
+    for (const b of blocks) {
+      h[depth] = Math.max(h[depth] ?? 0, b.h)
+      if ('agent' in b) visit(b.below, depth + 1)
+    }
+  }
+  visit(row, 0)
+  const y = h.map((_, i) => top + h.slice(0, i).reduce((s, x) => s + x + VY, 0))
+  return { y, bottom: y.map((v, i) => v + h[i]) }
+}
+
+/** An order that does not depend on the one Orca lists the agents in. */
+const inOrder = (a: TreeAgent, b: TreeAgent): number => a.title.localeCompare(b.title, 'en', { numeric: true }) || (a.id < b.id ? -1 : 1)
+
+/**
+ * Who stands below whom. An agent stands below the one that started it when both work in one worktree, whatever the link
+ * between them, and a child agent also when it works in another one. The others stand on top in their own worktree, and
+ * so does one of a cycle of parents. So following `below` from those on top reaches every agent of the tree once.
+ */
+function family(tree: Tree) {
+  const agents = Object.values(tree.agents).sort(inOrder)
+  const parentOf = (a: TreeAgent): TreeAgent | null => {
+    const p = a.parentId ? tree.agents[a.parentId] : undefined
+    return p && (a.role === 'child' || p.worktreeId === a.worktreeId) ? p : null
+  }
+  const top = new Set<string>()
   const settled = new Set<string>()
-  const agents = Object.values(tree.agents)
-  for (const a of agents) if (a.role !== 'child' || !a.parentId || !tree.agents[a.parentId]) top.add(a.id)
   for (const a of agents) {
     const path = new Set<string>()
-    let id = a.id
-    while (!top.has(id) && !settled.has(id)) {
-      if (path.has(id)) { top.add(id); break }
-      path.add(id)
-      id = tree.agents[id].parentId!
+    for (let x = a; !settled.has(x.id);) {
+      const p = path.has(x.id) ? null : parentOf(x)
+      path.add(x.id)
+      if (!p) { top.add(x.id); break }
+      x = p
     }
     for (const x of path) settled.add(x)
   }
-  const started = new Map<string, TreeAgent[]>()
-  for (const a of agents) if (!top.has(a.id)) started.set(a.parentId!, [...(started.get(a.parentId!) ?? []), a])
-  const branch = (agent: TreeAgent): Branch => {
-    const row = below(agent)
-    return { agent, below: row, w: Math.max(SZ.worker[0], rowOf(row)), h: SZ.worker[1] + rowHeight(row) }
+  const started = (a: TreeAgent): TreeAgent[] => agents.filter((x) => !top.has(x.id) && parentOf(x) === a)
+  const count = (a: TreeAgent): number => started(a).reduce((n, x) => n + 1 + count(x), 0)
+  const leads = (a: TreeAgent): boolean => (a.run !== null && a.source !== 'craftar-run') || agents.some((x) => x.parentId === a.id && x.source === 'craftar-run')
+
+  const branch = (agent: TreeAgent, size: 'agent' | 'worker', inBots = false): Branch => {
+    const row = below(agent, inBots)
+    return { agent, size, below: row, w: Math.max(SZ[size][0], rowOf(row)), h: SZ[size][1] }
   }
-  const below = (agent: TreeAgent): Block[] => [...(started.get(agent.id) ?? []).map(branch), ...subsOf(agent)]
-  return { isTop: (a) => top.has(a.id), below, branch }
+  /** Agents in one row; more than three with nothing below them go together in a grid at its end. */
+  const rowFor = (list: TreeAgent[], inBots: boolean): Block[] => {
+    const row = [...list].sort(inOrder).map((a) => branch(a, a.source === 'craftar-run' && !inBots ? 'agent' : 'worker', inBots))
+    const alone = row.filter((b) => b.below.length === 0)
+    return alone.length > 3 ? [...row.filter((b) => b.below.length > 0), gridOf(alone)] : row
+  }
+  const below = (agent: TreeAgent, inBots = false, more: TreeAgent[] = []): Block[] => [...rowFor([...started(agent), ...more], inBots), ...subsOf(agent)]
+  /** The one that leads a run first, then the one with the most agents below it, else as they come. */
+  const ranked = (list: TreeAgent[]): TreeAgent[] => [...list].sort((a, b) => Number(leads(b)) - Number(leads(a)) || count(b) - count(a))
+  return {
+    branch, below, ranked,
+    isTop: (a: TreeAgent): boolean => top.has(a.id),
+    /** Those on top in a worktree, in the order they are drawn. */
+    topsOf: (worktreeId: string): TreeAgent[] => ranked(agents.filter((a) => a.worktreeId === worktreeId && top.has(a.id))),
+    /** A bot's card stands on top, whoever started its agent. */
+    raise: (a: TreeAgent): void => { top.add(a.id) },
+  }
 }
 
 type TileInfo = {
@@ -210,20 +256,13 @@ type TileInfo = {
   branch: string
   run: string | null
   agents: TreeAgent[] // every agent drawn in the tile, in the order of their cards
-  coord: TreeAgent | null
-  coordWorkers: Block[] // what the coordinator started itself
-  columns: { agent: TreeAgent; workers: Block[] }[]
+  row: Branch[] // the agents on top, each with its tree below it
   need: boolean // one of them waits for the person
   mostRecentUpdatedAt: number
 }
 
-function tileOf(tile: TileInfo): { w: number; h: number; cols: number[] } {
-  const cols = tile.columns.map((col) => Math.max(SZ.agent[0], rowOf(col.workers)))
-  const cw = cols.reduce((s, c) => s + c, 0) + GX * Math.max(0, cols.length - 1)
-  const top = tile.coord ? SZ.agent[1] + rowHeight(tile.coordWorkers) : 0
-  const columns = tile.columns.length > 0 ? SZ.agent[1] + Math.max(...tile.columns.map((col) => rowHeight(col.workers))) : 0
-  const ht = HEAD + top + (top && columns ? VY : 0) + columns + PAD
-  return { w: Math.max(cw, SZ.agent[0], rowOf(tile.coordWorkers)) + 2 * PAD, h: ht, cols }
+function tileOf(tile: TileInfo): { w: number; h: number } {
+  return { w: Math.max(SZ.agent[0], rowOf(tile.row, GX)) + 2 * PAD, h: (levelsOf(tile.row, HEAD).bottom.at(-1) ?? HEAD) + PAD }
 }
 
 /** Collect all agents whose worktreeId matches the given worktree id */
@@ -238,15 +277,9 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
   const edges: Edge[] = []
   const ext = extras ?? { bots: [], projects: {}, tokens: {} }
 
-  // Build a set of worktrees that have a bot set
-  const botWorktreeIds = new Set<string>()
-  for (const p of tree.projects) {
-    for (const wt of p.worktrees) {
-      if (wt.bot) botWorktreeIds.add(wt.id)
-    }
-  }
+  const { isTop, topsOf, ranked, below, branch, raise } = family(tree)
 
-  // Build bot cards: one per worktree whose bot is set (its first agent's card),
+  // Build bot cards: one per worktree whose bot is set (the card of the agent that stands on top there),
   // then one per listed bot with no such worktree
   type BotCardInfo = {
     botName: string
@@ -254,7 +287,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
     agent: TreeAgent | null
     wt: TreeWorktree | null
     log: LogLine[]
-    otherAgents: TreeAgent[] // other agents of this worktree (not the bot's own agent)
+    otherAgents: TreeAgent[] // the others on top in this worktree
   }
   const botCards: BotCardInfo[] = []
   const usedBotNames = new Set<string>()
@@ -262,13 +295,11 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
   for (const p of tree.projects) {
     for (const wt of p.worktrees) {
       if (!wt.bot) continue
-      // Find all agents in this worktree
       const wtAgents = collectWorktreeAgents(wt.id, tree)
-      const firstAgent = wtAgents[0] ?? null
+      const firstAgent = ranked(wtAgents.filter(isTop))[0] ?? wtAgents[0] ?? null
+      if (firstAgent) raise(firstAgent)
       const botInfo = ext.bots.find((b) => b.name === wt.bot) ?? null
-      // Other agents of this worktree (every agent but the first one, which is the bot card's own)
-      const otherAgents = wtAgents.slice(1)
-      botCards.push({ botName: wt.bot, botInfo, agent: firstAgent, wt, log: firstAgent ? (logs[firstAgent.id] ?? []) : [], otherAgents })
+      botCards.push({ botName: wt.bot, botInfo, agent: firstAgent, wt, log: firstAgent ? (logs[firstAgent.id] ?? []) : [], otherAgents: wtAgents.filter((a) => a !== firstAgent && isTop(a)) })
       usedBotNames.add(wt.bot)
     }
   }
@@ -280,50 +311,71 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
     }
   }
 
-  const { isTop, below, branch } = family(tree, new Set(botCards.flatMap((b) => (b.agent ? [b.agent.id] : []))))
+  // For the lines: the agents that stand in the row of the one that started them, the line into a cell of a grid, and
+  // where each card stands, for a line to or from another frame.
+  const placed = new Set<string>()
+  const into = new Map<string, string>()
+  const slots = new Map<string, Slot>()
+
+  type Above = { id: string; title: string; cx: number; bottom: number }
 
   // An agent's subagents. Each line goes down the gutter at its card's left, so that it crosses no other card.
-  const placeSubs = (b: Subs, x: number, cx: number, y: number, frame: string): void => {
+  const placeSubs = (b: Subs, x: number, y: number, frame: string, by: Above): void => {
     b.of.subagents.forEach((s, i) => {
       const sx = x + WG + (i % b.cols) * (SZ.sub[0] + WG)
       const sy = y + Math.floor(i / b.cols) * (SZ.sub[1] + WG)
       subs.push({
         id: s.id, parent: b.of.id, frame, engine: b.of.agentType.toLowerCase(), type: s.agentType, task: s.description,
         look: s.state === 'waiting' ? 'idle' : s.state, since: s.startedAt,
-        link: `M${cx},${y - VY} V${y - VY / 2} H${sx - WG / 2} V${sy + SZ.sub[1] / 2} H${sx}`,
+        link: `M${by.cx},${by.bottom} V${y - VY / 2} H${sx - WG / 2} V${sy + SZ.sub[1] / 2} H${sx}`,
         x: sx, y: sy, w: SZ.sub[0], h: SZ.sub[1],
       })
     })
   }
 
-  // A row of worker cards and subagents centred on cx, the middle of the card it belongs to, each with its own row below
-  const placeRow = (row: Block[], cx: number, y: number, parent: string, frame: string, ws: string): void => {
-    let x = cx - rowOf(row) / 2
+  const placeCard = ({ agent, size }: Branch, x: number, y: number, frame: string, ws: string, by: Above | null): void => {
+    if (by && agent.parentId === by.id) placed.add(agent.id)
+    nodes.push({
+      frame,
+      card: cardOf(tree, agent),
+      size,
+      look: lookOf(agent),
+      what: agent.description,
+      log: logs[agent.id] ?? [],
+      workerOf: size === 'worker' && by ? by.title : null,
+      since: agent.stateSince,
+      avatar: null,
+      foot: { left: null, ws, host: 'this computer', tok: ext.tokens[agent.id] ?? null, age: agent.stateSince },
+      paused: false,
+      x,
+      y,
+      w: SZ[size][0],
+      h: SZ[size][1],
+    })
+  }
+
+  // A row centred on cx at one level, below the card `by` or on top of its worktree, each agent with its own row below it
+  const placeRow = (row: Block[], cx: number, levels: Levels, depth: number, frame: string, ws: string, by: Above | null, gap = WG): void => {
+    const y = levels.y[depth], bottom = levels.bottom[depth]
+    let x = cx - rowOf(row, gap) / 2
     for (const b of row) {
-      if ('of' in b) {
-        placeSubs(b, x, cx, y, frame)
-        x += b.w + WG
-        continue
+      if ('agent' in b) {
+        const mid = x + b.w / 2
+        placeCard(b, mid - SZ[b.size][0] / 2, y, frame, ws, by)
+        slots.set(b.agent.id, { top: y, bottom })
+        placeRow(b.below, mid, levels, depth + 1, frame, ws, { id: b.agent.id, title: b.agent.title, cx: mid, bottom: y + b.h })
+      } else if ('cells' in b) {
+        for (const [i, cell] of b.cells.entries()) {
+          const gutter = x + WG / 2 + (i % b.cols) * (b.cw + WG), top = y + Math.floor(i / b.cols) * (b.ch + WG)
+          const mid = gutter + WG / 2 + b.cw / 2
+          placeCard(cell, mid - cell.w / 2, top, frame, ws, by)
+          slots.set(cell.agent.id, { top: y, bottom, gutter })
+          if (by) into.set(cell.agent.id, `M${by.cx},${by.bottom} V${y - VY / 2} H${gutter} V${top - 8} H${mid} V${top}`)
+        }
+      } else if (by) {
+        placeSubs(b, x, y, frame, by)
       }
-      nodes.push({
-        frame,
-        card: cardOf(tree, b.agent),
-        size: 'worker',
-        look: lookOf(b.agent),
-        what: b.agent.description,
-        log: logs[b.agent.id] ?? [],
-        workerOf: parent,
-        since: b.agent.stateSince,
-        avatar: null,
-        foot: { left: null, ws, host: 'this computer', tok: ext.tokens[b.agent.id] ?? null, age: b.agent.stateSince },
-        paused: false,
-        x: x + (b.w - SZ.worker[0]) / 2,
-        y,
-        w: SZ.worker[0],
-        h: SZ.worker[1],
-      })
-      placeRow(b.below, x + b.w / 2, y + SZ.worker[1] + VY, b.agent.title, frame, ws)
-      x += b.w + WG
+      x += b.w + gap
     }
   }
 
@@ -335,12 +387,14 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
     // Position bot cards in one row from x 30, y 70, gap 24
     let bx = 30
     const botCardTop = 70
-    let maxRowHeight = SZ.bot[1] as number // at least the bot card height
+    const botCardBottom = botCardTop + SZ.bot[1]
+    const unders = botCards.map((bc) => (bc.agent ? below(bc.agent, true, bc.otherAgents) : []))
+    const levels = levelsOf(unders.flat(), botCardBottom + VY) // one for all bots
 
     let rowLeft = bx // where the next row of worker cards may start
     let right = 0 // the right edge of the cards so far
 
-    for (const bc of botCards) {
+    for (const [i, bc] of botCards.entries()) {
       const id = bc.agent ? bc.agent.id : `bot:${bc.botInfo?.id ?? bc.botName}`
       const engine = (bc.botInfo?.agent || bc.agent?.agentType || '').toLowerCase()
       const state = bc.agent ? bc.agent.state : 'done' as NodeState
@@ -350,11 +404,8 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       const avatar = bc.botInfo?.avatar ?? null
       const foot = { left: count(chats, 'chat'), ws: null, host: 'this computer', tok: bc.agent ? (ext.tokens[bc.agent.id] ?? null) : null, age: bc.agent?.stateSince ?? null }
 
-      // What goes in a row under its card: its worktree's other agents and those the bot's own agent started
-      const own = bc.agent
-      const started = own ? below(own) : []
-      const under = bc.otherAgents.flatMap((a): Block[] => (isTop(a) ? [branch(a)] : started.filter((b) => 'agent' in b && b.agent === a)))
-      under.push(...started.filter((b) => !under.includes(b)))
+      // In a row under its card: what the bot's own agent started, and the others on top in its worktree
+      const under = unders[i]
       // A row wider than its card moves the two of them right, only as far as the region's edge or the last row asks
       if (under.length > 0) bx = Math.max(bx, rowLeft + (rowOf(under) - SZ.bot[0]) / 2)
 
@@ -376,11 +427,11 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
         h: SZ.bot[1],
       })
 
-      // Under it, each with its own below
-      if (under.length > 0) {
-        placeRow(under, bx + SZ.bot[0] / 2, botCardTop + SZ.bot[1] + VY, bc.botName, 'bots', bc.wt?.branch ?? '')
-        maxRowHeight = Math.max(maxRowHeight, SZ.bot[1] + rowHeight(under))
-        const rowRight = bx + (SZ.bot[0] + rowOf(under)) / 2
+      if (bc.agent) slots.set(bc.agent.id, { top: botCardTop, bottom: botCardBottom })
+      if (bc.agent && under.length > 0) {
+        const cx = bx + SZ.bot[0] / 2
+        placeRow(under, cx, levels, 0, 'bots', bc.wt?.branch ?? '', { id: bc.agent.id, title: bc.botName, cx, bottom: botCardBottom })
+        const rowRight = cx + rowOf(under) / 2
         rowLeft = rowRight + WG
         right = Math.max(right, rowRight)
       }
@@ -392,8 +443,8 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
     // Bots region width: the right edge of its cards + 30
     botsRegionWidth = right + 30
 
-    // Bots region height: 70 on top + card height + possible worker rows + 30 below
-    botsRegionHeight = botCardTop + maxRowHeight + 30
+    // Bots region height: down to the lowest card + 30
+    botsRegionHeight = (levels.bottom.at(-1) ?? botCardBottom) + 30
 
     const botsRegion: Region = {
       id: 'bots',
@@ -469,36 +520,18 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
         continue
       }
 
-      // The first coordinator goes on top, with what it started itself right below it
-      const tops = wtAgents.filter(isTop)
-      const coord = tops.find((a) => a.role === 'coordinator') ?? null
-      const coordWorkers = coord ? below(coord) : []
-
-      // Columns: the other agents that are nobody's worker card (a second coordinator is also a column)
-      const columns = tops.filter((a) => a !== coord).map((agent) => ({ agent, workers: below(agent) }))
-
-      const drawn = [...(coord ? [coord] : []), ...agentsOf(coordWorkers), ...columns.flatMap((c) => [c.agent, ...agentsOf(c.workers)])]
+      const row = topsOf(wt.id).map((a) => branch(a, 'agent'))
+      const drawn = agentsOf(row)
 
       // Most recent updatedAt among all agents
       const mostRecentUpdatedAt = Math.max(...wtAgents.map((a) => a.updatedAt ?? 0))
 
-      // Find run from coordinator or any agent with source craftar-run
-      let run: string | null = null
-      if (coord && coord.run) run = coord.run
-      if (!run) {
-        for (const a of wtAgents) {
-          if (a.run) { run = a.run; break }
-        }
-      }
-
       tiles.push({
         id: wt.id,
         branch: wt.branch ?? wt.label,
-        run,
+        run: drawn.find((a) => a.run)?.run ?? null,
         agents: drawn,
-        coord,
-        coordWorkers,
-        columns,
+        row,
         need: drawn.some((a) => lookOf(a) === 'needs'),
         mostRecentUpdatedAt,
       })
@@ -577,69 +610,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
         agents: wtAgentChips,
       })
 
-      // Position nodes inside the tile
-      const cwSum = t.cols.reduce((s, c) => s + c, 0) + GX * Math.max(0, t.cols.length - 1)
-      let ox = PAD + (t.w - 2 * PAD - cwSum) / 2
-      let rowY = HEAD
-
-      // Coordinator on top
-      if (tile.coord) {
-        const card = cardOf(tree, tile.coord)
-        const foot = { left: null, ws: tile.branch, host: 'this computer', tok: ext.tokens[tile.coord.id] ?? null, age: tile.coord.stateSince }
-        nodes.push({
-          frame: projectRegion.id,
-          card,
-          size: 'agent',
-          look: lookOf(tile.coord),
-          what: tile.coord.description,
-          log: logs[tile.coord.id] ?? [],
-          workerOf: null,
-          since: tile.coord.stateSince,
-          avatar: null,
-          foot,
-          paused: false,
-          x: ax + (t.w - SZ.agent[0]) / 2,
-          y: ay + rowY,
-          w: SZ.agent[0],
-          h: SZ.agent[1],
-        })
-        rowY += SZ.agent[1] + VY
-
-        // What the coordinator started itself, above its agents' columns
-        placeRow(tile.coordWorkers, ax + t.w / 2, ay + rowY, tile.coord.title, projectRegion.id, tile.branch)
-        rowY += rowHeight(tile.coordWorkers)
-      }
-
-      // Columns of agents with their workers below
-      for (let i = 0; i < tile.columns.length; i++) {
-        const col = tile.columns[i]
-        const colW = t.cols[i]
-
-        const card = cardOf(tree, col.agent)
-        const agentX = ax + ox + (colW - SZ.agent[0]) / 2
-        const afoot = { left: null, ws: tile.branch, host: 'this computer', tok: ext.tokens[col.agent.id] ?? null, age: col.agent.stateSince }
-        nodes.push({
-          frame: projectRegion.id,
-          card,
-          size: 'agent',
-          look: lookOf(col.agent),
-          what: col.agent.description,
-          log: logs[col.agent.id] ?? [],
-          workerOf: null,
-          since: col.agent.stateSince,
-          avatar: null,
-          foot: afoot,
-          paused: false,
-          x: agentX,
-          y: ay + rowY,
-          w: SZ.agent[0],
-          h: SZ.agent[1],
-        })
-
-        placeRow(col.workers, ax + ox + colW / 2, ay + rowY + SZ.agent[1] + VY, col.agent.title, projectRegion.id, tile.branch)
-
-        ox += colW + GX
-      }
+      placeRow(tile.row, ax + t.w / 2, levelsOf(tile.row, ay + HEAD), 0, projectRegion.id, tile.branch, null, GX)
 
       cx += t.w + TILE_GAP
       rowH = Math.max(rowH, t.h)
@@ -678,22 +649,13 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
   const height = Math.max(botsRegionHeight, projectsHeight)
 
   // Create edges: one edge per drawn agent whose parentId is drawn
-  const drawnIds = new Set(nodes.map((n) => n.card.id))
   const at = new Map(nodes.map((n) => [n.card.id, n]))
-  // The agents with something they started in a row below them
-  const hasRow = new Set([...subs.map((x) => x.parent), ...nodes.filter((n) => n.size === 'worker').map((n) => tree.agents[n.card.id]?.parentId)])
   for (const node of nodes) {
     const agent = tree.agents[node.card.id]
     const from = agent?.parentId ? at.get(agent.parentId) : undefined
-    const path = from && node.size !== 'worker' && hasRow.has(from.card.id) ? routeAround(from, node, regions) : undefined
-    if (agent && agent.parentId && drawnIds.has(agent.parentId)) {
-      edges.push({
-        from: agent.parentId,
-        to: agent.id,
-        kind: agent.source === 'craftar-run' ? 'run' : 'link',
-        ...(path ? { path } : {}),
-      })
-    }
+    if (!from) continue
+    const path = placed.has(agent.id) ? into.get(agent.id) : routeAround(from, node, regions, slots.get(from.card.id)!, slots.get(agent.id)!)
+    edges.push({ from: from.card.id, to: agent.id, kind: agent.source === 'craftar-run' ? 'run' : 'link', ...(path ? { path } : {}) })
   }
 
   return { regions, nodes, subs, edges, width, height }

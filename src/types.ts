@@ -147,7 +147,11 @@ export type Tree = {
 }
 
 export type RunHandles = {
+  /** The run's folder, which tells two runs of one name apart; never shown. */
+  dir?: string
   run: string
   coordinator: string | null
+  /** A coordinator.handle stands in the folder, also one that holds no handle or is not a plain file. */
+  coordinatorFile?: boolean
   agents: string[]
 }

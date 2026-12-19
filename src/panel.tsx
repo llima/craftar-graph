@@ -26,7 +26,7 @@ import type { Account } from './accounts'
 import type { ForecastView, ForecastRow, WindowForecast } from './forecast'
 import type { CleanupRow, CleanupKeep, CleanupMerge } from './cleanup'
 import type { Digest, TodayEntry, CleanupRowSummary } from './today'
-import { digestLine } from './today'
+import { digestLine, todayKeys } from './today'
 import { viewItems, openTarget, details, formatResetTime, type ViewFilter } from './view'
 import { maskSecrets } from './console'
 import { t } from './i18n'
@@ -64,9 +64,9 @@ const FILTER_OPTIONS = [
 ] as const
 const FILTER_OF: Record<string, ViewFilter> = { all: 'all', waiting: 'waiting', stuck: 'stuck' }
 
-async function loadSnapshot(): Promise<void> {
+async function loadSnapshot(opened = false): Promise<void> {
   try {
-    const snap = (await plugin.request('graph.snapshot', { fresh: false, watching: true })) as Snapshot
+    const snap = (await plugin.request('graph.snapshot', { fresh: false, watching: true, ...(opened ? { opened } : {}) })) as Snapshot
     set(snapshotAtom, snap)
     // Reset the filter to 'all' when the chosen option is no longer available
     const currentFilter = read(filterAtom)
@@ -166,7 +166,7 @@ export function setup(ctx: PanelContext): void {
   )
 
   // Load initial data
-  void loadSnapshot()
+  void loadSnapshot(true)
   void loadCollapsed()
 }
 
@@ -186,6 +186,7 @@ function TodaySection(props: {
   const { today, collapsed, onToggle, onSelect, onSelectWorktree } = props
   // Today section is open by default
   const isOpen = collapsed['section:today'] !== true
+  const keys = todayKeys(today.entries)
 
   const handleEntryPress = (entry: TodayEntry) => {
     if (entry.agentId) {
@@ -205,9 +206,9 @@ function TodaySection(props: {
         <Text>{digestLine(today.digest)}</Text>
         {today.entries.length > 0 && (
           <List label={t('cg.section.today')}>
-            {today.entries.map((entry) => (
+            {today.entries.map((entry, i) => (
               <ListItem
-                key={entry.id}
+                key={keys[i]}
                 title={entry.title}
                 description={entry.line}
                 onPress={entry.agentId || entry.worktreeKey ? () => handleEntryPress(entry) : undefined}

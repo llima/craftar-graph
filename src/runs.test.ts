@@ -30,7 +30,7 @@ test('criterion 12: the adapter opens only coordinator.handle and agent-<N>.hand
   const opened: string[] = []
   const spy: RunFs = { ...nodeRunFs, readFile: (p) => { opened.push(p); return nodeRunFs.readFile(p) } }
   const runs = readRunHandles(root, spy)
-  assert.deepEqual(runs, [{ run: '2026-12-17-acme', coordinator: 'term_c', agents: ['term_a1', 'term_a2', 'term_a10'] }])
+  assert.deepEqual(runs, [{ dir: join(root, '2026-12-17-acme'), run: '2026-12-17-acme', coordinator: 'term_c', coordinatorFile: true, agents: ['term_a1', 'term_a2', 'term_a10'] }])
   assert.deepEqual(opened.map((p) => p.slice(root.length + 1)).sort(), [
     '2026-12-17-acme/agent-1.handle', '2026-12-17-acme/agent-10.handle', '2026-12-17-acme/agent-2.handle',
     '2026-12-17-acme/agent-4.handle', '2026-12-17-acme/coordinator.handle',
