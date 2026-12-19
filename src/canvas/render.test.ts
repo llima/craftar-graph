@@ -26,7 +26,7 @@ test('every value goes into the page as text, never as markup', () => {
     regionHtml({ id: 'wt', kind: 'wt', project: 'p', x: 0, y: 0, w: 10, h: 10, branch: EVIL, run: EVIL, need: true, agents: [['claude', 'needs']] } as Region),
     regionHtml({ id: 'p', kind: 'project', x: 0, y: 0, w: 10, h: 10, name: EVIL, meta: EVIL } as Region),
     regionHtml({ id: 'i', kind: 'idle', project: 'p', x: 0, y: 0, w: 10, h: 10, items: [{ id: 'w', branch: EVIL }] } as Region),
-    kpisHtml({ working: 1, waiting: 0, tokensToday: 5, busiest: { label: EVIL, pct: 50, runsOut: EVIL, resets: EVIL }, totalTokens: 1, cost: EVIL }),
+    kpisHtml({ working: 1, waiting: 0, tokensToday: 5, busiest: { label: EVIL, pct: 50, runsOut: EVIL, resets: EVIL } }),
   ]) {
     assert.ok(!html.includes('<img src=x'), html)
     assert.ok(!html.includes('onerror=alert(1)>'), html)
@@ -43,10 +43,10 @@ test('a card shows its name, its console lines and, for a worker, whose worker i
 })
 
 test('the header shows the B7 numbers', () => {
-  const h = kpisHtml({ working: 14, waiting: 2, tokensToday: 41_200_000, busiest: { label: 'Claude · week', pct: 58, runsOut: null, resets: null }, totalTokens: 3_100_000_000, cost: null })
+  const h = kpisHtml({ working: 14, waiting: 2, tokensToday: 12_300_000, busiest: { label: 'Claude · week', pct: 58, runsOut: null, resets: null } })
   assert.match(h, />14</)
   assert.match(h, /waiting for you/)
-  assert.match(h, /41\.2M/)
+  assert.match(h, /12\.3M/)
   assert.match(h, /58%/)
   assert.match(h, /Claude · week/)
 })

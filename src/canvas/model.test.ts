@@ -89,36 +89,27 @@ test('console lines go on their card, and a card with none gets an empty list', 
   assert.deepEqual(n.b1.log, [])
 })
 
-test('B7: header numbers are working, waiting, tokens today, the busiest window, total tokens and cost with a price', () => {
+test('B7: header numbers are working, waiting, tokens today and the busiest window', () => {
   const t = acmeTree()
   const h = headerNumbers({
     tree: t,
-    tokensToday: { total: 41_200_000, since: 0 },
+    tokensToday: { total: 12_300_000, since: 0 },
     accounts: { list: [
       { key: 'k1', provider: 'claude', label: 'Claude', active: true, plan: null, windows: [{ label: 'week', used: 58, resetsAt: null }, { label: '5h', used: 12, resetsAt: null }], note: null },
       { key: 'k2', provider: 'codex', label: 'Codex', active: true, plan: null, windows: [{ label: 'week', used: 20, resetsAt: null }], note: null },
     ], forecast: null, error: null },
-    cost: { workspaces: [
-      { id: 'w1', kind: 'workspace', label: 'acme', project: 'acme-shop', tokens: 2_000_000, sessions: 1, workers: 0, workspaces: [], agentId: null },
-      { id: 'w2', kind: 'workspace', label: 'acme2', project: 'acme-shop', tokens: 1_000_000, sessions: 1, workers: 0, workspaces: [], agentId: null },
-    ], tasks: [], price: { perMillion: 2, unit: 'USD' }, money: {}, note: null, error: null },
   })
   assert.equal(h.working, 4) // c (watching its workers), a1, w1, b1
   assert.equal(h.waiting, 1)
-  assert.equal(h.tokensToday, 41_200_000)
+  assert.equal(h.tokensToday, 12_300_000)
   assert.deepEqual(h.busiest && { label: h.busiest.label, pct: h.busiest.pct }, { label: 'Claude · week', pct: 58 })
-  assert.equal(h.totalTokens, 3_000_000)
-  assert.equal(h.cost, '6.00 USD')
 })
 
-test('B7: no price means no cost, no accounts means no busiest window', () => {
+test('B7: no accounts means no busiest window', () => {
   const h = headerNumbers({
     tree: { projects: [], agents: {} }, tokensToday: { total: null, since: null },
     accounts: { list: [], forecast: null, error: null },
-    cost: { workspaces: [], tasks: [], price: null, money: {}, note: null, error: null },
   })
   assert.equal(h.busiest, null)
-  assert.equal(h.cost, null)
   assert.equal(h.tokensToday, null)
-  assert.equal(h.totalTokens, 0)
 })

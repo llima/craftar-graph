@@ -31,12 +31,12 @@ function folder(files: Record<string, unknown> = FILES, dir = tempDir()): string
 }
 const read = (dir: string, cache: StatsCache = new Map()) => readOrcaStats(dir, cache, NOW)
 
-test('the numbers are those of Orca\'s screen: its workspaces, the last 30 days, the cache read and written', async () => {
+test('the numbers are those of Orca\'s screen: its workspaces, the last 30 days, the cache included', async () => {
   const s = await read(folder())
   // Claude: 3 days of 100 k; Codex: 2 days of 101 k. The day before the period and the row of no workspace are out
   assert.deepEqual(s, {
     started: 1234, workedMs: 7_200_000, prs: 7, since: 1_577_923_200_000,
-    tokens: 502_000, activeDays: 4, cacheShare: (3 * 98_000 + 2 * 90_000) / (3 * 99_000 + 2 * 100_000),
+    tokens: 502_000, activeDays: 4,
     engines: ['Claude', 'Codex'], at: NOW,
   })
 })

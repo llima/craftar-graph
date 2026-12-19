@@ -55,10 +55,10 @@ function host(extra: Record<string, unknown>, collapsed: Record<string, boolean>
     'graph.open': () => ({ ok: true }),
   } as never })
 }
-const WS = { id: 'ws:wt-main', kind: 'workspace', label: 'acme-portal · main', project: 'acme-portal', tokens: 412_000_000, sessions: 3, workers: 0, workspaces: ['acme-portal · main'], agentId: null }
+const WS = { id: 'ws:wt-main', kind: 'workspace', label: 'acme-portal · main', project: 'acme-portal', tokens: 345_000_000, sessions: 3, workers: 0, workspaces: ['acme-portal · main'], agentId: null }
 
 test('each Cost group says its period', async () => {
-  view = await mount(panel, { host: host({ cost: { workspaces: [WS], tasks: [], price: null, money: {}, note: null, error: null }, tokensToday: { total: 70_900_000, since: null } }) })
+  view = await mount(panel, { host: host({ cost: { workspaces: [WS], tasks: [], price: null, money: {}, note: null, error: null }, tokensToday: { total: 6_700_000, since: null } }) })
   assert.ok(view.find({ text: 'Today, since 00:00' }), 'the Today row says its period')
   assert.ok(view.find({ text: "All time, every session the plugin reads" }), 'the workspace rows say theirs')
   const texts = view.findAll({ type: 'Text' }).map((e) => e.text)
@@ -67,8 +67,8 @@ test('each Cost group says its period', async () => {
   const rows = view.findAll({ type: 'KeyValue' }).map((e) => e.text)
   assert.equal(rows.length, 2, rows.join(' | '))
   assert.match(rows[0], /Today/)
-  assert.doesNotMatch(rows[0], /412\.0M/)
-  assert.match(rows[1], /acme-portal · main.*412\.0M/)
+  assert.doesNotMatch(rows[0], /345\.0M/)
+  assert.match(rows[1], /acme-portal · main.*345\.0M/)
 })
 
 test('a partial Today says the time it started counting', async () => {

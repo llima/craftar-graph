@@ -12,7 +12,6 @@ import type { Tree, TreeAgent, TreeProject, TreeWorktree, NodeState } from '../t
 import type { LogLine } from '../canvas-console'
 import { lookOf, type Look } from '../views'
 import type { Account } from '../accounts'
-import { formatMoney, type Price } from '../price'
 import type { CanvasSnapshot, CanvasExtras } from '../canvas-types'
 
 export type { CanvasExtras } from '../canvas-types'
@@ -637,8 +636,6 @@ export type HeaderNumbers = {
   waiting: number
   tokensToday: number | null
   busiest: { label: string; pct: number; runsOut: string | null; resets: string | null } | null
-  totalTokens: number
-  cost: string | null
 }
 
 /** When the window runs out at this pace, from the forecast rows: "in ~18 h", or null when it lasts past its reset. */
@@ -656,7 +653,6 @@ export function headerNumbers(s: {
   tree: Tree
   tokensToday: { total: number | null; since: number | null }
   accounts: { list: Account[]; forecast: unknown; error: string | null }
-  cost: { workspaces: { tokens: number; [key: string]: unknown }[]; tasks: unknown[]; price: Price | null; money: Record<string, unknown>; note: string | null; error: string | null }
 }): HeaderNumbers {
   // Count working and waiting agents
   let working = 0
@@ -698,22 +694,14 @@ export function headerNumbers(s: {
     }
   }
 
-  // Total tokens from cost workspaces
-  const totalTokens = s.cost.workspaces.reduce((sum, ws) => sum + ws.tokens, 0)
-
-  // Cost string
-  const cost = s.cost.price ? formatMoney(totalTokens, s.cost.price) : null
-
   return {
     working,
     waiting,
     tokensToday: s.tokensToday.total,
     busiest,
-    totalTokens,
-    cost,
   }
 }
 
 export function headerOf(s: CanvasSnapshot): HeaderNumbers {
-  return headerNumbers({ tree: s.tree, tokensToday: s.tokensToday, accounts: s.accounts, cost: s.cost })
+  return headerNumbers({ tree: s.tree, tokensToday: s.tokensToday, accounts: s.accounts })
 }

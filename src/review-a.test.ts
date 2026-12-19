@@ -114,3 +114,10 @@ test('graph.cleanup.scan answers rows from the stub, and Antigravity unreadable 
   main.setAntigravityForTests({ open: null })
   await w.deactivate()
 })
+
+test('a workspace row with no address counts no session that has no workspace', () => {
+  const t = buildTree({ worktrees: [], terminals: [], dispatches: [], runs: [] })
+  const bare = worktree({ worktreeId: 'wt-bare', displayName: 'feat/bare', address: undefined } as never)
+  const v = costView({ tree: t, worktrees: [bare], price: null, agentTokens: {}, sessions: [{ sessionId: 'agy:c1', workspaceId: null, totalTokens: 900 }] })
+  assert.deepEqual(v.workspaces.map((w) => w.tokens), [900])
+})

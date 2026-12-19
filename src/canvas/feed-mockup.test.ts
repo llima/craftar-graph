@@ -28,7 +28,7 @@ test('Feed: a Today entry is the mockup\'s row: time, engine icon, one div with 
 
 test('Feed: the digest lists who waits for you by name, as the mockup does, not a count', () => {
   const cards = feedCards(tree())
-  const digest = { since: 0, workers: { working: 2, waiting: 1, done: 1 }, stuck: 0, tokens: { spent: 41_200_000, partial: false }, tightest: null }
+  const digest = { since: 0, workers: { working: 2, waiting: 1, done: 1 }, stuck: 0, tokens: { spent: 12_300_000, partial: false }, tightest: null }
   const html = feedHtml(cards, digest, [])
   assert.match(html, /<h5>Waiting for you<\/h5><ul><li>AGENT 3 acme coupon api<span class="w attn">waits for an answer<\/span><\/li><\/ul>/)
 })

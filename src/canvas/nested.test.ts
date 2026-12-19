@@ -28,7 +28,7 @@ function check(t: Tree, l: L, at = ''): void {
   const rows = groupRows(l)
   assert.deepEqual(rows.flatMap((r) => r.needs).length, waiting.length, `${at} Groups`)
   assert.equal(feedCards(t).filter((c) => c.type === 'waits for an answer').length, waiting.length)
-  assert.equal(headerNumbers({ tree: t, tokensToday: { total: null, since: null }, accounts: { list: [], forecast: null, error: null }, cost: { workspaces: [], tasks: [], price: null, money: {}, note: null, error: null } }).waiting, waiting.length)
+  assert.equal(headerNumbers({ tree: t, tokensToday: { total: null, since: null }, accounts: { list: [], forecast: null, error: null } }).waiting, waiting.length)
   for (const r of rows.filter((x) => x.id !== 'bots' && !x.drawnIn)) {
     const meta = l.regions.find((x) => x.id === r.id)!.meta!
     assert.match(meta, new RegExp(`\u00b7 ${r.agents} agent${r.agents === 1 ? '' : 's'}${r.needs.length ? ` \u00b7 ${r.needs.length} ${r.needs.length === 1 ? 'needs' : 'need'} you` : ''}$`), `${at} ${r.name}`)
