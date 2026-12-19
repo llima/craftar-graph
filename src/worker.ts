@@ -215,9 +215,15 @@ export default function activate(orca: OrcaWorkerApi): void {
   let lastBotRows: BotRow[] = []
   let lastAgentTokens: Record<string, number> = {}
 
-  // Timers
+  // Timers and event-driven reads
+  const EVENT_QUIET_MS = 500
+  const EVENT_GAP_WATCHING_MS = 2_000
   let eventTimer: ReturnType<typeof setTimeout> | null = null
   let pollTimer: ReturnType<typeof setTimeout> | null = null
+  // Event-driven reads: the first event since the last read arms the timer, later events do not push it back.
+  // The gap is 2s while watching (to show new states quickly) and refreshSeconds with both closed (to save processes).
+  let eventSince: number | null = null
+  let lastReadAt = 0
 
   const getHome = (): string => homeOverride ?? homedir()
 
@@ -244,6 +250,10 @@ export default function activate(orca: OrcaWorkerApi): void {
   }
 
   async function doRefresh(): Promise<void> {
+    // A read covers the events before it: drop the pending one and note the start
+    if (eventTimer) { clearTimeout(eventTimer); eventTimer = null }
+    eventSince = null
+    lastReadAt = Date.now()
     await loadSettings()
     const now = Date.now()
 
@@ -410,7 +420,10 @@ export default function activate(orca: OrcaWorkerApi): void {
   // Panel handlers
   disposables.push(
     orca.panels.handle('graph.snapshot', async (input) => {
-      const inp = (input ?? {}) as { fresh?: boolean; watching?: boolean }
+      const inp = (input ?? {}) as { fresh?: boolean; watching?: boolean; opened?: boolean }
+      // Check if this request opens the view: nobody was watching, or the input says opened: true
+      const wasWatching = isWatching()
+      const opens = !wasWatching || inp.opened === true
       if (inp.watching !== false) {
         lastWatch = Date.now()
         schedulePoll()
@@ -418,6 +431,18 @@ export default function activate(orca: OrcaWorkerApi): void {
 
       if (inp.fresh || !tree) {
         await refresh()
+      } else if (opens) {
+        // Opening the view: if the tree is older than 2s, wait for a read; else if an event is held back, re-arm at the open pace
+        const now = Date.now()
+        const treeAge = treeAt !== null ? now - treeAt : Infinity
+        if (treeAge > EVENT_GAP_WATCHING_MS) {
+          // Tree is old: read now. If a read is already running, wait for it and do not start another.
+          await (refreshing ?? refresh())
+        } else if (eventSince !== null) {
+          // Tree is young but an event is held back: re-arm the timer at the open pace
+          if (eventTimer) { clearTimeout(eventTimer); eventTimer = null }
+          armEventTimer()
+        }
       }
 
       // Build Today section from memory, never stored; null when there is none (undefined is not JSON to Orca)
@@ -446,11 +471,26 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   disposables.push(
     orca.panels.handle('graph.canvas', async (input) => {
-      const inp = (input ?? {}) as { fresh?: boolean }
+      const inp = (input ?? {}) as { fresh?: boolean; opened?: boolean }
+      // Check if this request opens the view: nobody was watching, or the input says opened: true
+      const wasWatching = isWatching()
+      const opens = !wasWatching || inp.opened === true
       lastCanvasWatch = Date.now()
       // The Canvas asks every 5 s: arm the periodic refresh only when none is pending, never push it back
       if (!pollTimer) schedulePoll()
-      if (inp.fresh || !tree) await refresh()
+      if (inp.fresh || !tree) {
+        await refresh()
+      } else if (opens) {
+        // Opening the view: if the tree is older than 2s, wait for a read; else if an event is held back, re-arm at the open pace
+        const now = Date.now()
+        const treeAge = treeAt !== null ? now - treeAt : Infinity
+        if (treeAge > EVENT_GAP_WATCHING_MS) {
+          await (refreshing ?? refresh())
+        } else if (eventSince !== null) {
+          if (eventTimer) { clearTimeout(eventTimer); eventTimer = null }
+          armEventTimer()
+        }
+      }
       consoles.wake()
       const tr = tree ?? { projects: [], agents: {} }
       const now = Date.now()
@@ -791,23 +831,26 @@ export default function activate(orca: OrcaWorkerApi): void {
   )
 
   // Event handlers
-  const EVENT_QUIET_MS = 500
-  const EVENT_MAX_MS = 2_000
-  let eventSince: number | null = null
-  function onEvent(): void {
-    if (disposed) return
-    // Read once events pause for EVENT_QUIET_MS. Busy agents never pause: while someone looks, the read waits no longer
-    // than EVENT_MAX_MS after the first one.
+  /** Arms the event timer once; later events before it fires do nothing. Due at the later of: 500ms after the first event, and the gap since the last read. */
+  function armEventTimer(): void {
+    if (disposed || eventTimer) return
     const now = Date.now()
-    eventSince ??= now
-    const wait = isWatching() ? Math.max(0, Math.min(EVENT_QUIET_MS, eventSince + EVENT_MAX_MS - now)) : EVENT_QUIET_MS
-    if (eventTimer) clearTimeout(eventTimer)
+    eventSince = now
+    const gapMs = isWatching() ? EVENT_GAP_WATCHING_MS : refreshSeconds * 1000
+    const dueAt = Math.max(eventSince + EVENT_QUIET_MS, lastReadAt + gapMs)
+    const wait = Math.max(0, dueAt - now)
     eventTimer = setTimeout(() => {
       eventTimer = null
       eventSince = null
       void refresh()
     }, wait)
     ;(eventTimer as { unref?: () => void }).unref?.()
+  }
+
+  function onEvent(): void {
+    if (disposed) return
+    // The first event since the last read arms the timer; later events before it fires change nothing.
+    if (!eventTimer) armEventTimer()
   }
 
   disposables.push(orca.events.on('agent.status.changed', onEvent))
