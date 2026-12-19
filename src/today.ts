@@ -46,7 +46,7 @@ export function noteStates(mem: TodayMemory, tree: Tree, now: number): void {
     const prev = mem.states.get(agent.id)
     const prevState = prev?.state
     // A transition from working or waiting to done marks a finish
-    if (agent.state === 'done' && (prevState === 'working' || prevState === 'waiting')) {
+    if (agent.state === 'done' && !agent.closedAsk && (prevState === 'working' || prevState === 'waiting')) {
       mem.finished.set(agent.id, { at: now, title: agent.title })
     }
     // Always record the latest state
@@ -63,7 +63,7 @@ export function buildDigest(i: { tree: Tree; tokensToday: { total: number | null
   const working = agents.filter((a) => a.state === 'working').length
   const waiting = agents.filter((a) => a.state === 'waiting').length
   // Count done only for agents whose (stateSince ?? updatedAt) >= since
-  const done = agents.filter((a) => a.state === 'done' && (a.stateSince ?? a.updatedAt ?? 0) >= i.since).length
+  const done = agents.filter((a) => a.state === 'done' && !a.closedAsk && (a.stateSince ?? a.updatedAt ?? 0) >= i.since).length
   const stuck = agents.filter((a) => a.stuck && (a.stuck.kind === 'idle' || a.stuck.kind === 'loop')).length
 
   // Find the tightest window at or above DIGEST_TIGHT

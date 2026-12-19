@@ -25,6 +25,10 @@ export type ChatCard = {
   handle?: string | null
   /** The agent's Orca session id, whose conversation the drawer shows; null when Orca gives none. */
   session?: string | null
+  /** The question the agent has open, as Orca gives it (masked). */
+  asks?: string
+  /** When it began to wait: the same words asked again are another question. */
+  askedAt?: number | null
 }
 
 /** An agent type Orca gave no name for: empty, or unknown in any case. */
@@ -142,9 +146,10 @@ export function readAtLabel(at: number | null): string {
  * card is on another session now). Send again: only after a send Orca did not confirm. The line that says why sits
  * outside the reply box.
  */
-export function shownActions(s: { card: ChatCard; moved?: boolean; unconfirmed?: boolean }): { send: boolean; sendAgain: boolean; openInOrca: boolean } {
+export function shownActions(s: { card: ChatCard; moved?: boolean; unconfirmed?: boolean; question?: unknown }): { send: boolean; sendAgain: boolean; openInOrca: boolean } {
   const can = drawerActions(s.card)
-  const send = can.send && !s.moved
+  // The question's form has its own button; Orca refuses a message while a question is open
+  const send = can.send && !s.moved && !s.question
   return { send, sendAgain: send && s.unconfirmed === true, openInOrca: can.openInOrca && !s.moved }
 }
 
@@ -156,3 +161,6 @@ export function shownActions(s: { card: ChatCard; moved?: boolean; unconfirmed?:
 export function convKey(s: { card: { id: string } | null; items: ChatItem[]; sent: { text: string; at: number }[]; at: number | null }): string {
   return JSON.stringify([s.card?.id ?? null, s.items, s.sent, s.at])
 }
+
+/** One open question of a card, told from the next one even when the words are the same; undefined when none is open. */
+export const askId = (c: Pick<ChatCard, 'asks' | 'askedAt'>): string | undefined => (c.asks ? `${c.askedAt ?? ''} ${c.asks}` : undefined)

@@ -9,8 +9,9 @@
 // only; the header's mark is a clone of the mark the card itself shows.
 
 import { createDrawerController, type DrawerState } from './drawer-controller'
-import { headerOf, composeOf, readAtLabel, shownActions, convKey } from '../chat'
+import { askId, headerOf, composeOf, readAtLabel, shownActions, convKey } from '../chat'
 import { checkSendText } from '../send-text'
+import { createQuestionForm } from './question-form'
 import { cardOf, type CanvasCard } from './model'
 import { markNode, type Mark } from './marks'
 import type { CanvasSnapshot } from '../canvas-types'
@@ -120,9 +121,16 @@ export function createDrawer(
   compose.appendChild(textarea)
   compose.appendChild(crow)
 
+  const form = createQuestionForm({
+    pick: (i, option) => controller.pick(i, option),
+    write: (i, text) => controller.write(i, text),
+    send: () => controller.sendAnswer(),
+  })
+
   aside.appendChild(header)
   aside.appendChild(conv)
   aside.appendChild(readAtDiv)
+  aside.appendChild(form.el)
   aside.appendChild(compose)
   // Outside the box: the line a drawer that cannot send opens with stays readable
   aside.appendChild(errDiv)
@@ -241,9 +249,10 @@ export function createDrawer(
 
       // Open in Orca visibility
       const info = composeOf()
-      const can = shownActions({ card: state.card, moved: state.moved, unconfirmed: state.unconfirmed })
+      const can = shownActions({ card: state.card, moved: state.moved, unconfirmed: state.unconfirmed, question: state.question })
       openInOrcaBtn.style.display = can.openInOrca ? '' : 'none'
       compose.style.display = can.send ? '' : 'none'
+      form.render({ question: state.question ?? null, asks: state.moved || state.closedAsk === askId(state.card) ? null : state.card.asks ?? null, noForm: state.noForm === true, held: state.inFlight || state.moved === true, busy: state.inFlight, openInOrca: can.openInOrca })
       againBtn.style.display = can.sendAgain ? '' : 'none'
       textarea.placeholder = info.placeholder
       hint.textContent = info.hint
