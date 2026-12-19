@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Craftar Graph">
+  <!-- The source of assets/icon.png (rendered at 256 px): Craftar's three squares joined as a graph. -->
+  <rect width="64" height="64" rx="10" fill="#0A0E13"/>
+  <path d="M30 24h4v6h16v10h-4v-6H18v6h-4V30h16z" fill="#8A98A8"/>
+  <rect x="22" y="6" width="20" height="20" rx="3" fill="#E7ECF1"/>
+  <rect x="6" y="38" width="20" height="20" rx="3" fill="#E9915A"/>
+  <rect x="38" y="38" width="20" height="20" rx="3" fill="#7FB4D6"/>
+</svg>

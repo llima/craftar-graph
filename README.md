@@ -10,6 +10,9 @@ What is left out: Swarm Graph's group editor, cards inbox, bot asks, option butt
 
 ## Install
 
+From Orca's plugin store: search for Craftar Graph there and install it. The store shows it once it is listed; until then, or if you
+do not find it, install it from the repository:
+
 ```
 orca-ide plugin install llima/craftar-graph
 ```
@@ -70,7 +73,7 @@ The actions it can take:
 
 ## Status
 
-0.1.0 was installed from `main` in the owner's Orca on 2026-12-18. The 0.2.1 fix's worker, loaded without its shortcut, answered six requests of the kind the panel and the Canvas send, there on 2026-12-18, with no Canvas on screen; 0.2.1 itself was not run in Orca. 0.3.0 is the Canvas drawer. 0.4.0 is the Canvas's left dock, its No activity row and the neutral mark; it ran only in a headless browser with made-up `acme` data, never inside Orca. 0.4.1 gives every agent its card, also one started by a child agent; it too ran only in that browser. 0.4.2 cuts Windows paths at both separators, so a plan shows its file name and not its folders; it was tested with Windows paths on Linux, never run on Windows nor inside Orca. No version is tagged yet.
+0.1.0 was installed from `main` in the owner's Orca on 2026-12-18. The 0.2.1 fix's worker, loaded without its shortcut, answered six requests of the kind the panel and the Canvas send, there on 2026-12-18, with no Canvas on screen; 0.2.1 itself was not run in Orca. 0.3.0 is the Canvas drawer. 0.4.0 is the Canvas's left dock, its No activity row and the neutral mark; it ran only in a headless browser with made-up `acme` data, never inside Orca. 0.4.1 gives every agent its card, also one started by a child agent; it too ran only in that browser. 0.4.2 cuts Windows paths at both separators, so a plan shows its file name and not its folders; it was tested with Windows paths on Linux, never run on Windows nor inside Orca. The tagged versions are on the [releases page](https://github.com/llima/craftar-graph/releases).
 
 **The Canvas of 0.2.0 to 0.4.2 drew nothing in Orca: its tab was blank.** Orca only imports an editor's entry, and the Canvas's entry exported a function that nothing called. The browser those versions were checked in called it by itself, which hid the fault. The panel was not affected. 0.4.3 starts the Canvas when its entry is imported, and fits it to the tab only once the tab has a size; it was seen drawn in the owner's Orca on 2026-12-19, its Canvas view only: Feed, Tasks, the dock and the drawer ran only in a headless browser that loads the entry as Orca does, with made-up `acme` data.
 
@@ -80,7 +83,9 @@ The actions it can take:
 
 0.6.0 finds the coordinator of a Craftar run of any workspace on this computer, also of a run that left no `coordinator.handle` (see "How a Craftar run is linked"). In one worktree the Canvas draws each agent below the one that started it: before, an agent that had dispatched workers could stand above its own coordinator. Events start fewer reads, above all with the Canvas and the panel closed. It also fixes the panel's Today list: an agent that had finished in the last day and waited again gave it two rows with one key, and Orca refuses to draw a panel with a repeated key, so in a test the panel stayed as it was before that. The owner installed 0.6.0 in their Orca on 2026-12-19, at about 14:34, and saw subagent cards, the frames of projects with no agent and the Groups pane in its Canvas. They reported nothing else of it: the rest of 0.6.0 ran only in tests and a headless browser, with made-up `acme` data.
 
-0.7.0 draws the line from an agent to its subagent as the same curve as between agents, in violet, and leaves no line with a sharp corner. A project with no live agent has no frame on the Canvas any more: Groups lists it, disabled. The drawer's Send no longer stands where Orca draws its floating button by default. It ran only in tests and a headless browser, with made-up `acme` data.
+0.7.0 draws the line from an agent to its subagent as the same curve as between agents, in violet, and leaves no line with a sharp corner. A project with no live agent has no frame on the Canvas any more: Groups lists it, disabled. The drawer's Send no longer stands where Orca draws its floating button by default. It was installed in the owner's Orca on 2026-12-19, at about 15:27, and Orca asked for no new approval; its Canvas header and the side panel were seen there. Nothing else of it was reported: the rest ran only in tests and a headless browser, with made-up `acme` data.
+
+0.7.1 adds what the store shows: an icon, a cover, three screenshots and a new description. It changes one thing in the Canvas: the drawer's reply box spans the drawer again, and the room for Orca's floating button is below it. 0.7.1 was not run in a real Orca; the box was checked in a headless browser.
 
 Measured for 0.3.0 on 2026-12-18, on a build of its code before the Send again button, without its shortcut: in a real Orca, the worker's send of a two-line text to a throwaway Claude terminal arrived as one message with both lines, submitted once. Orca's own help for `terminal send` points to `orchestration send` for messaging another agent; the drawer uses `terminal send --enter` because it types what a person wrote into the terminal they opened. The drawer itself (Shift+Enter, Send, Enter, the Not confirmed line, the hold and Send again) ran only in a headless browser with made-up `acme` data, never inside Orca. Only Claude was measured.
 
@@ -133,6 +138,12 @@ The only network request the plugin makes is the worker's download of the favico
 ## Log
 
 The worker's log (`orca plugin logs`) says when history could not be read, when the panel could not be opened (`open: could not open the panel`), and, when an answer to the panel, the Canvas or its drawer held a value Orca refuses as JSON, which top-level field held it and its kind (for example `$.today (undefined)`), once per place; the answer is then sent as JSON. It never holds a value, a name or a path.
+
+## Store images
+
+`assets/icon.png` is drawn from `assets/icon.svg`. The cover and the three screenshots were drawn on 2026-12-19 by 0.7.1's own Canvas code in a
+headless browser, on made-up `acme` data put through the worker's own functions for the console lines, the conversation, the digest
+and Today, never from anybody's Orca. Draw them again when the Canvas changes.
 
 ## Logos
 
