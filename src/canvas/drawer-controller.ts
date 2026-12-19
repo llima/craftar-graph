@@ -115,10 +115,10 @@ export function createDrawerController(deps: Deps): {
   let asking = 0
   let seen = 0
 
-  /** The form goes; what the person had answered moves to the reply box. */
+  /** The form goes; what the person had answered moves to the reply box, after what that already holds. */
   function dropQuestion(s: DrawerState, text: string): void {
     s.question = null
-    s.text = s.text.trim() === '' ? text : `${text}\n\n${s.text}`
+    s.text = s.text.trim() === '' ? text : `${s.text}\n\n${text}`
   }
 
   /** The question on the form is no longer the one that is open. */
@@ -126,9 +126,7 @@ export function createDrawerController(deps: Deps): {
     const q = state.question
     state.question = null
     if (!q || !q.answers.some(answered)) return
-    // After what the box already holds: that was written before
-    const text = answerText(q.questions, q.answers, false)
-    state.text = state.text.trim() === '' ? text : `${state.text}\n\n${text}`
+    dropQuestion(state, answerText(q.questions, q.answers, false))
     if (!state.moved) state.error = held(state, t(q.unsure ? 'cg.ask.notConfirmed' : 'cg.ask.dropped'))
     if (q.unsure) state.unconfirmed = true
   }

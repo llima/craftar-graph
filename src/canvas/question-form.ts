@@ -87,7 +87,7 @@ export function createQuestionForm(on: On): { el: HTMLElement; render(s: { quest
         }
       }
       hint.textContent = question
-        ? 'Send answer presses Esc in the terminal, which closes the question there, then sends your answer as a message that also asks the agent to go on.'
+        ? 'Presses Esc in the terminal to close the question there, then sends your answer and asks the agent to go on.'
         : !noForm ? 'Reading the question from the terminal.' : `This question can only be answered in Orca.${openInOrca ? ' Open in Orca, above, shows it.' : ''}`
       if (!question) return
       for (const b of boxes) {

@@ -85,7 +85,7 @@ test('once the question is closed, an answer that did not go waits in the reply 
   d.c.pick(0, 1)
   d.c.sendAnswer()
   await tick()
-  assert.deepEqual([d.state().question, d.state().text, d.state().error, d.state().unconfirmed ?? false], [null, `${want}\n\nmy draft`, 'Closed.', false])
+  assert.deepEqual([d.state().question, d.state().text, d.state().error, d.state().unconfirmed ?? false], [null, `my draft\n\n${want}`, 'Closed.', false])
   const u = await drawer(ONE, () => ({ ok: false, message: 'Maybe.', closed: true, unconfirmed: true }))
   u.c.pick(0, 1)
   u.c.sendAnswer()
@@ -214,10 +214,12 @@ test('a dropped answer goes after what the box holds, and an earlier unconfirmed
   assert.equal(e.state().unconfirmed, true)
 })
 
-test('the form is as wide as the drawer, and only the row of its button keeps clear of the button Orca draws', () => {
+test('the form is as wide as the reply box, and the row of its button keeps clear of the button Orca draws as that one does', () => {
   const rule = (name: string): string => DRAWER_CSS.split('\n').find((l) => l.startsWith(`${name} {`)) ?? ''
-  assert.match(rule('.chat .ask'), /padding: 12px 14px 14px;/)
-  assert.match(rule('.chat .ask .crow'), /padding-right: 62px;/)
+  const padding = (name: string): string | undefined => rule(name).match(/padding: ([^;]+);/)?.[1]
+  assert.ok(padding('.chat .compose'))
+  assert.equal(padding('.chat .ask'), padding('.chat .compose'))
+  assert.equal(rule('.chat .ask .crow'), '.chat .ask .crow { flex: none; }', 'the rest is the rule of .crow')
 })
 
 test('late replies: an older read, another drawer, and an answer on its way change nothing', async () => {
