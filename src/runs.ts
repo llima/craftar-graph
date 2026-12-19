@@ -30,10 +30,10 @@ export const nodeRunFs: RunFs = {
   readFile: (path: string) => readFileSync(path, 'utf8'),
 }
 
-/** A leading ~ or ~/ becomes home. */
-export function expandHome(p: string, home: string): string {
+/** A leading ~ or ~/ becomes home; on Windows also ~\. */
+export function expandHome(p: string, home: string, platform: NodeJS.Platform = process.platform): string {
   if (p === '~') return home
-  if (p.startsWith('~/')) return home + p.slice(1)
+  if (p.startsWith('~/') || (platform === 'win32' && p.startsWith('~\\'))) return home + p.slice(1)
   return p
 }
 

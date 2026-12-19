@@ -21,8 +21,8 @@ const PLUGIN_KEY_RE = /^(local|[a-z0-9-]+)\.craftar-graph$/
 
 /** Extract the plugin key from an installed plugin path, or return the development key. */
 export function ownPluginKey(workerPath: string): string {
-  // Pattern: .../plugins/<publisher>.craftar-graph/<64 hex>/...
-  const match = workerPath.match(/\/plugins\/([a-z0-9-]+\.craftar-graph)\/[a-f0-9]{64}\//)
+  // Pattern: .../plugins/<publisher>.craftar-graph/<64 hex>/..., with either separator: Windows gives backslashes
+  const match = workerPath.match(/[\\/]plugins[\\/]([a-z0-9-]+\.craftar-graph)[\\/][a-f0-9]{64}[\\/]/)
   if (match) return match[1]
   return 'local.craftar-graph'
 }

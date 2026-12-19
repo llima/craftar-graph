@@ -59,7 +59,7 @@ export function maskSecrets(text: string): string {
 
 /** Home folders go to `~`, so no user name is on the card. */
 export function shortPath(s: string): string {
-  return s.replace(/^…\/[^/\s]+\/(?=\.)/, '~/').replace(/(?:\/home\/|\/Users\/|[A-Za-z]:[\\/]Users[\\/])[^\\/\s"'`:;]+/g, '~').replace(/\$HOME\b|\$\{HOME\}/g, '~')
+  return s.replace(/^…[\\/][^\\/\s]+[\\/](?=\.)/, '~/').replace(/(?:\/home\/|\/Users\/|[A-Za-z]:[\\/]Users[\\/])[^\\/\s"'`:;]+/g, '~').replace(/\$HOME\b|\$\{HOME\}/g, '~')
 }
 
 const squash = (s: string): string => s.replace(/\s+/g, ' ').trim()
