@@ -8,7 +8,7 @@ import { chipsOf, stripHtml } from './strip'
 import { tokensHtml } from './dock-views'
 
 const H = 3_600_000
-const SINCE = new Date(2026, 11, 19, 9, 12).getTime(), AT = new Date(2026, 11, 19, 15, 50).getTime()
+const SINCE = new Date(2025, 2, 31, 8, 5).getTime(), AT = new Date(2025, 2, 31, 10, 20).getTime()
 const tree = buildTree({ worktrees: [
   worktree({ agents: [agent({ paneKey: 'a:l', taskTitle: 'Build acme', subagents: [{ id: 's', agentType: 'Explore', description: 'x', state: 'working', startedAt: 1 }, { id: 't', agentType: 'Explore', description: 'y', state: 'done', startedAt: 1 }] }), agent({ paneKey: 'b:l', taskTitle: 'Test acme' })] }),
   worktree({ worktreeId: 'w2', displayName: 'feat/old', branch: 'feat/old', isMainWorktree: false, path: '/home/acme/old' }),
@@ -16,7 +16,7 @@ const tree = buildTree({ worktrees: [
 const cost = (tokens: number[], price: object | null = null) => ({ top: tokens.length > 0 ? { label: `acme ${tokens.indexOf(Math.max(...tokens))}`, tokens: Math.max(...tokens) } : null, workspaces: tokens.map((n, i) => ({ id: `w${i}`, kind: 'workspace', label: `acme ${i}`, project: 'acme', tokens: n, sessions: 1, workers: 0, workspaces: [], agentId: null })), tasks: [], price, money: {}, note: null, error: null })
 const account = (key: string, label: string, windows: object[]) => ({ key, provider: 'claude', label, active: true, plan: null, note: null, windows })
 // Every number here is made up
-const ORCA = { started: 1_234, workedMs: 2345 * H, prs: 6, since: new Date(2020, 0, 2).getTime(), tokens: 7_800_000, activeDays: 9, cacheShare: 0.5, engines: ['Claude', 'Codex'], at: AT }
+const ORCA = { started: 1_234, workedMs: 2345 * H, prs: 6, since: new Date(2020, 0, 2).getTime(), tokens: 7_800_000, activeDays: 9, cacheShare: 0.456, engines: ['Claude', 'Codex'], at: AT }
 const snap = (over: object = {}): CanvasSnapshot => ({
   tree, at: AT, error: null, tokensToday: { total: null, since: null },
   accounts: { list: [account('k1', 'Claude', [{ label: 'Week', used: 77, resetsAt: Date.now() + 50 * H + 60_000 }, { label: '5h', used: 11, resetsAt: null }]), account('k2', 'Codex', [{ label: 'Week', used: 22, resetsAt: null }, { label: '5h', used: 0, resetsAt: null }])],
@@ -44,7 +44,7 @@ test('every number, in the order limits, agents, what is active, tokens, Orca\'s
     'orca: 6 PRs created',
     'orca: 7.8M total tokens',
     'orca: 9 active days',
-    'orca: 50% cache share',
+    'orca: 46% cache share',
   ])
 })
 
@@ -69,7 +69,7 @@ test('only Orca\'s own count is called total tokens; the plugin\'s stays in the 
 })
 
 test('each tooltip names its source and the time of the read; Orca\'s usage names the period and the engines', () => {
-  for (const c of chipsOf(snap({ cost: cost([1000], { perMillion: 1, unit: 'USD' }) }))) assert.match(c.title, /read at 15:50/, c.label)
+  for (const c of chipsOf(snap({ cost: cost([1000], { perMillion: 1, unit: 'USD' }) }))) assert.match(c.title, /read at 10:20/, c.label)
   const total = chipsOf(snap()).find((c) => c.label === 'total tokens')!
   assert.match(total.title, /^Claude, Codex in Orca's workspaces, last 30 days\. From Orca's own usage files/)
 })
@@ -82,7 +82,7 @@ test('a label is text, never markup', () => {
 
 test('what left the bar for want of room is in the tooltips: since when the plugin and Orca count', () => {
   const title = (label: string) => chipsOf(snap()).find((c) => c.label === label)!.title
-  assert.match(title('finished'), /since the plugin started at 09:12/)
+  assert.match(title('finished'), /since the plugin started at 08:05/)
   for (const l of ['agents started', 'worked', 'PRs created']) assert.match(title(l), /Counted since Jan 2, 2020/, l)
   assert.match(title('runs out'), /at the pace of the last hour/)
   assert.match(title('subagent'), /at work now/)

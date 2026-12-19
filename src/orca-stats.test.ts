@@ -11,7 +11,7 @@ main.setAntigravityForTests({ open: null })
 afterEach(async () => { main.setHomeForTests(null); main.setCliRunnerForTests(null); await removeTempDirs() })
 const skip = process.platform === 'win32'
 
-const NOW = new Date(2026, 11, 19, 15, 50).getTime()
+const NOW = new Date(2025, 2, 31, 10, 20).getTime()
 // Every text Orca keeps beside the numbers, made up: none may leave the reader
 const SECRET = 'zebra-secret'
 const names = { model: `${SECRET}-model`, projectKey: `${SECRET}-key`, projectLabel: `${SECRET}-label`, repoId: `${SECRET}-repo` }
@@ -21,8 +21,8 @@ const usage = (schemaVersion: number, rows: object[]) => ({ schemaVersion, workt
 const STATS = { schemaVersion: 1, events: [], aggregates: { totalAgentsSpawned: 1234, totalPRsCreated: 7, totalAgentTimeMs: 7_200_000, countedPRs: [`https://acme.example/${SECRET}/1`], firstEventAt: 1_577_923_200_000 } }
 const FILES: Record<string, unknown> = {
   'orca-stats.json': STATS,
-  'orca-claude-usage.json': usage(7, [claude('2026-12-19', 1000), claude('2026-12-18', 1000), claude('2026-11-20', 1000), claude('2026-11-19', 5_000_000), claude('2026-12-10', 7_000_000, { worktreeId: null })]),
-  'orca-codex-usage.json': usage(7, [codex('2026-12-19', 1000), codex('2026-12-01', 1000)]),
+  'orca-claude-usage.json': usage(7, [claude('2025-03-31', 1000), claude('2025-03-30', 1000), claude('2025-03-02', 1000), claude('2025-03-01', 5_000_000), claude('2025-03-22', 7_000_000, { worktreeId: null })]),
+  'orca-codex-usage.json': usage(7, [codex('2025-03-31', 1000), codex('2025-03-13', 1000)]),
   'orca-opencode-usage.json': usage(8, []),
 }
 function folder(files: Record<string, unknown> = FILES, dir = tempDir()): string {
@@ -46,7 +46,7 @@ test('only numbers and days leave the reader: no name, folder, branch, model, se
   const s = await read(folder(), cache)
   const kept = JSON.stringify([s, [...cache.values()].map((c) => (c.value instanceof Map ? [...c.value] : c.value))])
   assert.ok(!kept.includes('zebra'), kept)
-  assert.ok(kept.includes('2026-12-18'), 'the days are kept')
+  assert.ok(kept.includes('2025-03-30'), 'the days are kept')
 })
 
 test('a cut file, another version or a field of another type hides its numbers, says nothing and leaves the rest', async () => {
@@ -55,8 +55,8 @@ test('a cut file, another version or a field of another type hides its numbers, 
   const before = { log: console.log, error: console.error, warn: console.warn }
   console.log = console.error = console.warn = (...a: unknown[]) => { lines.push(a.join(' ')) }
   try {
-    for (const bad of [cut.slice(0, cut.indexOf(SECRET) + 4), '', 'null', '[]', usage(9, [claude('2026-12-19', 1)]), { schemaVersion: 7 },
-      usage(7, [claude('2026-12-19', 1), claude('2026-12-19', 1, { inputTokens: '1' })]), usage(7, [claude(SECRET, 1)]), usage(7, [claude('2026-12-19', 1, { cacheReadTokens: -1 })]), usage(7, [claude('2026-12-19', 1, { worktreeId: undefined })])]) {
+    for (const bad of [cut.slice(0, cut.indexOf(SECRET) + 4), '', 'null', '[]', usage(9, [claude('2025-03-31', 1)]), { schemaVersion: 7 },
+      usage(7, [claude('2025-03-31', 1), claude('2025-03-31', 1, { inputTokens: '1' })]), usage(7, [claude(SECRET, 1)]), usage(7, [claude('2025-03-31', 1, { cacheReadTokens: -1 })]), usage(7, [claude('2025-03-31', 1, { worktreeId: undefined })])]) {
       const s = await read(folder({ ...FILES, 'orca-claude-usage.json': bad }))
       assert.deepEqual([s?.engines, s?.tokens, s?.started], [['Codex'], 202_000, 1234], JSON.stringify(bad).slice(0, 60))
     }
