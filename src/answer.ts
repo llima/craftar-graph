@@ -21,7 +21,7 @@ const LOOK_MS = 150
 
 /** Tells one open question from another, also from the same one asked again. */
 export function keyOf(form: Form, a: RawAgent): string {
-  return createHash('sha256').update(JSON.stringify([form.questions, a.stateStartedAt ?? null])).digest('hex')
+  return createHash('sha256').update(JSON.stringify([form.questions.map((q) => [q.header, q.question, q.multi, q.options.map((o) => o.label)]), a.stateStartedAt ?? null])).digest('hex')
 }
 
 export const isClaude = (a: { agentType?: string | null }): boolean => (a.agentType ?? '').toLowerCase() === 'claude'

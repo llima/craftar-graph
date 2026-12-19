@@ -102,6 +102,13 @@ test('after the Esc the message waits for the prompt, and only for this question
   }
 })
 
+test('a question drawn at another width is the same question', () => {
+  const form = readForm(screenOf(ONE.rows), ONE.agent)!
+  const wrapped = { ...form, questions: form.questions.map((q) => ({ ...q, options: q.options.map((o) => ({ ...o, description: o.description.replace(' ', '  ') })) })) }
+  assert.equal(keyOf(wrapped, ONE.agent), KEY)
+  assert.notEqual(keyOf({ ...form, questions: form.questions.map((q) => ({ ...q, options: q.options.slice(1) })) }, ONE.agent), KEY)
+})
+
 test('a prompt seen after the five seconds gets no message', async () => {
   const slow = await answer({ slowLook: 9000 })
   assert.deepEqual([slow.outcome, slow.sent.length], [{ ok: false, why: 'cg.ask.notIdle', closed: true }, 1])
