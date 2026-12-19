@@ -35,3 +35,10 @@ test('the settings are these eight, with their defaults', () => {
   assert.equal(s.orcaCli.default, '')
   assert.equal(s.pricePerMillion.default, '')
 })
+
+test('the description fits Orca\'s store, which cuts it at 300 characters, and says what to know before installing', () => {
+  assert.ok(m.description.length <= 300, String(m.description.length))
+  assert.match(m.description, /\.$/)
+  assert.match(m.description, /Send answer presses Esc in that agent's terminal and then sends a message\./)
+  assert.match(m.description, /Open Canvas can create one empty \.cgcanvas file/)
+})
