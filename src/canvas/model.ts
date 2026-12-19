@@ -314,14 +314,13 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
   const into = new Map<string, string>()
   const slots = new Map<string, Slot>()
 
-  type Above = { id: string; title: string; cx: number; bottom: number; floor: number } // floor: the bottom of its level
+  type Above = { id: string; title: string; cx: number; bottom: number }
 
-  // The line from `by` to the top of a card at cx, y: a curve, from below the taller cards beside `by`. To a lower row of
-  // a grid it goes down the gap between two columns first, so that it crosses no other card.
-  const lineTo = (by: Above, cx: number, y: number, grid?: { top: number; gap: number }): string => {
-    const start = `M${by.cx},${by.bottom} ${by.floor > by.bottom ? `V${by.floor} ` : ''}`
-    if (!grid || y === grid.top) return start + curve(by.cx, by.floor, cx, y)
-    return `${start}${curve(by.cx, by.floor, grid.gap, grid.top)} V${y - ROW} ${curve(grid.gap, y - ROW, cx, y)}`
+  // The line from `by` to the top of a card at cx, y: a curve. To a lower row of a grid it goes down the gap between two columns first, so that it crosses no other card.
+  const lineTo = (by: Above, cx: number, y: number, grid: { top: number; gap: number }): string => {
+    const start = `M${by.cx},${by.bottom} `
+    if (y === grid.top) return start + curve(by.cx, by.bottom, cx, y)
+    return `${start}${curve(by.cx, by.bottom, grid.gap, grid.top)} V${y - ROW} ${curve(grid.gap, y - ROW, cx, y)}`
   }
 
   const placeSubs = (b: Subs, x: number, y: number, frame: string, by: Above): void => {
@@ -365,9 +364,8 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       if ('agent' in b) {
         const mid = x + b.w / 2
         placeCard(b, mid - SZ[b.size][0] / 2, y, frame, ws, by)
-        if (by && by.floor > by.bottom) into.set(b.agent.id, lineTo(by, mid, y))
         slots.set(b.agent.id, { top: y, bottom })
-        placeRow(b.below, mid, levels, depth + 1, frame, ws, { id: b.agent.id, title: b.agent.title, cx: mid, bottom: y + b.h, floor: bottom })
+        placeRow(b.below, mid, levels, depth + 1, frame, ws, { id: b.agent.id, title: b.agent.title, cx: mid, bottom: y + b.h })
       } else if ('cells' in b) {
         for (const [i, cell] of b.cells.entries()) {
           const at = cellAt(i, b.cols, b.cw, b.ch), gutter = x + at.gap, top = y + at.y, mid = x + at.x + b.cw / 2
@@ -433,7 +431,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       if (bc.agent) slots.set(bc.agent.id, { top: botCardTop, bottom: botCardBottom })
       if (bc.agent && under.length > 0) {
         const cx = bx + SZ.bot[0] / 2
-        placeRow(under, cx, levels, 0, 'bots', bc.wt?.branch ?? '', { id: bc.agent.id, title: bc.botName, cx, bottom: botCardBottom, floor: botCardBottom })
+        placeRow(under, cx, levels, 0, 'bots', bc.wt?.branch ?? '', { id: bc.agent.id, title: bc.botName, cx, bottom: botCardBottom })
         const rowRight = cx + rowOf(under) / 2
         rowLeft = rowRight + WG
         right = Math.max(right, rowRight)
