@@ -23,29 +23,43 @@ function inCycle(t: Tree, a: TreeAgent): boolean {
 }
 
 type Point = [number, number]
-/** Each line as the points it goes through, as app.ts draws it. */
-export function lines(l: Layout): { name: string; points: Point[]; end: Point; from: string }[] {
-  const corners = (path: string): Point[] => {
-    const points: Point[] = []
-    assert.match(path, /^M[-\d.]+,[-\d.]+( [VH][-\d.]+)+$/)
-    for (const [, way, a, b] of path.matchAll(/([MVH])([-\d.]+)(?:,([-\d.]+))?/g)) {
-      const [x, y] = points.at(-1) ?? [0, 0]
-      points.push(way === 'M' ? [Number(a), Number(b)] : way === 'H' ? [Number(a), y] : [x, Number(a)])
+type Line = { name: string; path: string; points: Point[]; end: Point; from: string }
+/** The points an SVG path goes through, its curves measured in forty steps, and its sharpest corner as a cosine: 1 is none. */
+export function follow(path: string): { points: Point[]; corner: number } {
+  assert.match(path, /^M[-\d.]+,[-\d.]+( ([VH][-\d.]+|[LQC][-\d.]+,[-\d.]+( [-\d.]+,[-\d.]+)*))+$/)
+  const points: Point[] = []
+  let heading: Point | null = null, corner = 1
+  for (const [, way, rest] of path.matchAll(/([MVHLQC])([-\d., ]+)/g)) {
+    const v = rest.trim().split(/[ ,]+/).map(Number), from = points.at(-1) ?? [0, 0]
+    if (way === 'M') { points.push([v[0], v[1]]); continue }
+    const via: Point[] = way === 'V' ? [[from[0], v[0]]] : way === 'H' ? [[v[0], from[1]]] : Array.from({ length: v.length / 2 }, (_, i): Point => [v[2 * i], v[2 * i + 1]])
+    const steps = via.length === 1 ? 1 : 40
+    for (let i = 1; i <= steps; i++) {
+      let p: Point[] = [from, ...via]
+      while (p.length > 1) p = p.slice(1).map((b, k): Point => [p[k][0] + (b[0] - p[k][0]) * i / steps, p[k][1] + (b[1] - p[k][1]) * i / steps])
+      points.push(p[0])
     }
-    return points
+    const unit = (a: Point, b: Point): Point => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); assert.ok(d > 0, `a step of no length in ${path}`); return [(b[0] - a[0]) / d, (b[1] - a[1]) / d] }
+    const out = unit(from, via[0]), last = unit([from, ...via].at(-2)!, via.at(-1)!)
+    if (heading) corner = Math.min(corner, heading[0] * out[0] + heading[1] * out[1])
+    heading = last
   }
+  return { points, corner }
+}
+
+/** The curve between two cards, from the bottom middle of one to the top middle of the other. */
+export const plain = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number }): string => {
+  const [x1, y1, x2, y2] = [a.x + a.w / 2, a.y + a.h, b.x + b.w / 2, b.y], ym = (y1 + y2) / 2
+  return `M${x1},${y1} C${x1},${ym + 10} ${x2},${ym - 10} ${x2},${y2}`
+}
+
+/** Each line as app.ts draws it. */
+export function lines(l: Layout): Line[] {
   const n = by(l)
+  const line = (from: string, to: string, b: { x: number; y: number; w: number }, path: string): Line => ({ name: `${from}>${to}`, from, path, points: follow(path).points, end: [b.x + b.w / 2, b.y] })
   return [
-    ...l.subs.map((s) => ({ name: `${s.parent}>${s.id}`, from: s.parent, points: corners(s.link), end: [s.x, s.y + s.h / 2] as Point })),
-    ...l.edges.map((e) => {
-      const a = n[e.from], b = n[e.to]
-      const [x1, y1, x2, y2] = [a.x + a.w / 2, a.y + a.h, b.x + b.w / 2, b.y], ym = (y1 + y2) / 2
-      const curve = Array.from({ length: 41 }, (_, i): Point => {
-        const k = i / 40, [p, q, r, s] = [(1 - k) ** 3, 3 * k * (1 - k) ** 2, 3 * k * k * (1 - k), k ** 3]
-        return [(p + q) * x1 + (r + s) * x2, p * y1 + q * (ym + 10) + r * (ym - 10) + s * y2]
-      })
-      return { name: `${e.from}>${e.to}`, from: e.from, points: e.path ? corners(e.path) : curve, end: [x2, y2] as Point }
-    }),
+    ...l.subs.map((s) => line(s.parent, s.id, s, s.link)),
+    ...l.edges.map((e) => line(e.from, e.to, n[e.to], e.path ?? plain(n[e.from], n[e.to]))),
   ]
 }
 
@@ -81,6 +95,7 @@ export function checkDrawing(t: Tree, l: Layout, at = ''): void {
     const a = n[line.from]
     assert.deepEqual(line.points[0], [a.x + a.w / 2, a.y + a.h], `${at} ${line.name} leaves its parent`)
     assert.deepEqual(line.points.at(-1), line.end, `${at} ${line.name} ends at its card`)
+    assert.ok(follow(line.path).corner > 0.999, `${at} ${line.name} has a corner: ${line.path}`)
     for (const [i, [x, y]] of line.points.entries()) {
       const [px, py] = line.points[Math.max(0, i - 1)]
       const hit = cards.find((c) => Math.max(x, px) > c.x && Math.min(x, px) < c.x + c.w && Math.max(y, py) > c.y && Math.min(y, py) < c.y + c.h)

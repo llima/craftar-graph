@@ -72,7 +72,7 @@ export const METRIC: Record<string, string> = {
   "cache share": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><ellipse cx=\"12\" cy=\"6\" rx=\"7\" ry=\"3\"/><path d=\"M5 6v12c0 1.7 3.1 3 7 3M19 6v5M5 12c0 1.7 3.1 3 7 3\"/><path d=\"M17 13l-2 4h4l-2 4\"/></svg>"
 }
 
-/** The mockup's legend, unchanged but for its "Read only" line, which predates the chat drawer (spec 64 G14), its states and its subagents (0.5.0). */
+/** The mockup's legend, unchanged but for its "Read only" line, which predates the chat drawer (spec 64 G14), its states and its subagents (0.5.0), and their line (0.7.0). */
 export const LEGEND_HTML = `
       <h4>States</h4>
       <span>${mark('working')}working</span>
@@ -82,6 +82,7 @@ export const LEGEND_HTML = `
       <span>${mark('idle')}paused, or a subagent that waits</span>
       <h4>Lines</h4>
       <span><svg viewBox="0 0 24 8"><path d="M0 4h24"/></svg>recorded link (Orca): agent to its workers (Codex, Kiro, Antigravity, Copilot)</span>
+      <span><svg viewBox="0 0 24 8"><path class="sub" d="M0 4h24"/></svg>recorded link (Orca): agent to its subagent</span>
       <h4>Frames</h4>
       <span class="note">Project: the icon and name Orca shows in its sidebar. Inside it, one tile per worktree, each its own team: coordinator, agents, workers, subagents.</span>
       <span class="note">Tiles are ordered by attention: who needs you first (orange bell), then the most recent activity. Worktrees with no activity fold into one dashed row.</span>

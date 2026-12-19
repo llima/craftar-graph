@@ -7,7 +7,7 @@
 
 // The approved Canvas mockup (2026-12-18) ported to real data.
 
-import { routeAround, type Slot } from './routes'
+import { curve, routeAround, type Slot } from './routes'
 import type { Tree, TreeAgent, TreeWorktree, NodeState } from '../types'
 import type { LogLine } from '../canvas-console'
 import type { Account } from '../accounts'
@@ -121,6 +121,7 @@ const HEAD = 52
 const GX = 24
 const VY = 56
 const WG = 16
+const ROW = 48 // between two rows of a grid: the room a line needs to bend from the gap between two columns to its card
 const TILE_GAP = 24
 const P_PAD = 24
 const P_HEAD = 64
@@ -168,11 +169,16 @@ type Block = Branch | Grid | Subs
 
 const rowOf = (row: Block[], gap = WG): number => row.reduce((s, b) => s + b.w + gap, 0) - gap
 const agentsOf = (row: Block[]): TreeAgent[] => row.flatMap((b) => ('agent' in b ? [b.agent, ...agentsOf(b.below)] : 'cells' in b ? b.cells.map((c) => c.agent) : []))
-const colsOf = (n: number): number => (n <= 2 ? n : n <= 4 ? 2 : 3)
-/** The room of n small cards in rows of one to three, each with a gutter at its left for its line. */
+const colsOf = (n: number): number => (n <= 3 ? n : n === 4 ? 2 : 3)
+/** The room of n small cards in rows of one to three. */
 const roomOf = (n: number, w: number, h: number): { cols: number; w: number; h: number } => {
   const cols = colsOf(n), rows = Math.ceil(n / cols)
-  return { cols, w: cols * (w + WG), h: rows * h + (rows - 1) * WG }
+  return { cols, w: cols * (w + WG) - WG, h: rows * h + (rows - 1) * ROW }
+}
+/** Where the card i of a grid stands, and the gap between two columns that the line to it goes down. */
+const cellAt = (i: number, cols: number, w: number, h: number): { x: number; y: number; gap: number } => {
+  const col = i % cols
+  return { x: col * (w + WG), y: Math.floor(i / cols) * (h + ROW), gap: Math.max(1, col) * (w + WG) - WG / 2 }
 }
 const subsOf = (agent: TreeAgent): Subs[] => (agent.subagents.length > 0 ? [{ of: agent, ...roomOf(agent.subagents.length, SZ.sub[0], SZ.sub[1]) }] : [])
 const gridOf = (cells: Branch[]): Grid => {
@@ -317,18 +323,24 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
   const into = new Map<string, string>()
   const slots = new Map<string, Slot>()
 
-  type Above = { id: string; title: string; cx: number; bottom: number }
+  type Above = { id: string; title: string; cx: number; bottom: number; floor: number } // floor: the bottom of its level
 
-  // An agent's subagents. Each line goes down the gutter at its card's left, so that it crosses no other card.
+  // The line from `by` to the top of a card at cx, y: a curve, from below the taller cards beside `by`. To a lower row of
+  // a grid it goes down the gap between two columns first, so that it crosses no other card.
+  const lineTo = (by: Above, cx: number, y: number, grid?: { top: number; gap: number }): string => {
+    const start = `M${by.cx},${by.bottom} ${by.floor > by.bottom ? `V${by.floor} ` : ''}`
+    if (!grid || y === grid.top) return start + curve(by.cx, by.floor, cx, y)
+    return `${start}${curve(by.cx, by.floor, grid.gap, grid.top)} V${y - ROW} ${curve(grid.gap, y - ROW, cx, y)}`
+  }
+
   const placeSubs = (b: Subs, x: number, y: number, frame: string, by: Above): void => {
     b.of.subagents.forEach((s, i) => {
-      const sx = x + WG + (i % b.cols) * (SZ.sub[0] + WG)
-      const sy = y + Math.floor(i / b.cols) * (SZ.sub[1] + WG)
+      const [w, h] = SZ.sub, cell = cellAt(i, b.cols, w, h), sx = x + cell.x, sy = y + cell.y
       subs.push({
         id: s.id, parent: b.of.id, frame, engine: b.of.agentType.toLowerCase(), type: s.agentType, task: s.description,
         look: s.state === 'waiting' ? 'idle' : s.state, since: s.startedAt,
-        link: `M${by.cx},${by.bottom} V${y - VY / 2} H${sx - WG / 2} V${sy + SZ.sub[1] / 2} H${sx}`,
-        x: sx, y: sy, w: SZ.sub[0], h: SZ.sub[1],
+        link: lineTo(by, sx + w / 2, sy, { top: y, gap: x + cell.gap }),
+        x: sx, y: sy, w, h,
       })
     })
   }
@@ -362,15 +374,15 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       if ('agent' in b) {
         const mid = x + b.w / 2
         placeCard(b, mid - SZ[b.size][0] / 2, y, frame, ws, by)
+        if (by && by.floor > by.bottom) into.set(b.agent.id, lineTo(by, mid, y))
         slots.set(b.agent.id, { top: y, bottom })
-        placeRow(b.below, mid, levels, depth + 1, frame, ws, { id: b.agent.id, title: b.agent.title, cx: mid, bottom: y + b.h })
+        placeRow(b.below, mid, levels, depth + 1, frame, ws, { id: b.agent.id, title: b.agent.title, cx: mid, bottom: y + b.h, floor: bottom })
       } else if ('cells' in b) {
         for (const [i, cell] of b.cells.entries()) {
-          const gutter = x + WG / 2 + (i % b.cols) * (b.cw + WG), top = y + Math.floor(i / b.cols) * (b.ch + WG)
-          const mid = gutter + WG / 2 + b.cw / 2
+          const at = cellAt(i, b.cols, b.cw, b.ch), gutter = x + at.gap, top = y + at.y, mid = x + at.x + b.cw / 2
           placeCard(cell, mid - cell.w / 2, top, frame, ws, by)
           slots.set(cell.agent.id, { top: y, bottom, gutter })
-          if (by) into.set(cell.agent.id, `M${by.cx},${by.bottom} V${y - VY / 2} H${gutter} V${top - 8} H${mid} V${top}`)
+          if (by) into.set(cell.agent.id, lineTo(by, mid, top, { top: y, gap: gutter }))
         }
       } else if (by) {
         placeSubs(b, x, y, frame, by)
@@ -430,7 +442,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       if (bc.agent) slots.set(bc.agent.id, { top: botCardTop, bottom: botCardBottom })
       if (bc.agent && under.length > 0) {
         const cx = bx + SZ.bot[0] / 2
-        placeRow(under, cx, levels, 0, 'bots', bc.wt?.branch ?? '', { id: bc.agent.id, title: bc.botName, cx, bottom: botCardBottom })
+        placeRow(under, cx, levels, 0, 'bots', bc.wt?.branch ?? '', { id: bc.agent.id, title: bc.botName, cx, bottom: botCardBottom, floor: botCardBottom })
         const rowRight = cx + rowOf(under) / 2
         rowLeft = rowRight + WG
         right = Math.max(right, rowRight)

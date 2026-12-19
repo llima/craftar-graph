@@ -11,6 +11,7 @@ import type { OrcaFrameApi } from 'orca/frame'
 import type { CanvasSnapshot } from '../canvas-types'
 import { layoutCanvas, headerOf, cardOf, type Edge } from './model'
 import { esc, regionHtml, cardHtml, subCardHtml, kpisHtml, mstripHtml } from './render'
+import { curve } from './routes'
 import { keepPhase } from './marks'
 import { canvasErrorText } from './app-text'
 import { createDrawer, type Drawer } from './drawer'
@@ -198,12 +199,11 @@ export function startApp(orca: OrcaFrameApi): void {
       const y1 = a.y + a.h
       const x2 = b.x + b.w / 2
       const y2 = b.y
-      const ym = (y1 + y2) / 2
       const cls = e.kind === 'run' ? 'run' : ''
-      const pathD = e.path ?? `M${x1},${y1} C${x1},${ym + 10} ${x2},${ym - 10} ${x2},${y2}`
+      const pathD = e.path ?? `M${x1},${y1} ${curve(x1, y1, x2, y2)}`
       const title = e.kind === 'run' ? 'craftar run: coordinator to its agent' : 'recorded link (Orca): agent to its worker'
       return `<path class="${cls} hit" d="${pathD}" stroke-width="12" stroke="transparent"><title>${esc(title)}</title></path><path class="${cls}" d="${pathD}"></path><circle class="${cls}" cx="${x2}" cy="${y2}" r="3.5"></circle>`
-    }).join('') + layout.subs.map((s) => `<path class="hit" d="${s.link}" stroke-width="12" stroke="transparent"><title>recorded link (Orca): agent to its subagent</title></path><path d="${s.link}"></path><circle cx="${s.x}" cy="${s.y + s.h / 2}" r="3"></circle>`).join('')
+    }).join('') + layout.subs.map((s) => `<path class="sub hit" d="${s.link}" stroke-width="12" stroke="transparent"><title>recorded link (Orca): agent to its subagent</title></path><path class="sub" d="${s.link}"></path><circle class="sub" cx="${s.x + s.w / 2}" cy="${s.y}" r="3.5"></circle>`).join('')
 
     // Header: use headerOf to get header numbers directly from snapshot
     const h = headerOf(s)

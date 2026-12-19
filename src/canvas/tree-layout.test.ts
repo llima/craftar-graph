@@ -101,6 +101,14 @@ test('eight workers of one agent stand in rows of three at most, and three or fe
   assert.ok(Math.max(...xs) + 280 - Math.min(...xs) <= 3 * 280 + 2 * 24)
 })
 
+test('a line passes behind no taller card beside its parent, however far it goes', () => {
+  const far = Array.from({ length: 3 }, (_, i) => ({ id: `s${i}`, agentType: 'Explore', description: null, state: 'working' as const, startedAt: 1 }))
+  const t = tree([wt('w')], ag('c', { run: 'acme-run' }), ofRun('r1', 'c', { title: 'acme 1' }), sent('m', 'c', { title: 'acme 2', subagents: far }), ofRun('r3', 'c', { title: 'acme 3' }), ...['a', 'b', 'd', 'e'].flatMap((id) => [sent(id, 'm'), sent(`${id}2`, id), sent(`${id}3`, id)]))
+  const l = layoutCanvas(t, {}), n = by(l)
+  assert.ok(n.m.h < n.r1.h && n.m.y === n.r1.y, 'the case')
+  checkDrawing(t, l)
+})
+
 test('a run\'s agents with nothing below them keep their size in those rows, next to one with workers', () => {
   const t = tree([wt('w')], ag('c', { run: 'acme-run' }), ...eight.map((id) => ofRun(id, 'c')), sent('x', 'k4'), sent('y', 'c'))
   const l = layoutCanvas(t, {}), n = by(l)

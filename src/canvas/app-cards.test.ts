@@ -30,7 +30,11 @@ test('the page draws a subagent\'s card, and a click on it opens the drawer of t
     await tick()
     const world = byId('world'), stage = byId('stage'), sub = cardOf(world, 'parent')
     assert.ok(sub, 'the card is on the page')
-    assert.match(byId('edges').innerHTML, /agent to its subagent/)
+    const drawn = byId('edges').innerHTML, dots = [...drawn.matchAll(/<circle class="(\w*)" cx="([-\d.]+)" cy="([-\d.]+)" r="([\d.]+)">/g)]
+    assert.match(drawn, /agent to its subagent/)
+    assert.match(drawn, /<path class="sub" d="M[-\d.]+,[-\d.]+ C[-\d., ]+">/, 'the same curve, in a colour of its own')
+    assert.deepEqual(dots.map((d) => [d[1], d[4]]), [['run', '3.5'], ['sub', '3.5']])
+    assert.ok(drawn.includes(`${dots[1][2]},${dots[1][3]}"></path><circle class="sub"`), 'the dot is where the line ends')
     assert.match(byId('edges').innerHTML, /class="run" d="M[-\d.]+,[-\d.]+ C/, 'the line to its agent, which stands beside the subagent')
     world.querySelector = () => cardOf(world, 'id')
     const at = { button: 0, pointerId: 1, clientX: 5, clientY: 5, target: { closest: (s: string) => (s.includes('node') ? sub : null) } }

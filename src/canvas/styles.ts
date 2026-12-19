@@ -25,6 +25,7 @@ export const CSS = `
   --sg-ok: color-mix(in oklab, #35b46a 86%, var(--sg-fg));
   --sg-line: color-mix(in oklab, var(--sg-muted-fg) 45%, transparent);
   --cg-run: color-mix(in oklab, #5b8def 80%, var(--sg-fg));
+  --cg-sub: #8f74e0;
 }
 * { box-sizing: border-box; }
 html { color-scheme: dark; }
@@ -104,9 +105,11 @@ button { font: inherit; color: inherit; }
 .edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 1; }
 .edges path { fill: none; stroke: var(--sg-line); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .edges path.run { stroke: var(--cg-run); stroke-width: 1.8; }
+.edges path.sub { stroke: var(--cg-sub); }
 .edges path.hit { stroke: transparent; }
 .edges circle { fill: var(--sg-muted-fg); }
 .edges circle.run { fill: var(--cg-run); }
+.edges circle.sub { fill: var(--cg-sub); }
 .region { position: absolute; border-radius: 16px; background: var(--sg-region); }
 .rhead { position: absolute; left: 24px; top: 16px; right: 24px; display: flex; align-items: baseline; gap: 12px; white-space: nowrap; }
 .rname { font-size: 24px; line-height: 1.1; font-weight: 700; letter-spacing: -.01em; }
@@ -183,6 +186,7 @@ img.sicon.kiro { border-radius: 4px; }
 .legend svg { width: 24px; height: 8px; flex: none; }
 .legend svg:not(.mk) path { stroke: var(--sg-muted-fg); stroke-width: 1.5; fill: none; }
 .legend svg:not(.mk) path.run { stroke: var(--cg-run); stroke-width: 2; }
+.legend svg:not(.mk) path.sub { stroke: var(--cg-sub); }
 .legend .note { font-size: 12px; line-height: 1.4; }
 .region.project .rhead { align-items: center; }
 .picon { width: 30px; height: 30px; flex: none; display: inline-grid; place-items: center; border-radius: 7px; overflow: hidden; align-self: center; }
