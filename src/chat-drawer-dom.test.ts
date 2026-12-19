@@ -75,8 +75,15 @@ test('G14: the Send label stays readable under the mouse', () => {
   assert.match(DRAWER_CSS, /\.chat \.send:hover \{ background: var\(--sg-fg\); \}/)
 })
 
-test('the drawer leaves free the strip at its right where Orca draws its floating button, beside Send and Send again', () => {
-  const right = (rule: string, value: RegExp) => Number(DRAWER_CSS.split('\n').find((l) => l.startsWith(rule))?.match(value)?.[1] ?? 0)
-  assert.ok(right('.chat .compose {', /padding-right: (\d+)px/) >= 24 + 50)
-  assert.ok(right('.chat .err {', /padding: 0 (\d+)px 12px 16px/) >= 24 + 50)
+test('the reply box spans the drawer with the conversation\'s margins; only the row below it and the error line leave free the strip of Orca\'s floating button', () => {
+  const rule = (start: string): string => DRAWER_CSS.split('\n').find((l) => l.startsWith(start)) ?? ''
+  const px = (text: string, value: RegExp): number => Number(text.match(value)?.[1] ?? NaN)
+  const [, top, side, bottom] = (rule('.chat .compose {').match(/padding: (\d+)px (\d+)px (\d+)px;/) ?? []).map(Number)
+  assert.equal(top, 12)
+  assert.equal(side, 16, 'left and right are one value, the conversation\'s')
+  assert.doesNotMatch(rule('.chat .compose {'), /padding-right/)
+  // The button: 36 px wide and high, 24 px from the window's right edge and 72 px from its bottom by default.
+  assert.ok(side + px(rule('.chat .crow {'), /padding-right: (\d+)px/) >= 24 + 36 + 8, 'the row of Send')
+  assert.ok(px(rule('.chat .err {'), /padding: 0 (\d+)px 12px 16px/) >= 24 + 36 + 8, 'the line of Send again')
+  assert.ok(bottom + px(rule('.chat .crow {'), /min-height: (\d+)px/) + 8 >= 72 + 36 + 8, 'the box ends above the button')
 })
