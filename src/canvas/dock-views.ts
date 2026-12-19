@@ -105,15 +105,9 @@ export type GroupRow = { id: string; name: string; agents: number; needs: string
 /** One row per frame the Canvas draws: Bots, then each project. */
 export function groupRows(l: ReturnType<typeof layoutCanvas>): GroupRow[] {
   const frames = l.regions.filter((r) => r.kind === 'bots' || r.kind === 'project')
-  const inY = (r: Region, y: number): boolean => y >= r.y && y < r.y + r.h
-  const bots = frames.find((r) => r.kind === 'bots')
   return frames.map((r) => {
-    const agents = l.nodes.filter((n) => {
-      if (n.card.id.startsWith('bot:')) return false // a listed bot with no session
-      // A bot's worker cards can reach past the sides of its region, never past its height
-      if (bots && inY(bots, n.y)) return r === bots
-      return r !== bots && inY(r, n.y) && n.x >= r.x && n.x < r.x + r.w
-    })
+    // But for a listed bot with no session
+    const agents = l.nodes.filter((n) => n.frame === r.id && !n.card.id.startsWith('bot:'))
     return { id: r.id, name: r.name ?? '', agents: agents.length, needs: agents.filter((n) => n.look === 'needs').map((n) => n.card.name), icon: r.icon ?? null }
   })
 }

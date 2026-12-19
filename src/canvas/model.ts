@@ -29,6 +29,7 @@ export type Look = 'working' | 'needs' | 'waits' | 'done'
 
 export type CanvasNode = {
   card: CanvasCard
+  frame?: string // the id of the Bots or project region it is drawn for; a wide worker row can reach past that region
   size: 'agent' | 'worker' | 'bot'
   look: Look
   what: string | null
@@ -201,7 +202,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
 
     for (const bc of botCards) {
       const id = bc.agent ? bc.agent.id : `bot:${bc.botInfo?.id ?? bc.botName}`
-      const engine = bc.botInfo?.agent || bc.agent?.agentType.toLowerCase() || ''
+      const engine = (bc.botInfo?.agent || bc.agent?.agentType || '').toLowerCase()
       const state = bc.agent ? bc.agent.state : 'done' as NodeState
       const look = bc.agent ? lookOf(bc.agent) : 'done' as Look
       const paused = bc.botInfo?.paused ?? false
@@ -210,6 +211,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       const foot = { left: `${chats} chats`, ws: null, host: 'this computer', tok: bc.agent ? (ext.tokens[bc.agent.id] ?? null) : null, age: bc.agent?.stateSince ?? null }
 
       nodes.push({
+        frame: 'bots',
         card: { id, name: bc.botName, engine, state, project: '', branch: bc.wt?.branch ?? '', kind: bc.agent?.handle?.startsWith('term_') ? 'terminal' : 'chat' },
         size: 'bot',
         look,
@@ -273,6 +275,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
           const acard = cardOf(tree, a)
           const afoot = { left: null, ws: bc.wt?.branch ?? '', host: 'this computer', tok: ext.tokens[a.id] ?? null, age: a.stateSince }
           nodes.push({
+            frame: 'bots',
             card: acard,
             size: 'worker',
             look: lookOf(a),
@@ -474,6 +477,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
         const card = cardOf(tree, tile.coord)
         const foot = { left: null, ws: tile.branch, host: 'this computer', tok: ext.tokens[tile.coord.id] ?? null, age: tile.coord.stateSince }
         nodes.push({
+          frame: projectRegion.id,
           card,
           size: 'agent',
           look: lookOf(tile.coord),
@@ -501,6 +505,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
             const workerX = ax + (t.w - cww) / 2 + j * (SZ.worker[0] + WG)
             const wfoot = { left: null, ws: tile.branch, host: 'this computer', tok: ext.tokens[worker.id] ?? null, age: worker.stateSince }
             nodes.push({
+              frame: projectRegion.id,
               card: wcard,
               size: 'worker',
               look: lookOf(worker),
@@ -531,6 +536,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
         const agentX = ax + ox + (colW - SZ.agent[0]) / 2
         const afoot = { left: null, ws: tile.branch, host: 'this computer', tok: ext.tokens[col.agent.id] ?? null, age: col.agent.stateSince }
         nodes.push({
+          frame: projectRegion.id,
           card,
           size: 'agent',
           look: lookOf(col.agent),
@@ -556,6 +562,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
           const workerX = ax + ox + (colW - ww) / 2 + j * (SZ.worker[0] + WG)
           const wfoot = { left: null, ws: tile.branch, host: 'this computer', tok: ext.tokens[worker.id] ?? null, age: worker.stateSince }
           nodes.push({
+            frame: projectRegion.id,
             card: wcard,
             size: 'worker',
             look: lookOf(worker),
