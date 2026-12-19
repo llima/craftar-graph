@@ -7,7 +7,7 @@
 
 // The approved Canvas mockup (2026-12-18) ported to real data.
 
-import { routeAround, type Leave } from './routes'
+import { routeAround, type Slot } from './routes'
 import type { Tree, TreeAgent, TreeWorktree, NodeState } from '../types'
 import type { LogLine } from '../canvas-console'
 import type { Account } from '../accounts'
@@ -311,11 +311,11 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
     }
   }
 
-  // For the lines: the agents that stand in the row of the one that started them, the line into a cell of a grid, and how a
-  // line to another frame leaves a card (down to the strip below its level, in a grid through the gutter at its left).
+  // For the lines: the agents that stand in the row of the one that started them, the line into a cell of a grid, and
+  // where each card stands, for a line to or from another frame.
   const placed = new Set<string>()
   const into = new Map<string, string>()
-  const leave = new Map<string, Leave>()
+  const slots = new Map<string, Slot>()
 
   type Above = { id: string; title: string; cx: number; bottom: number }
 
@@ -362,14 +362,14 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       if ('agent' in b) {
         const mid = x + b.w / 2
         placeCard(b, mid - SZ[b.size][0] / 2, y, frame, ws, by)
-        leave.set(b.agent.id, { bottom })
+        slots.set(b.agent.id, { top: y, bottom })
         placeRow(b.below, mid, levels, depth + 1, frame, ws, { id: b.agent.id, title: b.agent.title, cx: mid, bottom: y + b.h })
       } else if ('cells' in b) {
         for (const [i, cell] of b.cells.entries()) {
           const gutter = x + WG / 2 + (i % b.cols) * (b.cw + WG), top = y + Math.floor(i / b.cols) * (b.ch + WG)
           const mid = gutter + WG / 2 + b.cw / 2
           placeCard(cell, mid - cell.w / 2, top, frame, ws, by)
-          leave.set(cell.agent.id, { bottom, gutter })
+          slots.set(cell.agent.id, { top: y, bottom, gutter })
           if (by) into.set(cell.agent.id, `M${by.cx},${by.bottom} V${y - VY / 2} H${gutter} V${top - 8} H${mid} V${top}`)
         }
       } else if (by) {
@@ -427,7 +427,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
         h: SZ.bot[1],
       })
 
-      if (bc.agent) leave.set(bc.agent.id, { bottom: botCardBottom })
+      if (bc.agent) slots.set(bc.agent.id, { top: botCardTop, bottom: botCardBottom })
       if (bc.agent && under.length > 0) {
         const cx = bx + SZ.bot[0] / 2
         placeRow(under, cx, levels, 0, 'bots', bc.wt?.branch ?? '', { id: bc.agent.id, title: bc.botName, cx, bottom: botCardBottom })
@@ -654,7 +654,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
     const agent = tree.agents[node.card.id]
     const from = agent?.parentId ? at.get(agent.parentId) : undefined
     if (!from) continue
-    const path = placed.has(agent.id) ? into.get(agent.id) : routeAround(from, node, regions, leave.get(from.card.id)!)
+    const path = placed.has(agent.id) ? into.get(agent.id) : routeAround(from, node, regions, slots.get(from.card.id)!, slots.get(agent.id)!)
     edges.push({ from: from.card.id, to: agent.id, kind: agent.source === 'craftar-run' ? 'run' : 'link', ...(path ? { path } : {}) })
   }
 

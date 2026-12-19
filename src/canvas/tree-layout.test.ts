@@ -127,6 +127,15 @@ test('trees side by side share their levels, so that a line from a short one pas
   assert.ok(n.low2.y >= n.k8.y + n.k8.h)
 })
 
+test('a line into Bots, to a card in the second row of a grid, crosses no card of another bot', () => {
+  const inTwo = { worktreeId: 'b2' }
+  const subagents = Array.from({ length: 5 }, (_, i) => ({ id: `s${i}`, agentType: 'Explore', description: null, state: 'working' as const, startedAt: 1 }))
+  const t = tree([wt('b1', 'Acme Desk'), wt('b2', 'Acme Night'), wt('w')], ag('one', { worktreeId: 'b1', subagents }), ag('two', inTwo), ...['t1', 't2', 't3'].map((id) => ag(id, inTwo)), ag('p'), sent('t4', 'p', inTwo))
+  const l = layoutCanvas(t, {}), n = by(l)
+  assert.ok(n.t4.y > n.t1.y && n.t4.frame === 'bots', 'the case')
+  checkDrawing(t, l)
+})
+
 test('a line to the next row of worktrees goes below the tallest one of its own row', () => {
   const t = tree([wt('v'), wt('w'), wt('x')], ag('a', { worktreeId: 'v', updatedAt: 9 }), ...eight.map((id) => sent(id, 'a', { worktreeId: 'v' })), ag('c', { updatedAt: 8 }), sent('near', 'c'), sent('far', 'c', { worktreeId: 'x' }), ag('o', { worktreeId: 'x' }))
   const l = layoutCanvas(t, {}), tile = (id: string) => l.regions.find((r) => r.id === id)!
