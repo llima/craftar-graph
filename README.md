@@ -2,11 +2,11 @@
 
 Craftar Graph is based on [Swarm Graph](https://github.com/purp1le/orca-swarm-graph) by purp1le (MIT).
 
-What is ported: the Orca CLI runner and its allow list, the tree model, the masking of secrets and addresses, the token counts and cost, the plan reader, the price formatter, the direction reader, the account and limit reading, the cleanup scan, the Antigravity token counts, the stuck mark (no activity, permission waiting, going in circles), the Today section and its digest (in memory only), the dictionary (i18n.ts, strings.ts), the Canvas, its left dock and its console lines, English only.
+What is ported: the Orca CLI runner and its allow list, the tree model, the masking of secrets and addresses, the token counts and cost, the price formatter, the account and limit reading, the Antigravity token counts, the stuck mark (no activity, permission waiting, going in circles), the Today section and its digest (in memory only), the dictionary (i18n.ts, strings.ts), the Canvas, its left dock and its console lines, English only.
 
 What is left out: Swarm Graph's group editor, cards inbox, bot asks, option buttons, pins, renaming, the model summary, other machines, and every write but two: what the drawer sends on your click, and the one empty Canvas file that Open Canvas may create on yours.
 
-**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus the actions that only change what Orca shows (`terminal switch` from the Open session button, Enter or a drawer's Open in Orca, `plugin open` of its own panel, and of a Canvas file from the panel's Open Canvas button), the one empty file that button creates when the workspace has no Canvas file, and what the person sends from a terminal agent's Canvas drawer, to that agent's own terminal (`terminal send`): the text they typed, or, to answer a question of Claude Code, one Esc that closes the question and then one message with the answer. It also reads that terminal's screen while its drawer shows a question, and when you answer it. A chat's drawer is read only for now. Outside Orca it reads only the craftar run handles, Antigravity's token counts, the plan file or folder of `planPath`, the folder size walk of each Cleanup candidate, each bot's `avatar.png`, and the numbers of four of Orca's own statistics files. The only network request the plugin makes is the favicon download (see Canvas below).
+**Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands listed below, plus the actions that only change what Orca shows (`terminal switch` from the Open session button or a drawer's Open in Orca, `plugin open` of its own panel, and of a Canvas file from the panel's Open Canvas button), the one empty file that button creates when the workspace has no Canvas file, and what the person sends from a terminal agent's Canvas drawer, to that agent's own terminal (`terminal send`): the text they typed, or, to answer a question of Claude Code, one Esc that closes the question and then one message with the answer. It also reads that terminal's screen while its drawer shows a question, and when you answer it. A chat's drawer is read only for now. Outside Orca it reads only the craftar run handles, Antigravity's token counts, each bot's `avatar.png`, and the numbers of four of Orca's own statistics files. The only network request the plugin makes is the favicon download (see Canvas below).
 
 ## Install
 
@@ -36,7 +36,7 @@ The manifest asks for exactly six capabilities:
 - `workspace:read`: lists the workspaces and their paths.
 - `agent:read`: reads the agent states in each workspace.
 - `history:read`: reads the token counts of past sessions.
-- `storage:own`: stores which sections are collapsed, nothing else.
+- `storage:own`: not used since 0.9.1, which stores nothing. Earlier versions stored which sections of the panel were collapsed.
 - `settings:own`: reads its own settings.
 - `terminal:send`: declared so that Orca's approval screen says the plugin types into terminals; what the drawer sends goes through the Orca CLI (`terminal send`), which no capability gates, never through `terminal.sendText`.
 
@@ -50,13 +50,10 @@ The plugin runs these read only commands through Orca's CLI (what the drawer sen
 - `terminal list`: lists open terminals.
 - `orchestration worker-list`: lists orchestration workers.
 - `account list`: reads account limits.
-- `workspace cleanup preview`: previews workspaces to clean up.
 - `agent read`: reads an agent's console (Canvas only).
 - `repo list`: lists repositories (Canvas only).
 - `bot list`: lists bots (Canvas only).
 - `terminal read --terminal <handle> --screen`: reads what one terminal shows, only for a Claude Code agent with an open question, while its drawer is open and when you press Send answer, then again after the Esc, for about five seconds at most, until the prompt is empty. Kept in memory only, masked before the drawer shows it.
-
-Read-only git, for Cleanup only: `git status`, `git log`, `git rev-list`, `git rev-parse`, in each workspace's own folder; any other git command is refused.
 
 The drawer sends in two ways, each only on the person's action. The first, on Send (or Enter) in a terminal agent's drawer: `terminal send --terminal <handle> --text <text> --enter`. Replying in a chat is not available yet: `agent send` is not on the allow list until its `--id` form is measured in Orca, and a chat's drawer is read only, with a line that says so. Just before a terminal send it reads `worktree ps` again and sends only while the same recognized agent is still in that terminal, so typed text does not reach a shell the agent left before that read (the moment between that read and the send stays); otherwise it sends nothing and says so (a terminal agent's card, but not a bot's, still has Open in Orca). Never `--now`, `--interrupt`, `--environment` or an automatic retry: when Orca does not confirm a send, the text may have arrived, so Send and Enter hold until you press Send again, which sends what the box then holds (the same text a second time, if you did not edit it), or empty the box (closing the drawer also drops the text and the hold). The text is at most 4000 characters, has no control characters but newline and tab, does not start with "-", and is never stored or logged.
 
@@ -70,14 +67,12 @@ Files it reads outside Orca, read only:
 
 - `coordinator.handle` and `agent-<N>.handle` of each Craftar run, in `~/.local/share/*/orchestration/runs`: the runs of **every** workspace on this computer, a client's included. It lists those folders and opens no other file in them, and nothing read there leaves the machine. A link in place of a workspace's folder, a run or a handle file is not followed; only a `craftarRunsDir` you set that is itself a link is read where it points. `craftarRunsDir` set to another folder makes it read only that one; `craftarRuns` off, none. The default of earlier versions, `~/.local/share/craftar/orchestration/runs`, may still be saved in your settings and means every workspace too: to read only that folder, write its absolute path.
 - Antigravity's conversation files, `<id>.db` under `~/.gemini/antigravity/conversations` and `~/.gemini/antigravity-cli/conversations`: only the token counts and step times, never the conversation text; no link is followed and nothing is stored.
-- The plan file or folder of `planPath` (the Direction section).
-- The folder size walk of each Cleanup candidate (no content read, only sizes).
 - `~/.orca/bots/<slug>/avatar.png`: each bot's avatar image (Canvas only).
 - `orca-stats.json`, `orca-claude-usage.json`, `orca-codex-usage.json` and `orca-opencode-usage.json` in Orca's own data folder (Canvas only). These are Orca's internal files, not an interface it promises, so a new Orca may change them. Kept, in memory only: from the first, the number of agents started, the time they worked, the number of pull requests created and the date Orca counts from; from the other three, each day's token counts. Dropped while reading: project names, folders, branches, models, session ids and pull requests, which those files also hold. No other file of that folder is opened and no link is followed. A file that is missing, cut, over 64 MB or in a form this version does not know shows no numbers, and the rest goes on.
 
 The actions it can take:
 
-- `terminal switch`: brings a terminal forward from the panel's Open session button or Enter, or from a Canvas drawer's Open in Orca.
+- `terminal switch`: brings a terminal forward from the panel's Open session button, or from a Canvas drawer's Open in Orca.
 - `plugin open <its own key> --panel tree`: opens the panel, run by the status bar item and the keybinding.
 - `plugin open <its own key> --editor <file>`: opens a `.cgcanvas` file in the Canvas, run by the panel's Open Canvas button.
 
@@ -103,9 +98,9 @@ The one file it writes, only when you press Open Canvas in the panel: an empty `
 
 0.8.1 holds the drawer's Send after a message Orca refused, whose text may stand typed in the terminal; 0.8.0 held it after a refused reply, but not after a refused answer to a question. That Orca can refuse after it typed the text was read in the code of 1.4.314, not seen happen; the fix ran in tests only.
 
-0.9.0 gives the side panel its Feed and Tasks tabs and its Open Canvas button, and the Canvas its second bar; the Canvas no longer has Direction and Cleanup, which the panel shows. They ran in tests, and the bar also in a headless browser at 1600, 1100 and 800 px with made-up data. The four files were read on Linux with Orca 1.4.314. Its Canvas was seen in the owner's Orca on 2026-12-19, at 18:18. Not measured: the tabs and the button in a real Orca, with the `plugin open --editor` it runs.
+0.9.0 gives the side panel its Feed and Tasks tabs and its Open Canvas button, and the Canvas its second bar; the Canvas no longer has Direction and Cleanup, which the panel of that version shows. They ran in tests, and the bar also in a headless browser at 1600, 1100 and 800 px with made-up data. The four files were read on Linux with Orca 1.4.314. Its Canvas was seen in the owner's Orca on 2026-12-19, at 18:18. Not measured: the tabs and the button in a real Orca, with the `plugin open --editor` it runs.
 
-0.9.1 keeps five of Orca's numbers in the Canvas's second bar and drops the others. It ran in tests and, with made-up data, in a headless browser at 1600 and 800 px, not in a real Orca.
+0.9.1 keeps five of Orca's numbers in the Canvas's second bar and drops the others. The side panel is now Feed and Tasks only, in one kind of row: its Overview is gone, with Cleanup and Direction, so the plugin runs no git, reads no plan file and measures no folder. The settings `planPath` and `cleanupIdleDays` are gone too, and Orca may ask for your approval again. The bar ran in tests and, with made-up data, in a headless browser at 1600 and 800 px; the panel ran in tests and in Orca's own plugin check, which draws no picture. Neither ran in a real Orca, and how the panel's rows look at a narrow width was not seen.
 
 Measured for 0.3.0 on 2026-12-18, on a build of its code before the Send again button, without its shortcut: in a real Orca, the worker's send of a two-line text to a throwaway Claude terminal arrived as one message with both lines, submitted once. Orca's own help for `terminal send` points to `orchestration send` for messaging another agent; the drawer uses `terminal send --enter` because it types what a person wrote into the terminal they opened. The drawer itself (Shift+Enter, Send, Enter, the Not confirmed line, the hold and Send again) ran only in a headless browser with made-up `acme` data, never inside Orca. Only Claude was measured.
 
@@ -127,7 +122,7 @@ Or press **Open Canvas** at the top of the side panel. It looks for plain `.cgca
 
 The header numbers show working and waiting agent counts, tokens today, and the busiest account window (when it runs out at this pace and when it resets). The console lines on each card come from `agent read`, masked and kept in memory only, read only while a Canvas is open, on a pass every 15 s, sooner while a session is still unread (1.5 s) and 200 ms after the Canvas asks (8 sessions a pass, 3 at once, not again within 25 s). The Canvas counts as open until 20 s after its last request; it asks every 5 s.
 
-Feed and Tasks are also tabs of the side panel, beside its Overview, from the same data; the number on the Feed tab is how many agents wait for you.
+Feed and Tasks are also the two tabs of the side panel, from the same data; the number on the Feed tab is how many agents wait for you. There every agent has the same two lines: its state, its name and how long it has been so, then its task, or the tool it runs when the task only repeats its name. A long name or task is cut at the edge. Feed shows an open question in full, then who is stuck and why, the digest, and what finished or ran close to a limit today; in the panel, who waits or is stuck is not listed again under Today. Tasks groups the agents by state, with Finished closed at first. A press on a row there chooses that agent: its details show below it, with Open session when it has a terminal. Accounts, limits and tokens by workspace are in the Canvas's dock.
 
 Tasks shows each agent's progress when it has a `progress N%` mark in its last message. The Feed shows agents waiting for you and those marked stuck, the digest from Today's memory, and the Today entries; no option buttons.
 
@@ -155,7 +150,7 @@ The header's three buttons open a dock at the left, read only; the same button, 
 - Groups: Bots and each project on the Canvas, how many agents each has and who waits for you. A click moves the Canvas to that frame. Below them stand the projects with no frame: one whose agents are drawn in another project says in which, and a click goes there; one with no live agent says No activity and is disabled. It stores nothing, and you cannot make groups of your own.
 - Tokens: today's count, then all time, from Orca's newest 200 sessions, of the workspaces it still lists, and Antigravity's: their sum, then by workspace, pull request and task, with the cost when a price is set. It is not the bar's total tokens, which is Orca's own count.
 
-They show what the Canvas already has: opening one reads nothing. Cleanup and Direction are in the side panel only. Cleanup scans when its section is opened, and a scan finished less than 5 minutes ago is shown again; it removes nothing. Direction shows only when `planPath` is set, also with its warning when that path cannot be read.
+They show what the Canvas already has: opening one reads nothing.
 
 Canvas reads while open, `repo list` and `bot list` at most once each per `refreshSeconds`:
 
