@@ -16,6 +16,8 @@ export const DRAWER_CSS: string = `
 /* A message of the conversation, as Markdown: its blocks, its code in the Canvas's mono font, and a wide table or code
    block that scrolls sideways inside itself, never the drawer. */
 .chat .msg.md { white-space: normal; min-width: 0; }
+/* An agent's message takes the column's whole width, so its code, tables and rules reach the edge its text does. */
+.chat .msg.md.a { align-self: stretch; max-width: 100%; }
 .chat .md > * { margin: 0 0 8px; }
 .chat .md > :last-child, .chat .md li > :last-child { margin-bottom: 0; }
 .chat .md h1, .chat .md h2, .chat .md h3 { font-size: 14.5px; font-weight: 650; line-height: 1.35; }
