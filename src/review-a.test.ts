@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import * as main from './worker'
 import { buildTree } from './model'
 import { readRunHandles } from './runs'
-import { gitExecOptions } from './git'
 import { costView } from './cost'
 import { buildDigest } from './today'
 import { collectAccounts } from './accounts'
@@ -40,13 +39,6 @@ test('the run adapter skips a handle that is a link or not a file', () => {
   const r = readRunHandles(dir)
   assert.ok(!JSON.stringify(r).includes('term_outside'))
   assert.ok(JSON.stringify(r).includes('term_two'))
-})
-
-test('git runs without locks, prompts or a long wait', () => {
-  const o = gitExecOptions()
-  assert.equal(o.env.GIT_OPTIONAL_LOCKS, '0')
-  assert.equal(o.env.GIT_TERMINAL_PROMPT, '0')
-  assert.ok(o.timeout > 0 && o.timeout <= 10_000)
 })
 
 test('Cost has one Antigravity line with no workspace', () => {
@@ -90,7 +82,7 @@ test('the open command runs plugin open of its own panel and nothing else; a ref
   await w.deactivate()
 })
 
-test('graph.cleanup.scan answers rows from the stub, and Antigravity unreadable is the fixed sentence', async () => {
+test('Antigravity unreadable is the fixed sentence', async () => {
   const home = tempDir()
   const conv = join(home, '.gemini', 'antigravity', 'conversations')
   mkdirSync(conv, { recursive: true })
@@ -101,15 +93,12 @@ test('graph.cleanup.scan answers rows from the stub, and Antigravity unreadable 
     const key = `${args[0]} ${args[1]}`
     if (key === 'worktree ps') return { worktrees: [] }
     if (key === 'terminal list') return { terminals: [] }
-    if (key === 'workspace cleanup') return { rows: [] }
     return {}
   })
   const w = await mountWorker(main, { host: mockHost({ settings: { craftarRuns: false, refreshSeconds: 20 }, results: { 'agent.listSessions': () => ({ sessions: [], truncated: false }) } as never }) })
   const s = (await w.request('graph.snapshot', { fresh: true })) as { cost: { note: string | null } }
   assert.equal(s.cost.note, 'An Antigravity conversation could not be read')
   assert.ok(!JSON.stringify([s, w.logs]).includes('broken-acme'))
-  const c = (await w.request('graph.cleanup.scan', {})) as { rows: unknown[]; error: string | null }
-  assert.ok(Array.isArray(c.rows))
   main.setHomeForTests(null)
   main.setAntigravityForTests({ open: null })
   await w.deactivate()

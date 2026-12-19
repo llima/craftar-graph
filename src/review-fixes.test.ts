@@ -25,7 +25,7 @@ main.setFaviconGetterForTests(async () => { throw new Error('no network in tests
 afterEach(removeTempDirs)
 
 function host() {
-  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } })
+  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, pricePerMillion: '' } })
 }
 
 test('an e-mail address in a branch name is masked in the Canvas and the panel', async () => {

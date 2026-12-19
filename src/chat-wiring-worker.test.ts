@@ -23,7 +23,7 @@ main.setFaviconGetterForTests(async () => { throw new Error('no network in tests
 afterEach(async () => { calls.length = 0; main.setConversationSourceForTests(null); await removeTempDirs() })
 
 function host() {
-  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } })
+  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, pricePerMillion: '' } })
 }
 
 test('G14: the drawer reads what the Canvas console read, masked, with no CLI call of its own', async () => {

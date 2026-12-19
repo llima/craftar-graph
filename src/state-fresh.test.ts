@@ -21,7 +21,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 // Busy agents send a status event every moment: each one used to push the read back, up to the 20 s poll.
 test('a new state is read within seconds also while events never stop, and the Canvas is told', async () => {
   main.setHomeForTests(tempDir())
-  const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } }) })
+  const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, pricePerMillion: '' } }) })
   await w.request('graph.canvas', { fresh: true })
   const told = w.posts.filter((p) => p.event === 'graph.changed').length
   state = 'done'

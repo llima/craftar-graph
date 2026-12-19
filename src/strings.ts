@@ -11,7 +11,6 @@
 
 export const STRINGS: Record<string, string> = {
   // --- Stuck marks (from SG addonb-strings.ts, keys ab.*) ---
-  'ab.stuck': 'Stuck',
   'ab.idle': 'no activity for {m}',
   'ab.permission': 'waiting on a permission request for {m}',
   'ab.loop': 'going in circles: the same thing {n|# time|# times}{what}',
@@ -21,21 +20,13 @@ export const STRINGS: Record<string, string> = {
   'ab.h': '{h} h',
   'ab.hmin': '{h} h {m} min',
   'ab.now': 'now',
-  'ab.unknown': 'unknown',
-
-  // --- Craftar Graph strings (cg.*) ---
 
   // Panel sections
   'cg.section.today': 'Today',
-  'cg.section.direction': 'Direction',
-  'cg.section.cleanup': 'Cleanup',
 
   // Empty states
-  'cg.empty.noPlans': 'No plans found',
   'cg.empty.noTokenData': 'No token data',
   'cg.empty.noAccounts': 'No accounts',
-  'cg.empty.scanning': 'Scanning...',
-  'cg.empty.noWorkspaces': 'No workspaces',
   'cg.empty.noAgents': 'No agents running in Orca',
 
   // Actions
@@ -65,9 +56,6 @@ export const STRINGS: Record<string, string> = {
   'cg.row.done': 'finished',
   'cg.row.limit': 'limit',
 
-  // Notes
-  'cg.cleanup.note': 'Removes nothing: remove a workspace in Orca yourself.',
-
   // Details labels
   'cg.detail.description': 'Description',
   'cg.detail.task': 'Task',
@@ -88,8 +76,6 @@ export const STRINGS: Record<string, string> = {
   'cg.link.craftarRun': 'craftar run',
   'cg.link.noLink': 'no recorded link',
 
-  // View texts
-
   // Today section
   'cg.today.working': 'Working',
   'cg.today.waiting': 'Waiting',
@@ -100,7 +86,6 @@ export const STRINGS: Record<string, string> = {
   'cg.today.tightest': 'Tightest limit',
   'cg.today.waitingForYou': 'waiting for you',
   'cg.today.finished': 'finished',
-  'cg.today.staleWorkspace': 'stale workspace',
   'cg.today.limitUsed': '{window}: {pct}% used',
 
   // Worker messages
@@ -110,12 +95,6 @@ export const STRINGS: Record<string, string> = {
   'cg.worker.noHandle': 'agent has no terminal handle',
   'cg.worker.chatSession': 'This is a chat session with no terminal tab: open it from Orca.',
   'cg.worker.refreshed': 'refreshed ({n|# agent|# agents})',
-
-  // Direction section
-  'cg.direction.notSet': 'No plan file set',
-  'cg.direction.notFound': 'No file or folder at the plan path',
-  'cg.direction.noGoal': 'No goal or items found in the plan',
-  'cg.direction.unreadable': 'The plan file could not be read',
 
   // Cost section
   'cg.cost.unavailable': 'Session history is not available',
@@ -128,38 +107,14 @@ export const STRINGS: Record<string, string> = {
   'cg.account.window.week': 'Week',
   'cg.account.window.month': 'Month',
 
-  // Cleanup section
-  'cg.cleanup.idleDays': 'idle {d|# day|# days}',
-  'cg.cleanup.detail.workspace': 'Workspace',
-  'cg.cleanup.detail.idle': 'Idle',
-  'cg.cleanup.detail.days': '{n|# day|# days}',
-  'cg.cleanup.detail.merge': 'Merge',
-  'cg.cleanup.detail.outcome': 'Outcome',
-
   // Antigravity
   'cg.agy.unread': 'An Antigravity conversation could not be read',
 
   // Callout titles
-  'cg.callout.direction': 'Plan not shown',
-  'cg.callout.cleanup': 'Cleanup not available',
   'cg.callout.snapshot': 'Orca not readable',
 
   // CLI error messages
   'cg.cli.notFound': 'Orca CLI not found',
-  'cg.git.notFound': 'git not found',
-  'cg.cleanup.keep.main': 'main branch',
-  'cg.cleanup.keep.folder': 'not a git workspace',
-  'cg.cleanup.keep.pinned': 'pinned',
-  'cg.cleanup.keep.live': 'agent running',
-  'cg.cleanup.keep.terminal': 'terminal open',
-  'cg.cleanup.keep.recent': 'active recently',
-  'cg.cleanup.keep.dirty': 'uncommitted changes',
-  'cg.cleanup.keep.unknown': 'cannot be identified',
-  'cg.cleanup.keep.orca': 'Orca keeps it',
-  'cg.cleanup.merge.merged': 'merged',
-  'cg.cleanup.merge.pr-merged': 'PR merged',
-  'cg.cleanup.merge.pr-closed': 'PR closed',
-  'cg.cleanup.merge.ahead': 'ahead of main',
 
   // Chat send
   'cg.chat.empty': 'Type a message first.',

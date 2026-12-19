@@ -160,22 +160,6 @@
         "maximum": 20
       },
       {
-        "key": "planPath",
-        "title": "Plan file or folder",
-        "description": "Path to a plan Markdown file or a folder of them.",
-        "type": "string",
-        "default": ""
-      },
-      {
-        "key": "cleanupIdleDays",
-        "title": "Cleanup: days without activity",
-        "description": "Workspaces idle longer than this appear in cleanup preview.",
-        "type": "integer",
-        "default": 7,
-        "minimum": 1,
-        "maximum": 365
-      },
-      {
         "key": "pricePerMillion",
         "title": "Cost: price per million tokens",
         "description": "Empty to show tokens only. For example \"3 $\" to show an estimate.",

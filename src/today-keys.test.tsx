@@ -19,7 +19,7 @@ function finishedAndWaiting(): TodayEntry[] {
   noteStates(mem, tree('done'), now - 300_000)
   const t = tree('waiting')
   noteStates(mem, t, now)
-  return todayEntries({ tree: t, mem, cleanup: null, accounts: [], now })
+  return todayEntries({ tree: t, mem, accounts: [], now })
 }
 const distinct = (entries: TodayEntry[]) => assert.equal(new Set(todayKeys(entries)).size, entries.length, todayKeys(entries).join(' '))
 
@@ -29,11 +29,10 @@ test('Today: an agent that finished and waits again has both entries, each with 
   distinct(entries)
 })
 
-test('Today: two accounts with one key, or two workspaces with one id, still have distinct keys', () => {
+test('Today: two accounts with one key still have distinct keys', () => {
   const account = { key: '8a1b2c3d4e5f', provider: 'claude', label: 'Claude 8a1b2c', active: true, plan: null, note: null, windows: [{ label: 'Week', used: 82, resetsAt: null }] }
-  const row = { id: '', project: 'acme-portal', name: 'feat/acme-old', keep: null, lastActive: now }
-  const entries = todayEntries({ tree: tree('working'), mem: newTodayMemory(now), cleanup: [row, { ...row, name: 'feat/acme-older' }] as never, accounts: [account, { ...account, active: false }], now })
-  assert.equal(entries.length, 4)
+  const entries = todayEntries({ tree: tree('working'), mem: newTodayMemory(now), accounts: [account, { ...account, active: false }], now })
+  assert.equal(entries.length, 2)
   distinct(entries)
 })
 

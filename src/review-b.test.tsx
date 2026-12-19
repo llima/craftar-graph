@@ -1,23 +1,9 @@
-import { mockHost, mountWorker, test } from 'orca/testing'
+import { test } from 'orca/testing'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import * as main from './worker'
 import { STRINGS } from './strings'
 import { t } from './i18n'
-
-main.setAntigravityForTests({ open: null })
-
-test('storage keeps only section keys, never a worktree id or a path', async () => {
-  main.setCliRunnerForTests(async (args) => (args[0] === 'worktree' ? { worktrees: [] } : args[0] === 'terminal' ? { terminals: [] } : {}))
-  const w = await mountWorker(main, { host: mockHost({ settings: { craftarRuns: false, refreshSeconds: 20 } }) })
-  await w.request('graph.collapsed.set', { sections: { 'section:cost': true, 'wt:repo::/home/acme/acme-portal': true, 'project:acme-portal': true, 'tA:l': false } })
-  await w.request('graph.snapshot', { fresh: true })
-  const stored = JSON.stringify(w.host.data().storage)
-  assert.ok(stored.includes('section:cost'))
-  for (const x of ['/home/acme', 'wt:', 'project:', 'tA:l']) assert.ok(!stored.includes(x), x)
-  await w.deactivate()
-})
 
 test('every text the panel shows comes from the dictionary', () => {
   assert.equal(t('ab.min', { m: 5 }), '5 min')
@@ -30,7 +16,7 @@ test('every text the panel shows comes from the dictionary', () => {
 })
 
 test('no shown sentence outside the dictionary in the modules that build panel text', () => {
-  const files = ['panel.tsx', 'view.ts', 'today.ts', 'stuck.ts', 'cleanup.ts', 'cost.ts', 'direction.ts', 'worker.ts', 'accounts.ts', 'forecast.ts', 'model.ts', 'agy.ts', 'sources.ts', 'git.ts']
+  const files = ['panel.tsx', 'view.ts', 'today.ts', 'stuck.ts', 'cost.ts', 'worker.ts', 'accounts.ts', 'forecast.ts', 'model.ts', 'agy.ts', 'sources.ts']
   const NAMES = /^(Claude|Claude Code|Codex|Antigravity|Gemini|Gemini CLI|Kimi|MiniMax|Grok|Cursor|Copilot|ZCode|Muse|DeepSeek|Orca|OpenCode|OpenCode Go|Droid|Devin|Kiro|Pi|Qwen Code|Qoder|CodeBuddy|Hermes|Mimo Code|Jcode|Omp|Prime Agent|Dsh|Shell)$/
   // Allow list of exact file:literal pairs present now (after ${...} stripping)
   const ALLOWED_TEMPLATES = new Set([
@@ -39,7 +25,6 @@ test('no shown sentence outside the dictionary in the modules that build panel t
     'accounts.ts:craftar-graph||',
     'accounts.ts:org:',
     'agy.ts:agy:',
-    'cleanup.ts:refs/heads/',
     'cost.ts:task:',
     'panel.tsx:cg.tasks.',
   ])

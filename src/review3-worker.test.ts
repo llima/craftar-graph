@@ -28,7 +28,7 @@ afterEach(async () => { gets.length = 0; await removeTempDirs() })
 
 test('§5.2: only a repo matched to a drawn project leaves the worker, and only its favicon is fetched', async () => {
   main.setHomeForTests(tempDir())
-  const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } }) })
+  const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, pricePerMillion: '' } }) })
   const s = (await w.request('graph.canvas', { fresh: true })) as main.CanvasSnapshot
   await new Promise((r) => setTimeout(r, 20))
   const names = s.tree.projects.map((p) => p.name)

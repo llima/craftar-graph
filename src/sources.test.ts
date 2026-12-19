@@ -8,13 +8,12 @@ import { assertAllowed, makeCliRunner, readWorktrees, switchTerminal } from './s
 afterEach(removeTempDirs)
 const posix = { skip: process.platform === 'win32' }
 
-test('the eight read-only commands and terminal switch pass the allow list', () => {
+test('the seven read-only commands and terminal switch pass the allow list', () => {
   for (const args of [
     ['worktree', 'ps', '--limit', '500'],
     ['terminal', 'list', '--limit', '500', '--include-visual-layouts'],
     ['orchestration', 'worker-list', '--full', '--limit', '100'],
     ['account', 'list'],
-    ['workspace', 'cleanup', 'preview'],
     ['terminal', 'switch', '--terminal', 'term_acme1'],
     ['repo', 'list'],
     ['bot', 'list'],
@@ -45,6 +44,7 @@ test('every other command, flag or handle is refused', () => {
     ['terminal', 'switch', '--terminal', 'term_acme1', '--environment', 'x'],
     ['account', 'select', '--agent', 'claude', '--account', 'a'],
     ['account', 'list', '--agent', 'claude', '--json'],
+    ['workspace', 'cleanup', 'preview'],
     ['workspace', 'cleanup', 'run'],
     ['environment', 'list'],
     ['search', '--query', 'x'],

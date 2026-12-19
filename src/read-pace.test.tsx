@@ -38,7 +38,7 @@ async function start(refreshSeconds: number) {
   broken = false
   mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_800_000_000_000 })
   main.setHomeForTests(tempDir())
-  const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: false, refreshSeconds, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } }) })
+  const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: false, refreshSeconds, pricePerMillion: '' } }) })
   await settle()
   const event = async () => { void w.emit('agent.status.changed', { workspaceId: null, paneKey: 'tA:l', state, receivedAt: 1 }); await settle() }
   const ask = async (name: string, input: Record<string, boolean>) => {

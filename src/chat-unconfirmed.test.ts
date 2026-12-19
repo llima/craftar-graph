@@ -168,7 +168,7 @@ main.setCliRunnerForTests(async (args) => {
 afterEach(async () => { psFails = false; sendError = new Error('timeout'); sent = 0; await removeTempDirs() })
 
 test('G14: the worker marks only a send that may have arrived; a terminal agent with no session says why it shows no conversation', async () => {
-  const w = await mountWorker(main, { host: mockHost({ settings: { craftarRuns: false, refreshSeconds: 20, planPath: '', pricePerMillion: '' } }) })
+  const w = await mountWorker(main, { host: mockHost({ settings: { craftarRuns: false, refreshSeconds: 20, pricePerMillion: '' } }) })
   await w.request('graph.snapshot', { fresh: true })
   const send = () => w.request('graph.chat.send', { id: 'tA:l', text: 'Run the acme tests', shown: 'term_a', shownSession: null })
   assert.deepEqual(await send(), unconfirmed)
@@ -181,7 +181,7 @@ test('G14: the worker marks only a send that may have arrived; a terminal agent 
 
 test('a message Orca refuses may stand typed in the terminal: the drawer holds, the words say it, and nothing more is sent', async () => {
   sendError = Object.assign(new Error('acme'), { code: 'agent_prompt_blocked' })
-  const w = await mountWorker(main, { host: mockHost({ settings: { craftarRuns: false, refreshSeconds: 20, planPath: '', pricePerMillion: '' } }) })
+  const w = await mountWorker(main, { host: mockHost({ settings: { craftarRuns: false, refreshSeconds: 20, pricePerMillion: '' } }) })
   await w.request('graph.snapshot', { fresh: true })
   const r = (await w.request('graph.chat.send', { id: 'tA:l', text: 'Run the acme tests', shown: 'term_a', shownSession: null })) as { unconfirmed?: boolean; message: string }
   assert.equal(r.unconfirmed, true)

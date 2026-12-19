@@ -59,7 +59,6 @@ const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/
  *   terminal list [--limit <digits>] [--include-visual-layouts]
  *   orchestration worker-list [--full] [--limit <digits>]
  *   account list (no flags)
- *   workspace cleanup preview (no flags)
  *   terminal switch --terminal <handle> (handle must match pattern, nothing else)
  *   agent read --id <session> --limit <1..100> (the Canvas's console lines, spec 64 G12), local only
  *   repo list (no flags, spec 64 G19)
@@ -100,11 +99,6 @@ export function assertAllowed(args: string[]): void {
 
   // account list (no flags)
   if (args[0] === 'account' && args[1] === 'list' && args.length === 2) {
-    return
-  }
-
-  // workspace cleanup preview (no flags)
-  if (args[0] === 'workspace' && args[1] === 'cleanup' && args[2] === 'preview' && args.length === 3) {
     return
   }
 

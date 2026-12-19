@@ -23,7 +23,7 @@ main.setCliRunnerForTests(async (args) => {
 })
 afterEach(async () => { failSend = false; main.setConversationSourceForTests(null); await removeTempDirs() })
 
-const SETTINGS = { craftarRuns: false, refreshSeconds: 20, planPath: '', pricePerMillion: '' }
+const SETTINGS = { craftarRuns: false, refreshSeconds: 20, pricePerMillion: '' }
 
 test('G14: the main answers of graph.chat.read, graph.chat.send and graph.open are JSON Orca accepts', async () => {
   const w = await mountWorker(main, { host: mockHost({ settings: SETTINGS }) })

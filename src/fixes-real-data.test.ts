@@ -47,15 +47,13 @@ test('criterion 10 across every surface: no token or address in any worker answe
     if (key === 'terminal list') return { terminals: [terminal('term_a', 'tA', 'l')] }
     if (key === 'orchestration worker-list') throw new Error(`worker-list failed for ${SECRETS[1]} with ${SECRETS[0]}`)
     if (key === 'account list') throw new Error(`account list failed for ${SECRETS[1]}`)
-    if (key === 'workspace cleanup') return { rows: [] }
     if (key === 'terminal switch') throw new Error(`switch failed token=${SECRETS[2]}`)
     return {}
   })
-  const w = await mountWorker(main, { host: mockHost({ settings: { craftarRuns: false, refreshSeconds: 20, planPath: '/nonexistent/ops@acme.example/plan.md' } }) })
+  const w = await mountWorker(main, { host: mockHost({ settings: { craftarRuns: false, refreshSeconds: 20 } }) })
   const answers: unknown[] = []
   answers.push(await w.request('graph.snapshot', { fresh: true }))
   answers.push(await w.request('graph.open', { id: 'tA:l' }))
-  answers.push(await w.request('graph.cleanup.scan', {}))
   answers.push(w.posts, w.logs)
   const text = JSON.stringify(answers)
   for (const s of SECRETS) assert.ok(!text.includes(s), s)

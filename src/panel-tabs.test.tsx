@@ -15,7 +15,7 @@ const ag = (id: string, over: object = {}) => agent({ paneKey: `${id}:l`, addres
 // Two agents of the same name in the same Orca session, both waiting
 const twin = { taskTitle: 'Build acme', orcaSessionId: 's1', state: 'waiting', lastAssistantMessage: 'Which colour?\nprogress 40%' }
 const tree = build([worktree({ agents: [ag('tA', twin), ag('tB', twin), ag('tC', { taskTitle: 'Test acme' })] })])
-const todayOf = (t: Tree) => ({ digest: buildDigest({ tree: t, tokensToday: null, accounts: [], since: 1 }), entries: todayEntries({ tree: t, mem: newTodayMemory(1), cleanup: null, accounts: [], now: 2 }) })
+const todayOf = (t: Tree) => ({ digest: buildDigest({ tree: t, tokensToday: null, accounts: [], since: 1 }), entries: todayEntries({ tree: t, mem: newTodayMemory(1), accounts: [], now: 2 }) })
 const snapOf = (t: Tree, over: object = {}) => ({ tree: t, at: 1, error: null, today: todayOf(t), ...over })
 let asked = 0
 let opened: string[] = []
@@ -145,7 +145,7 @@ test('Feed: the open question in full, then who is stuck and why, the digest as 
   t.agents['t1:l'].asks = question
   t.agents['t2:l'].stuck = { kind: 'idle', minutes: 45 }
   const accounts = [{ key: 'k', provider: 'claude', label: 'Claude', active: true, plan: null, note: null, windows: [{ label: 'Week', used: 77, resetsAt: null }] }]
-  await open({ tree: t, at: 1, error: null, today: { digest: buildDigest({ tree: t, tokensToday: { total: 5_000, since: null }, accounts, since: new Date(2025, 2, 31, 8, 5).getTime() }), entries: todayEntries({ tree: t, mem, cleanup: null, accounts, now }) } })
+  await open({ tree: t, at: 1, error: null, today: { digest: buildDigest({ tree: t, tokensToday: { total: 5_000, since: null }, accounts, since: new Date(2025, 2, 31, 8, 5).getTime() }), entries: todayEntries({ tree: t, mem, accounts, now }) } })
   assert.deepEqual(rows().map((r) => [r.badge, r.name, r.lines, r.press]), [
     ['needs you', 'acme t1', [{ text: question, truncate: false }], false],
     ['stuck', 'acme t2', [{ text: 'no activity for 45 min', truncate: true }], false],

@@ -24,7 +24,7 @@ main.setFaviconGetterForTests(async (url) => { gets.push(url); return { status: 
 afterEach(async () => { calls.length = 0; gets.length = 0; await removeTempDirs() })
 
 function host() {
-  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } })
+  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, pricePerMillion: '' } })
 }
 const heads = () => calls.map((a) => `${a[0]} ${a[1]}`)
 const settle = () => new Promise((r) => setTimeout(r, 30))

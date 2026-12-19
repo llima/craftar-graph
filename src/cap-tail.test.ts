@@ -21,7 +21,7 @@ afterEach(removeTempDirs)
 
 test('a long last message keeps its first line and its last progress mark within 2000 characters', async () => {
   main.setHomeForTests(tempDir())
-  const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } }) })
+  const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, pricePerMillion: '' } }) })
   const s = (await w.request('graph.canvas', { fresh: true })) as main.CanvasSnapshot
   const m = Object.values(s.tree.agents)[0].lastMessage ?? ''
   assert.ok(m.length <= 2000)

@@ -25,7 +25,7 @@ main.setCliRunnerForTests(async (args) => {
 afterEach(async () => { calls.length = 0; main.setConversationSourceForTests(null); await removeTempDirs() })
 
 function host() {
-  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: '', refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } })
+  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: '', refreshSeconds: 20, pricePerMillion: '' } })
 }
 const sends = () => calls.filter((a) => a[1] === 'send')
 const TEXT = 'Keep the acme route one more release'

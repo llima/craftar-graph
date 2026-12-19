@@ -27,7 +27,7 @@ main.setCliRunnerForTests(async (args) => {
 afterEach(async () => { calls.length = 0; await removeTempDirs() })
 
 function host() {
-  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: '', refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } })
+  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: '', refreshSeconds: 20, pricePerMillion: '' } })
 }
 
 test('G14 ruling: the allow list refuses agent send in every form', () => {
