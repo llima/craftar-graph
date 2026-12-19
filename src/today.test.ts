@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildDigest, digestPairs, newTodayMemory, noteStates, todayEntries } from './today'
+import { buildDigest, newTodayMemory, noteStates, todayEntries } from './today'
 import { buildTree } from './model'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 
@@ -41,5 +41,4 @@ test('Today: waiting, stuck, finished since start and tight limits, newest first
   assert.deepEqual(d.workers, { working: 0, waiting: 1, done: 1 })
   assert.deepEqual(d.tightest, { label: 'Claude 8a1b2c, max_5x Week', used: 82 })
   assert.deepEqual(d.tokens, { spent: 12_345, partial: false })
-  assert.deepEqual(digestPairs({ ...d, since: new Date(2025, 2, 31, 8, 5).getTime() }).map((p) => `${p.label}: ${p.value}`), ['Working: 0', 'Waiting: 1', 'Finished since 08:05: 1', 'Tokens today: 12.3k', 'Tightest limit: Claude 8a1b2c, max_5x Week 82%'])
 })

@@ -138,17 +138,3 @@ export function todayEntries(i: { tree: Tree; mem: TodayMemory; accounts: Accoun
   // At most MAX_ENTRIES
   return entries.slice(0, MAX_ENTRIES)
 }
-
-/**
- * A key for each entry, in their order. One agent may have several (finished an hour ago, waiting now), and two accounts
- * may share an id; Orca draws nothing of a panel where a list repeats a key.
- */
-export function todayKeys(entries: readonly TodayEntry[]): string[] {
-  const seen = new Map<string, number>()
-  return entries.map((e) => {
-    const key = `${e.kind}:${e.id}`
-    const n = (seen.get(key) ?? 0) + 1
-    seen.set(key, n)
-    return n === 1 ? key : `${key}#${n}`
-  })
-}
