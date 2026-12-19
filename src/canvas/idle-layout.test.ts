@@ -34,10 +34,11 @@ test('with none live nothing is drawn, and a frame comes and goes with its agent
 
 test('a project whose only agent is drawn below its parent in another one has no frame, and says where its agent is', () => {
   const boss = agent({ paneKey: 'boss:l', address: 'term_boss' }), kid = agent({ paneKey: 'kid:l', address: 'term_kid', parentPaneKey: 'boss:l' })
-  const l = layout(worktree({ worktreeId: 's', repo: 'acme-shop', agents: [boss] }), worktree({ worktreeId: 'k', repo: 'acme-kid', agents: [kid] }), raw('q', 'acme-quiet'))
+  const l = layout(worktree({ worktreeId: 's', repo: 'acme-shop', agents: [boss] }), worktree({ worktreeId: 'k', repo: 'acme-kid', agents: [kid] }), raw('q', 'acme-air'))
   assert.deepEqual(l.nodes.map((n) => [n.card.id, n.frame]), [['boss:l', 'project-acme-shop'], ['kid:l', 'project-acme-shop']], 'the case')
   assert.equal(frame(l, 'acme-kid'), undefined)
-  assert.deepEqual(l.others.map((p) => [p.name, p.agents, p.frames]), [['acme-kid', 1, [{ id: 'project-acme-shop', name: 'acme-shop' }]], ['acme-quiet', 0, []]])
+  assert.deepEqual(l.others.map((p) => [p.name, p.agents, p.frames]), [['acme-air', 0, []], ['acme-kid', 1, [{ id: 'project-acme-shop', name: 'acme-shop' }]]])
+  assert.deepEqual(groupRows(l).map((r) => r.name), ['acme-shop', 'acme-kid', 'acme-air'], 'where an agent works stands before where none does')
   const h = groupsHtml(groupRows(l))
   assert.match(h, /data-row="project-acme-kid" data-goto="project-acme-shop"[^>]*>[^<]*<b>acme-kid<\/b><small>1 agent, drawn in acme-shop<\/small><\/button>/)
   assert.equal((h.match(/ disabled/g) ?? []).length, 1, 'only the quiet one')
