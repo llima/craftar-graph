@@ -179,9 +179,6 @@
       "kind": "history:read"
     },
     {
-      "kind": "storage:own"
-    },
-    {
       "kind": "settings:own"
     },
     {

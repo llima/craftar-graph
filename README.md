@@ -31,16 +31,15 @@ hand or a catalog entry is the owner's decision.
 
 ## Capabilities
 
-The manifest asks for exactly six capabilities:
+The manifest asks for exactly five capabilities:
 
 - `workspace:read`: lists the workspaces and their paths.
 - `agent:read`: reads the agent states in each workspace.
 - `history:read`: reads the token counts of past sessions.
-- `storage:own`: not used since 0.9.1, which stores nothing. Earlier versions stored which sections of the panel were collapsed; that small record is left where it was, and nothing reads it.
 - `settings:own`: reads its own settings.
 - `terminal:send`: declared so that Orca's approval screen says the plugin types into terminals; what the drawer sends goes through the Orca CLI (`terminal send`), which no capability gates, never through `terminal.sendText`.
 
-Capabilities not asked for: `workspace:write`, `agent:launch`, `secrets:own`, any hook. Orca has no capability for writing a file, so its approval screen does not mention the one file the plugin can write: on your click on Open Canvas, an empty `untitled.cgcanvas` in the workspace in focus, when its root holds no plain `.cgcanvas` file.
+Capabilities not asked for: `workspace:write`, `agent:launch`, `secrets:own`, any hook, and, since 0.9.1, `storage:own`: the plugin stores nothing. Earlier versions stored which sections of the panel were collapsed; that small record is left where it was, and nothing reads it. Orca has no capability for writing a file, so its approval screen does not mention the one file the plugin can write: on your click on Open Canvas, an empty `untitled.cgcanvas` in the workspace in focus, when its root holds no plain `.cgcanvas` file.
 
 ## Orca CLI commands
 
@@ -100,7 +99,7 @@ The one file it writes, only when you press Open Canvas in the panel: an empty `
 
 0.9.0 gives the side panel its Feed and Tasks tabs and its Open Canvas button, and the Canvas its second bar; the Canvas no longer has Direction and Cleanup, which the panel of that version shows. They ran in tests, and the bar also in a headless browser at 1600, 1100 and 800 px with made-up data. The four files were read on Linux with Orca 1.4.314. Its Canvas was seen in the owner's Orca on 2026-12-19, at 18:18. Not measured: the tabs and the button in a real Orca, with the `plugin open --editor` it runs.
 
-0.9.1 keeps five of Orca's numbers in the Canvas's second bar and drops the others. The five icons of the Canvas's top bar stand together at the right, and in a window of 700 px or less the bar leaves out the product's name, and of 560 px or less its numbers too, so that they stay on screen. The side panel is now Feed and Tasks only, in one kind of row: its Overview is gone, with Cleanup and Direction, so the plugin runs no git, reads no plan file and measures no folder. The settings `planPath` and `cleanupIdleDays` are gone too, and Orca may ask for your approval again. The second bar ran in tests and, with made-up data, in a headless browser at 1600 and 800 px, and the top bar there at 1600, 800 and 480 px; the panel ran in tests and in Orca's own plugin check, which draws no picture. Neither ran in a real Orca, and how the panel's rows look at a narrow width was not seen.
+0.9.1 keeps five of Orca's numbers in the Canvas's second bar and drops the others. The five icons of the Canvas's top bar stand together at the right, and in a window of 700 px or less the bar leaves out the product's name, and of 560 px or less its numbers too, so that they stay on screen. The side panel is now Feed and Tasks only, in one kind of row: its Overview is gone, with Cleanup and Direction, so the plugin runs no git, reads no plan file and measures no folder. The settings `planPath` and `cleanupIdleDays` and the capability `storage:own` are gone too, and Orca may ask for your approval again. The second bar ran in tests and, with made-up data, in a headless browser at 1600 and 800 px, and the top bar there at 1600, 800 and 480 px; the panel ran in tests and in Orca's own plugin check, which draws no picture. Neither ran in a real Orca, and how the panel's rows look at a narrow width was not seen.
 
 Measured for 0.3.0 on 2026-12-18, on a build of its code before the Send again button, without its shortcut: in a real Orca, the worker's send of a two-line text to a throwaway Claude terminal arrived as one message with both lines, submitted once. Orca's own help for `terminal send` points to `orchestration send` for messaging another agent; the drawer uses `terminal send --enter` because it types what a person wrote into the terminal they opened. The drawer itself (Shift+Enter, Send, Enter, the Not confirmed line, the hold and Send again) ran only in a headless browser with made-up `acme` data, never inside Orca. Only Claude was measured.
 
