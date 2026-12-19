@@ -652,7 +652,7 @@ export default function activate(orca: OrcaWorkerApi): void {
           options: q.options.map((o) => ({ label: maskSecrets(o.label), description: maskSecrets(o.description) })),
           multi: q.multi,
         }))
-        return { ok: true, form: { key: keyOf(form, raw), questions } }
+        return { ok: true, form: { key: keyOf(form, raw), askedAt: raw.stateStartedAt ?? null, questions } }
       } catch {
         return { ok: true, form: null }
       }

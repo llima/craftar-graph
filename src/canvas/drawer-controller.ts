@@ -126,9 +126,11 @@ export function createDrawerController(deps: Deps): {
     const q = state.question
     state.question = null
     if (!q || !q.answers.some(answered)) return
-    dropQuestion(state, answerText(q.questions, q.answers, false))
+    // After what the box already holds: that was written before
+    const text = answerText(q.questions, q.answers, false)
+    state.text = state.text.trim() === '' ? text : `${state.text}\n\n${text}`
+    if (!state.moved) state.error = held(state, t(q.unsure ? 'cg.ask.notConfirmed' : 'cg.ask.dropped'))
     if (q.unsure) state.unconfirmed = true
-    if (!state.moved) state.error = t(q.unsure ? 'cg.ask.notConfirmed' : 'cg.ask.dropped')
   }
 
   /** Follows the card's open question: its form is read while it is open, and goes when it is not. */
@@ -156,8 +158,10 @@ export function createDrawerController(deps: Deps): {
     const mine = ++asking
     request('graph.question.read', { id: card.id, shown: card.handle, shownSession: card.session ?? null })
       .then((r) => {
-        const form = (r as { form?: { key: string; questions: Asked[] } | null } | null)?.form
+        const form = (r as { form?: { key: string; askedAt?: number | null; questions: Asked[] } | null } | null)?.form
         if (state !== readFrom || state.inFlight || state.moved || askId(state.card!) !== asks || mine < seen) return
+        // The worker can be one snapshot ahead: the form of a newer question waits for its card
+        if (form && (form.askedAt ?? null) !== (state.card?.askedAt ?? null)) return
         seen = mine
         // A screen caught half drawn takes no form down: the answer is checked against the terminal again before it goes
         if (!form && !state.question && !state.noForm) {

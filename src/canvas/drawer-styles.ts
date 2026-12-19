@@ -17,9 +17,9 @@ export const DRAWER_CSS: string = `
 .chat .crow { align-items: flex-start; box-sizing: border-box; min-height: ${BELOW_BOX - BOTTOM - 8}px; padding-right: ${KEPT_FREE - SIDE}px; }
 .chat .send:hover { background: var(--sg-fg); }
 .chat .err { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 ${KEPT_FREE}px 12px 16px; color: var(--sg-attn); font-size: 12px; }
-/* The question form: never the whole drawer, its own scroll, the button always in sight. */
-.chat .ask { flex: 0 1 auto; min-height: 0; max-height: 60%; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--sg-attn); padding: 12px ${KEPT_FREE}px 14px 14px; }
-.chat .ask .crow { flex: none; }
+/* The question form: as wide as the drawer, never the whole of its height, its own scroll; only the row of its button keeps the strip free. */
+.chat .ask { flex: 0 1 auto; min-height: 0; max-height: 60%; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--sg-attn); padding: 12px 14px 14px; }
+.chat .ask .crow { flex: none; padding-right: ${KEPT_FREE - 14}px; }
 .chat .ask .askb { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
 .chat .sendq, .chat .sendq:hover { background: var(--sg-fg); color: var(--sg-bg); border-color: var(--sg-fg); font-weight: 600; }
 .chat .sendq:disabled { opacity: .45; cursor: default; }

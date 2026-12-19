@@ -35,12 +35,13 @@ async function ready() {
   return w
 }
 const AT = { id: 'tA:l', shown: 'term_a', shownSession: 'sa' }
-type Read = { form: { key: string; questions: { question: string; options: { label: string }[] }[] } | null }
+type Read = { form: { key: string; askedAt: number | null; questions: { question: string; options: { label: string }[] }[] } | null }
 
 test('the form comes from the one terminal\'s screen, and the answer goes as an Esc and a message', async () => {
   const w = await ready()
   const { form } = (await w.request('graph.question.read', AT)) as Read
   assert.deepEqual(form?.questions[0].options.map((o) => o.label), ['Red', 'Green (Recommended)', 'Blue'])
+  assert.equal(form?.askedAt, ONE.agent.stateStartedAt)
   assert.deepEqual(calls, [['terminal', 'read', '--terminal', 'term_a', '--screen']])
   calls.length = 0
   const answer = { ...AT, key: form!.key, answers: [{ picks: [2], text: '' }] }

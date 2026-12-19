@@ -5,6 +5,7 @@ import { ONE as ONE_OPEN } from '../test-support/fixtures/question'
 import { askId, type ChatCard } from './chat'
 import { buildTree } from './model'
 import { createDrawer, type DrawerCard } from './canvas/drawer'
+import { DRAWER_CSS } from './canvas/drawer-styles'
 import { createDrawerController, type DrawerState } from './canvas/drawer-controller'
 import { answerText, type Asked } from './question'
 
@@ -12,7 +13,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0))
 const COLOUR: Asked = { header: 'Colour', question: 'Which acme colour?', multi: false, options: [{ label: 'Red', description: 'Bold' }, { label: 'Green', description: '' }] }
 const SIZES: Asked = { header: 'Sizes', question: 'Which acme sizes?', multi: true, options: [{ label: 'Small', description: '' }, { label: 'Large', description: '' }] }
 const card = (over: Partial<ChatCard> = {}): ChatCard => ({ id: 'tA:l', name: 'acme', engine: 'claude', state: 'waiting', project: 'acme-shop', branch: 'main', kind: 'terminal', handle: 'term_a', session: 's1', asks: 'Which acme colour? (Red · Green)', ...over })
-type Form = { key: string; questions: Asked[] } | null
+type Form = { key: string; askedAt?: number; questions: Asked[] } | null
 
 async function drawer(form: Form | (() => Form), answer: () => unknown = () => ({ ok: true }), shown = card()) {
   const asked: [string, unknown][] = []
@@ -177,6 +178,46 @@ test('an Esc that may have arrived is not called nothing once the question is go
   await tick()
   d.c.sync(card({ asks: undefined, state: 'working' }))
   assert.ok(!/Nothing was sent/.test(d.state().error ?? ''))
+})
+
+test('the form of a question newer than the card waits for its card, so that no pick is lost', async () => {
+  const d = await drawer({ key: 'k2', askedAt: 5000, questions: [SIZES] })
+  assert.equal(d.state().question ?? null, null)
+  d.c.sync(card({ askedAt: 5000, asks: 'Which acme sizes? (Small · Large)' }))
+  await tick()
+  d.c.pick(0, 1)
+  d.c.sync(card({ askedAt: 5000, asks: 'Which acme sizes? (Small · Large)' }))
+  await tick()
+  assert.deepEqual(d.state().question?.answers[0].picks, [1])
+})
+
+test('a dropped answer goes after what the box holds, and an earlier unconfirmed send is still said', async () => {
+  const d = await drawer(ONE, () => ({ ok: false, message: 'Maybe.', closed: true, unconfirmed: true }))
+  d.c.pick(0, 1)
+  d.c.sendAnswer()
+  await tick()
+  d.c.sync(card({ asks: undefined, state: 'working' }))
+  d.c.sync(card({ askedAt: 7000 }))
+  await tick()
+  assert.equal(d.state().question ?? null, null, 'an older form waits')
+  const e = await drawer({ key: 'k1', questions: [COLOUR] }, () => ({ ok: false, message: 'Maybe.', closed: true, unconfirmed: true }))
+  e.c.pick(0, 1)
+  e.c.sendAnswer()
+  await tick()
+  e.c.sync(card({ asks: undefined, state: 'working' }))
+  e.c.sync(card())
+  await tick()
+  e.c.pick(0, 0)
+  e.c.sync(card({ asks: undefined, state: 'working' }))
+  assert.match(e.state().text, /^I answered your question[^]*My answer: Green[^]*My answer: Red$/)
+  assert.match(e.state().error ?? '', /may have arrived. After it: The question is no longer open/)
+  assert.equal(e.state().unconfirmed, true)
+})
+
+test('the form is as wide as the drawer, and only the row of its button keeps clear of the button Orca draws', () => {
+  const rule = (name: string): string => DRAWER_CSS.split('\n').find((l) => l.startsWith(`${name} {`)) ?? ''
+  assert.match(rule('.chat .ask'), /padding: 12px 14px 14px;/)
+  assert.match(rule('.chat .ask .crow'), /padding-right: 62px;/)
 })
 
 test('late replies: an older read, another drawer, and an answer on its way change nothing', async () => {
