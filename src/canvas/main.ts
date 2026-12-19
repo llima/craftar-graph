@@ -5,20 +5,16 @@
 // MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
 // portions of the Software. Full text in LICENSE.
 
-// The approved Canvas mockup (2026-12-18) ported to real data.
+// The approved Canvas mockup (2026-12-18) ported to real data. Orca only imports this file, with `orca` already
+// global: it calls no export, so the Canvas starts here, at the top level.
 
-import type { OrcaFrameApi } from 'orca/frame'
 import { CSS } from './styles'
 import { DRAWER_CSS } from './drawer-styles'
 import { DOCK_CSS } from './dock-styles'
 import { startApp } from './app'
 
-export default function activate(orca: OrcaFrameApi): void {
-  // Inject CSS
-  const style = document.createElement('style')
-  style.textContent = CSS + DRAWER_CSS + DOCK_CSS
-  document.head.appendChild(style)
+const style = document.createElement('style')
+style.textContent = CSS + DRAWER_CSS + DOCK_CSS
+document.head.appendChild(style)
 
-  // Start the app
-  startApp(orca)
-}
+startApp(orca)
