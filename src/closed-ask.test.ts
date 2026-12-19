@@ -6,7 +6,7 @@ import { feedCards } from './canvas/views'
 import { groupRows } from './canvas/dock-views'
 import { cardOf, layoutCanvas } from './canvas/model'
 import { buildTree } from './model'
-import { newTodayMemory, noteStates } from './today'
+import { buildDigest, newTodayMemory, noteStates } from './today'
 import type { RawAgent, Tree } from './types'
 
 const treeOf = (...agents: RawAgent[]): Tree => buildTree({ worktrees: [worktree({ agents })], terminals: [], dispatches: [], runs: [] })
@@ -39,6 +39,8 @@ test('a closed question is not noted as a finish', () => {
   noteStates(mem, treeOf(ONE.agent), 1)
   noteStates(mem, treeOf(idle(2000)), 2)
   assert.equal(mem.finished.size, 0)
+  const digest = (a: RawAgent) => buildDigest({ tree: treeOf(a), tokensToday: null, accounts: [], since: 0 }).workers.done
+  assert.deepEqual([digest(idle(2000)), digest({ ...ONE.agent, state: 'done', programStatus: null })], [0, 1])
 })
 
 test('an open question travels with the card, masked; nothing else does', () => {

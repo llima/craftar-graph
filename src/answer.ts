@@ -86,8 +86,9 @@ export async function answerQuestion(
       if (s?.source === 'screen' && Array.isArray(s.tail) && !s.tail.some((l) => String(l).trimEnd().endsWith('esc to cancel'))) {
         // Measured: an empty prompt is this mark alone, also when Orca names the draft apart
         const prompt = s.tail.map((l) => String(l).trim()).filter((l) => l.startsWith('❯')).pop()
-        if (prompt === '❯') break
-        if (prompt) why = 'cg.ask.draft'
+        // Seen too late, it gets nothing either
+        if (prompt === '❯' && clock.now() < until) break
+        if (prompt && prompt !== '❯') why = 'cg.ask.draft'
       }
     }
     if (clock.now() >= until) return open ? no('cg.ask.stillOpen') : closed(why)

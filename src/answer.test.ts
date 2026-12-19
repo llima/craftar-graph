@@ -15,7 +15,7 @@ const IDLE: RawAgent = { ...ONE.agent, programStatus: { state: 'idle', observedA
 const PERMISSION: RawAgent = { ...ONE.agent, toolName: 'Bash', toolInput: 'touch acme.txt', programStatus: { state: 'blocked', kind: 'permission', message: 'approve Bash: touch acme.txt', observedAt: 2000 } }
 const PROMPT = ['❯', RULE, '  manual mode on']
 
-type World = { agent?: RawAgent | null; after?: (look: number) => RawAgent | null; screen?: unknown; prompt?: unknown; fail?: (args: string[]) => unknown }
+type World = { slowLook?: number; agent?: RawAgent | null; after?: (look: number) => RawAgent | null; screen?: unknown; prompt?: unknown; fail?: (args: string[]) => unknown }
 /** A terminal that asks until its Esc; records what reached it. Every command goes through the real allow list. */
 async function answer(world: World = {}, key: unknown = KEY, given: unknown = GREEN) {
   const calls: string[] = [], sent: string[][] = []
@@ -29,6 +29,7 @@ async function answer(world: World = {}, key: unknown = KEY, given: unknown = GR
     if (error) throw error
     if (isEsc) closed = true
     if (args[0] === 'worktree') {
+      if (closed) now += world.slowLook ?? 0
       const a = closed ? (world.after ?? (() => IDLE))(looks++) : world.agent === undefined ? ONE.agent : world.agent
       return { worktrees: [worktree({ agents: a ? [a] : [] })] }
     }
@@ -99,6 +100,11 @@ test('after the Esc the message waits for the prompt, and only for this question
     assert.deepEqual(calls.filter((c) => c === 'esc' || c === 'terminal send'), ['esc'], what)
     assert.ok(what === 'a permission request came' ? waited === 0 : waited <= IDLE_MS + 200, what)
   }
+})
+
+test('a prompt seen after the five seconds gets no message', async () => {
+  const slow = await answer({ slowLook: 9000 })
+  assert.deepEqual([slow.outcome, slow.sent.length], [{ ok: false, why: 'cg.ask.notIdle', closed: true }, 1])
 })
 
 test('a question not seen to close is not called closed', async () => {
