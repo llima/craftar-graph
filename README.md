@@ -53,7 +53,7 @@ The plugin runs these read only commands through Orca's CLI (what the drawer sen
 - `agent read`: reads an agent's console (Canvas only).
 - `repo list`: lists repositories (Canvas only).
 - `bot list`: lists bots (Canvas only).
-- `terminal read --terminal <handle> --screen`: reads what one terminal shows, only for a Claude Code agent with an open question, while its drawer is open and when you press Send answer, then once more after the Esc to see that the prompt is empty. Kept in memory only, masked before the drawer shows it.
+- `terminal read --terminal <handle> --screen`: reads what one terminal shows, only for a Claude Code agent with an open question, while its drawer is open and when you press Send answer, then again after the Esc, for about five seconds at most, until the prompt is empty. Kept in memory only, masked before the drawer shows it.
 
 Read-only git, for Cleanup only: `git status`, `git log`, `git rev-list`, `git rev-parse`, in each workspace's own folder; any other git command is refused.
 
@@ -152,7 +152,7 @@ The worker's log (`orca plugin logs`) says when history could not be read, when 
 
 `assets/icon.png` is drawn from `assets/icon.svg`. The cover and the three screenshots were drawn on 2026-12-19 by 0.7.1's own Canvas code in a
 headless browser, on made-up `acme` data put through the worker's own functions for the console lines, the conversation, the digest
-and Today, never from anybody's Orca. Draw them again when the Canvas changes.
+and Today, never from anybody's Orca. They do not show the question form of 0.8.0. Draw them again when the Canvas changes.
 
 ## Logos
 
