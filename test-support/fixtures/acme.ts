@@ -23,6 +23,7 @@ export function agent(over: Partial<RawAgent> = {}): RawAgent {
     updatedAt: over.updatedAt ?? null,
     hasLivePty: over.hasLivePty ?? true,
     subagents: over.subagents ?? undefined,
+    ...(over.programStatus !== undefined ? { programStatus: over.programStatus } : {}),
   }
 }
 

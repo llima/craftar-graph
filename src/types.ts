@@ -35,6 +35,8 @@ export type RawAgent = {
   stateStartedAt?: number | null
   updatedAt?: number | null
   hasLivePty?: boolean
+  /** What the agent's program says of itself: blocked on a question or a permission, or idle at its prompt. */
+  programStatus?: { state?: string | null; kind?: string | null; message?: string | null; observedAt?: number | null } | null
   subagents?: RawSubagent[]
 }
 
@@ -120,6 +122,8 @@ export type TreeAgent = {
   alsoClaimedBy: string[]    // other craftar runs whose handles map to this pane
   children: string[]         // ids, sorted by state (waiting, working, done) then title
   subagents: TreeSubagent[]
+  asks?: string // an open question, masked, as worktree ps gives it
+  closedAsk?: true // it closed a question or a permission request and is back at its prompt: not waiting, not finished
   lastMessage?: string | null // the agent's lastAssistantMessage, masked, in memory only
 }
 

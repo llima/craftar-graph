@@ -25,6 +25,8 @@ export type ChatCard = {
   handle?: string | null
   /** The agent's Orca session id, whose conversation the drawer shows; null when Orca gives none. */
   session?: string | null
+  /** The question the agent has open, as Orca gives it (masked). */
+  asks?: string
 }
 
 /** An agent type Orca gave no name for: empty, or unknown in any case. */
@@ -142,9 +144,10 @@ export function readAtLabel(at: number | null): string {
  * card is on another session now). Send again: only after a send Orca did not confirm. The line that says why sits
  * outside the reply box.
  */
-export function shownActions(s: { card: ChatCard; moved?: boolean; unconfirmed?: boolean }): { send: boolean; sendAgain: boolean; openInOrca: boolean } {
+export function shownActions(s: { card: ChatCard; moved?: boolean; unconfirmed?: boolean; question?: unknown }): { send: boolean; sendAgain: boolean; openInOrca: boolean } {
   const can = drawerActions(s.card)
-  const send = can.send && !s.moved
+  // The question's form has its own button; Orca refuses a message while a question is open
+  const send = can.send && !s.moved && !s.question
   return { send, sendAgain: send && s.unconfirmed === true, openInOrca: can.openInOrca && !s.moved }
 }
 

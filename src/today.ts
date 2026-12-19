@@ -46,7 +46,7 @@ export function noteStates(mem: TodayMemory, tree: Tree, now: number): void {
     const prev = mem.states.get(agent.id)
     const prevState = prev?.state
     // A transition from working or waiting to done marks a finish
-    if (agent.state === 'done' && (prevState === 'working' || prevState === 'waiting')) {
+    if (agent.state === 'done' && !agent.closedAsk && (prevState === 'working' || prevState === 'waiting')) {
       mem.finished.set(agent.id, { at: now, title: agent.title })
     }
     // Always record the latest state

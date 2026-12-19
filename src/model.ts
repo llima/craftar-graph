@@ -23,6 +23,7 @@ import type {
 } from './types'
 import { dropWrappers, maskSecrets, shortBranch, shortCommand, shortPath } from './console'
 import { t } from './i18n'
+import { askedText } from './question'
 
 export { type EdgeSource, type NodeState, type TreeAgent, type TreeProject, type TreeWorktree, type TreeSubagent, type Tree, type RunHandles } from './types'
 
@@ -104,6 +105,16 @@ export function mapState(state: string | null | undefined): NodeState {
   return 'done'
 }
 
+/**
+ * A Claude agent back at its prompt after a question or a permission request was closed: Orca keeps its state at waiting,
+ * with the same tool call, while the program itself is idle since (measured on 2026-12-19).
+ */
+export function closedAsk(a: RawAgent): boolean {
+  const p = a.programStatus
+  return mapState(a.state) === 'waiting' && (a.agentType ?? '').toLowerCase() === 'claude' && p?.state === 'idle' &&
+    typeof p.observedAt === 'number' && p.observedAt >= (a.stateStartedAt ?? Infinity)
+}
+
 const STRUCTURED_PREFIX = 'structured-agent-session-'
 
 /** Extract session id from a paneKey. */
@@ -133,6 +144,8 @@ type Built = {
   hasLivePty: boolean
   agentType: string
   state: NodeState
+  closedAsk: boolean
+  asks: string | null
   stateSince: number | null
   updatedAt: number | null
   monitoring: boolean
@@ -285,7 +298,9 @@ export function buildTree(input: {
         parentPaneKey: a.parentPaneKey ?? null,
         hasLivePty: a.hasLivePty ?? true,
         agentType: a.agentType ?? 'unknown',
-        state: mapState(a.state),
+        state: closedAsk(a) ? 'done' : mapState(a.state),
+        closedAsk: closedAsk(a),
+        asks: masked(askedText(a)),
         stateSince: a.stateStartedAt ?? null,
         updatedAt: a.updatedAt ?? a.stateStartedAt ?? null,
         monitoring: mapState(a.state) === 'working' && a.workingMode === 'monitoring',
@@ -529,6 +544,8 @@ export function buildTree(input: {
       description,
       tool: masked(b.toolName),
       toolInput,
+      ...(b.asks ? { asks: b.asks } : {}),
+      ...(b.closedAsk ? { closedAsk: true as const } : {}),
       project: masked(b.project),
       worktreeId: b.worktreeId,
       worktreeSelector: b.worktreeSelector,
