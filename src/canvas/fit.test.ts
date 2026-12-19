@@ -12,7 +12,7 @@ const treeOf = (of: Record<string, number>) => buildTree({ terminals: [], dispat
 const shot = (of: Record<string, number>, at: number | null = 1, bots: object[] = []): CanvasSnapshot => ({
   tree: treeOf(of),
   at, error: null, tokensToday: { total: 0, since: null }, accounts: { list: [], forecast: null, error: null },
-  cost: { workspaces: [], tasks: [], total: 0, price: null }, direction: { error: null, plans: [] }, logs: {},
+  cost: { workspaces: [], tasks: [], total: 0, price: null }, logs: {},
   extras: { bots, projects: {}, tokens: {} }, today: null,
 }) as unknown as CanvasSnapshot
 const snapshot = shot({ 'acme-shop': 1 })

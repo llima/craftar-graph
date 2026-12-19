@@ -845,7 +845,8 @@ export default function Panel() {
       />
       {detailItems.length > 0 && <KeyValue items={detailItems} />}
       {canOpen && <Button onPress={handleOpenButton}>{t('cg.action.openSession')}</Button>}
-      {snapshot.direction && (
+      {/* No planPath, no section; one set that cannot be read keeps its warning */}
+      {snapshot.direction && snapshot.direction.error !== t('cg.direction.notSet') && (
         <DirectionSection
           direction={snapshot.direction}
           collapsed={sectionCollapsed}

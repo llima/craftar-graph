@@ -546,7 +546,6 @@ export default function activate(orca: OrcaWorkerApi): void {
         extras,
         today,
         orca: orcaStats,
-        direction: { plans: direction.plans, error: direction.error },
       } as CanvasSnapshot, orca.log, 'graph.canvas')
     })
   )

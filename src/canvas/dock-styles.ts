@@ -73,12 +73,10 @@ body:has(.chat.show) .dock { width: max(240px, min(380px, calc(100vw - 440px)));
 .dock .dk-r span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dock .dk-r b { font-variant-numeric: tabular-nums; }
 .dock .dk-r small { grid-column: 1 / -1; }
-.dock .dk-k { margin-top: 18px; }
-.dock .dk-k summary { cursor: pointer; font-size: 13px; color: var(--sg-muted-fg); }
 .dock .dk-g { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; column-gap: 10px; width: 100%; margin: 0 0 6px; padding: 9px 12px; text-align: left; border: 1px solid var(--sg-border); border-radius: 9px; background: transparent; cursor: pointer; }
 .dock .dk-g:disabled { cursor: default; opacity: .55; }
 .dock .dk-g:enabled:hover { background: var(--sg-accent); }
 .dock .dk-g b { grid-column: 2; font-weight: 600; }
 .dock .dk-g small { grid-column: 2 / -1; }
-.ibtn:focus-visible, .dock button:focus-visible, .dock summary:focus-visible { outline: 2px solid var(--sg-ring); outline-offset: 2px; }
+.ibtn:focus-visible, .dock button:focus-visible { outline: 2px solid var(--sg-ring); outline-offset: 2px; }
 `

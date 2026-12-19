@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { accountsHtml, cleanupHtml, directionHtml, frameView, groupRows, groupsHtml, movedBy, tokensHtml } from './dock-views'
+import { accountsHtml, frameView, groupRows, groupsHtml, movedBy, tokensHtml } from './dock-views'
 import { DOCK_CSS } from './dock-styles'
 import { layoutCanvas } from './model'
 import { buildTree } from '../model'
@@ -11,18 +11,8 @@ const EVIL = '"><img src=x onerror=acme>'
 const DAY = 86_400_000
 const now = 1_800_000_000_000
 const safe = (h: string) => { assert.ok(!h.includes('<img src=x'), h); assert.match(h, /&lt;img/) }
-const row = (over: object) => ({ id: 'w', worktreeId: 'w', project: 'acme-portal', name: 'feat/acme-old', branch: 'feat/acme-old', shell: null, lastActive: now - 20 * DAY, outcome: null, outcomeFrom: null, merge: null, ahead: null, size: null, sizeMore: false, keep: null, detail: null, ...over })
 const cost = (over: object) => ({ workspaces: [], tasks: [], price: null, money: {}, note: null, error: null, ...over })
 const item = (id: string, kind: string, label: string, tokens: number) => ({ id, kind, label, project: 'acme-portal', tokens, sessions: 1, workers: 0, workspaces: [], agentId: null })
-
-test('Direction: each plan\'s title, goal and items, or why there is none', () => {
-  const h = directionHtml({ error: null, plans: [{ file: 'acme.md', title: 'Acme plan', goal: 'Ship the acme portal', items: ['login', 'search'], updatedAt: 1 }] } as never)
-  assert.match(h, /<h3>Acme plan<\/h3><p>Ship the acme portal<\/p><ul><li>login<\/li><li>search<\/li><\/ul>/)
-  assert.match(directionHtml({ plans: [], error: t('cg.direction.notSet') }), /No plan file set[\s\S]*settings/)
-  assert.doesNotMatch(directionHtml({ plans: [], error: t('cg.direction.notFound') }), /settings/)
-  assert.match(directionHtml(null), /Not read yet/)
-  safe(directionHtml({ error: null, plans: [{ file: 'a', title: EVIL, goal: EVIL, items: [EVIL], updatedAt: 1 }] } as never))
-})
 
 test('Accounts: this computer, each account and window with what is used, and when it runs out and resets', () => {
   const at = Date.now()
@@ -46,20 +36,6 @@ test('Tokens: today, then workspaces, pull requests and tasks apart, money only 
   assert.match(tokensHtml(cost({}) as never, { total: null, since: null }), /No token data/)
   assert.match(tokensHtml(cost({ error: 'Session history is not available' }) as never, { total: null, since: null }), /Session history is not available/)
   safe(tokensHtml(cost({ workspaces: [item('a', 'workspace', EVIL, 1)], note: EVIL }) as never, { total: null, since: null }))
-})
-
-test('Cleanup: ready ones first, kept ones by reason, and nothing to press', () => {
-  const h = cleanupHtml({ at: now, error: null, rows: [
-    row({ merge: 'merged', size: 1_288_490_189, outcome: 'acme login done' }), row({ id: 'm', name: 'main', keep: 'main' }), row({ id: 'd1', name: 'feat/d1', keep: 'dirty', detail: '2' }), row({ id: 'd2', name: 'feat/d2', keep: 'dirty', detail: '1' }),
-  ] } as never, now)
-  assert.match(h, /Ready to remove \u00b7 1[\s\S]*<b>feat\/acme-old<\/b><small>acme-portal \u00b7 idle 20 days \u00b7 merged \u00b7 1\.2 GB<\/small><p>acme login done<\/p>/)
-  assert.match(h, /<summary>Kept \u00b7 3<\/summary>[\s\S]*main branch \u00b7 1[\s\S]*uncommitted changes \u00b7 2[\s\S]*feat\/d1[\s\S]*feat\/d2/)
-  assert.match(h, /Removes nothing/)
-  assert.doesNotMatch(h, /<button|<input|<a /)
-  assert.match(cleanupHtml(null, now), /Scanning/)
-  assert.match(cleanupHtml({ rows: [], at: null, error: 'git not found' }, now), /git not found/)
-  assert.match(cleanupHtml({ rows: [], at: now, error: null }, now), /Nothing to remove/)
-  safe(cleanupHtml({ at: now, error: EVIL, rows: [row({ name: EVIL, project: EVIL, outcome: EVIL }), row({ name: EVIL, project: EVIL, keep: 'dirty' })] } as never, now))
 })
 
 const raw = (id: string, repo: string, over: object[] = [], bot?: string) => worktree({ worktreeId: id, repo, bot, branch: `feat/${id}`, displayName: `feat/${id}`, isMainWorktree: false, agents: over.map((o, i) => agent({ paneKey: `${id}${i}:l`, address: `term_${id}${i}`, ...o })) })

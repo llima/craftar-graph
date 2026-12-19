@@ -40,7 +40,7 @@ The manifest asks for exactly six capabilities:
 - `settings:own`: reads its own settings.
 - `terminal:send`: declared so that Orca's approval screen says the plugin types into terminals; what the drawer sends goes through the Orca CLI (`terminal send`), which no capability gates, never through `terminal.sendText`.
 
-Capabilities not asked for: `workspace:write`, `agent:launch`, `secrets:own`, any hook.
+Capabilities not asked for: `workspace:write`, `agent:launch`, `secrets:own`, any hook. Orca has no capability for writing a file, so its approval screen does not mention the one file the plugin can write: on your click on Open Canvas, an empty `untitled.cgcanvas` in the workspace in focus, when it has none.
 
 ## Orca CLI commands
 
@@ -103,7 +103,7 @@ The one file it writes, only when you press Open Canvas in the panel: an empty `
 
 0.8.1 holds the drawer's Send after a message Orca refused, whose text may stand typed in the terminal; 0.8.0 held it after a refused reply, but not after a refused answer to a question. That Orca can refuse after it typed the text was read in the code of 1.4.314, not seen happen; the fix ran in tests only.
 
-0.9.0 gives the side panel its Feed and Tasks tabs and its Open Canvas button, and the Canvas its second bar. They ran in tests, and the bar also in a headless browser at 1600, 1100 and 800 px with made-up data. The four files were read on Linux with Orca 1.4.314. Not measured: the tabs and the button in a real Orca, with the `plugin open --editor` it runs.
+0.9.0 gives the side panel its Feed and Tasks tabs and its Open Canvas button, and the Canvas its second bar; the Canvas no longer has Direction and Cleanup, which the panel shows. They ran in tests, and the bar also in a headless browser at 1600, 1100 and 800 px with made-up data. The four files were read on Linux with Orca 1.4.314. Not measured: the tabs and the button in a real Orca, with the `plugin open --editor` it runs.
 
 Measured for 0.3.0 on 2026-12-18, on a build of its code before the Send again button, without its shortcut: in a real Orca, the worker's send of a two-line text to a throwaway Claude terminal arrived as one message with both lines, submitted once. Orca's own help for `terminal send` points to `orchestration send` for messaging another agent; the drawer uses `terminal send --enter` because it types what a person wrote into the terminal they opened. The drawer itself (Shift+Enter, Send, Enter, the Not confirmed line, the hold and Send again) ran only in a headless browser with made-up `acme` data, never inside Orca. Only Claude was measured.
 
@@ -141,25 +141,23 @@ Each subagent `worktree ps` lists has a small card below the agent that started 
 
 Each state has one mark, the same on the cards, the worktree headers, Feed, Tasks, Groups and the drawer: a yellow ring that turns is working, a green check is finished, an orange bubble needs you, and a still, dashed ring waits for its workers. With reduced motion set on your system the ring stands still. Orca tells the worker when an agent's state changes; while the Canvas or the panel is open the worker reads again half a second after such an event, but such reads start at least two seconds apart, and the Canvas draws each at once. With both closed (from 20 s after the Canvas closed, or twice `refreshSeconds` after the panel did) they start at least `refreshSeconds` apart, which keeps Today and the stuck rule going: an agent that starts and finishes between two of them is not noted as finished, and fewer of its actions count towards going in circles. Opening either one reads at once when the last read is older than two seconds. What Orca sends no event for shows at the next read (`refreshSeconds`). After a question or a permission request is closed in a Claude Code terminal, Orca still lists the agent as waiting; the plugin goes by what Claude Code says of itself, so such an agent no longer needs you.
 
-The second bar shows, in this order, with the source and the time of the read in each tooltip. A number with no data is left out, and a bar taller than about three rows, or one in a window under 600 px high, scrolls inside itself:
+The second bar shows, in this order, with the source and the time of the read in each tooltip. A number with no data is left out, and a bar taller than about three rows, or one row in a window under 600 px high, scrolls inside itself:
 
 - Limits: when the tightest one resets and when it runs out at this pace, then the other windows in use of every account.
-- Agents: finished since the plugin started, stuck, subagents working.
+- Agents: finished (since the plugin started, whose time is in the tooltip), stuck, subagents at work.
 - What is active: projects and worktrees with an agent, and the agents listed.
 - Tokens: the workspace with most tokens and its share of the Tokens pane's sum, and the estimated cost when a price is set.
-- Orca's statistics: agents started, time agents worked, pull requests created, total tokens, active days, cache share, and the day Orca counts from. Total tokens, active days and cache share cover the last 30 days, today included, of Claude, Codex and OpenCode in Orca's workspaces. Total tokens include the cache; the cache share is the input read from or written to the cache over all input. Orca's own screen may differ: it can show another period, it counts engines this plugin does not read, and it scans again only now and then.
+- Orca's statistics: agents started, time agents worked, pull requests created, total tokens, active days and cache share; the first three say in their tooltip since when Orca counts. Total tokens, active days and cache share cover the last 30 days, today included, of Claude, Codex and OpenCode in Orca's workspaces. Total tokens include the cache; the cache share is the input read from or written to the cache over all input. Orca's own screen may differ: it can show another period, it counts engines this plugin does not read, and it scans again only now and then.
 
 Orca's data folder is `~/.config/orca` on Linux (or `orca` in `XDG_CONFIG_HOME`), measured with Orca 1.4.314. On macOS it should be `~/Library/Application Support/orca` and on Windows `%APPDATA%\orca`; neither was measured, nor was a file of OpenCode with any use in it. An Orca started with another data folder shows none of these numbers, or those of the usual folder.
 
-The header's five buttons open a dock at the left, read only; the same button, its X or Esc closes it:
+The header's three buttons open a dock at the left, read only; the same button, its X or Esc closes it:
 
-- Direction: the plans of `planPath`, as the panel reads them.
 - Accounts: each account of this computer, how much of each window is used, when it runs out at this pace and when it resets.
 - Groups: Bots and each project on the Canvas, how many agents each has and who waits for you. A click moves the Canvas to that frame. Below them stand the projects with no frame: one whose agents are drawn in another project says in which, and a click goes there; one with no live agent says No activity and is disabled. It stores nothing, and you cannot make groups of your own.
-- Cleanup: the workspaces ready to remove, with their project, idle days, size and last result, and the kept ones by reason. Opening it asks for the scan (the read only git commands above); one finished less than 5 minutes ago is shown again. It removes nothing.
 - Tokens: today's count, then all time, from the sessions this plugin reads (Orca's newest 200 and Antigravity's): their sum, then by workspace, pull request and task, with the cost when a price is set. It is not the bar's total tokens, which is Orca's own count.
 
-Only Cleanup makes the worker read anything; the others show what the Canvas already has.
+They show what the Canvas already has: opening one reads nothing. Cleanup and Direction are in the side panel only. Cleanup scans when its section is opened, and a scan finished less than 5 minutes ago is shown again; it removes nothing. Direction shows only when `planPath` is set, also with its warning when that path cannot be read.
 
 Canvas reads while open, `repo list` and `bot list` at most once each per `refreshSeconds`:
 

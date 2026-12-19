@@ -5,11 +5,10 @@
 // MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
 // portions of the Software. Full text in LICENSE.
 
-// What the Canvas's left dock shows, read only: Direction, Accounts, Groups, Cleanup and Tokens (spec 64 §7.4, §8), from
+// What the Canvas's left dock shows, read only: Accounts, Groups and Tokens (spec 64 §7.4, §8), from
 // what the worker already read. Strings of HTML: every text passes esc().
 
 import type { CanvasSnapshot } from '../canvas-types'
-import type { CleanupRow } from '../cleanup'
 import type { CostItem } from '../cost'
 import { formatResetTime } from '../view'
 import { t } from '../i18n'
@@ -18,20 +17,8 @@ import { mark } from './marks'
 import { runsOutOf, type layoutCanvas, type Region, type Unframed } from './model'
 import { esc, projIcon, short } from './render'
 
-const none = (text: string): string => `<p class="dk-none">${esc(text)}</p>`
+export const none = (text: string): string => `<p class="dk-none">${esc(text)}</p>`
 const heading = (text: string): string => `<h3 class="dk-h">${esc(text)}</h3>`
-
-export function directionHtml(d: CanvasSnapshot['direction']): string {
-  if (!d) return none('Not read yet.')
-  if (d.error) {
-    return none(d.error) + (d.error === t('cg.direction.notSet') ? none("Set the plan file or folder in the plugin's settings.") : '')
-  }
-  return d.plans.map((p) => {
-    const goal = p.goal ? `<p>${esc(p.goal)}</p>` : ''
-    const items = p.items.length > 0 ? `<ul>${p.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : ''
-    return `<section class="dk-s"><h3>${esc(p.title || p.file)}</h3>${goal}${items}</section>`
-  }).join('')
-}
 
 export function accountsHtml(a: CanvasSnapshot['accounts'], now: number): string {
   const error = a.error ? none(a.error) : ''
@@ -72,42 +59,6 @@ export function tokensHtml(cost: CanvasSnapshot['cost'], today: CanvasSnapshot['
   const total = cost.workspaces.reduce((n, w) => n + w.tokens, 0)
   const totalRow = total > 0 ? `<div class="dk-r"><span>${esc(t('cg.cost.sessionsTotal'))}</span><b>${short(total)}</b></div>` : ''
   return todayRow + (groups ? none(t('cg.cost.whatCounts')) + totalRow + groups : '') + note
-}
-
-export type CleanupScan = { rows: CleanupRow[]; at: number | null; error: string | null }
-
-function sizeText(bytes: number, more: boolean): string {
-  const mb = bytes / 1024 ** 2
-  const [n, unit] = mb >= 1024 ? [mb / 1024, 'GB'] : [mb, 'MB']
-  return `${more ? 'more than ' : ''}${n < 10 ? n.toFixed(1) : Math.round(n)} ${unit}`
-}
-
-/** scan null: the first one is under way. */
-export function cleanupHtml(scan: CleanupScan | null, now: number): string {
-  if (!scan) return none(t('cg.empty.scanning'))
-  const error = scan.error ? none(scan.error) : ''
-  const foot = none(t('cg.cleanup.note'))
-  if (scan.error && scan.rows.length === 0) return error + foot
-
-  const ready = scan.rows.filter((r) => r.keep === null)
-  const readyHtml = ready.map((r) => {
-    const facts = [
-      r.project,
-      r.lastActive === null ? '' : t('cg.cleanup.idleDays', { d: Math.floor((now - r.lastActive) / 86_400_000) }),
-      r.merge ? t(`cg.cleanup.merge.${r.merge}`) : '',
-      r.size === null ? '' : sizeText(r.size, r.sizeMore),
-    ].filter(Boolean).join(' \u00b7 ')
-    return `<section class="dk-s"><b>${esc(r.name)}</b><small>${esc(facts)}</small>${r.outcome ? `<p>${esc(r.outcome)}</p>` : ''}</section>`
-  }).join('')
-
-  const byReason = new Map<string, CleanupRow[]>()
-  for (const r of scan.rows) if (r.keep) byReason.set(r.keep, [...(byReason.get(r.keep) ?? []), r])
-  const kept = scan.rows.length - ready.length
-  const keptHtml = [...byReason].map(([reason, rows]) =>
-    `<h4>${esc(t(`cg.cleanup.keep.${reason}`))} \u00b7 ${rows.length}</h4><ul>${rows.map((r) => `<li title="${esc(r.project)}">${esc(r.name)}</li>`).join('')}</ul>`).join('')
-
-  return error + heading(`Ready to remove \u00b7 ${ready.length}`) + (readyHtml || none('Nothing to remove')) +
-    (kept > 0 ? `<details class="dk-k"><summary>Kept \u00b7 ${kept}</summary>${keptHtml}</details>` : '') + foot
 }
 
 export type GroupRow = { id: string; name: string; agents: number; working: number; waits: number; needs: string[]; icon: Region['icon']; drawnIn?: { id: string; name: string }[] }

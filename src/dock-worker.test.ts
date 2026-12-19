@@ -29,15 +29,16 @@ main.setCliRunnerForTests(async (args) => {
 afterEach(async () => { calls.length = 0; await removeTempDirs() })
 const host = (planPath = '') => mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, planPath, cleanupIdleDays: 7, pricePerMillion: '' } })
 
-test('the Canvas gets Direction from the read the worker already makes, masked, without the path', async () => {
+test('the panel gets Direction masked; the Canvas, with no pane for it, gets none and never scans', async () => {
   main.setHomeForTests(tempDir())
   const plan = join(tempDir(), 'acme-secret-folder.md')
   writeFileSync(plan, '# Acme plan\n\nGoal: ship the portal for ops@acme.example\n')
   const w = await mountWorker(main, { host: host(plan) })
-  const s = (await w.request('graph.canvas', { fresh: true })) as main.CanvasSnapshot
-  assert.equal(s.direction?.plans[0].title, 'Acme plan')
+  const s = (await w.request('graph.snapshot', { fresh: true })) as { direction: { plans: { title: string }[] } }
+  assert.equal(s.direction.plans[0].title, 'Acme plan')
   assert.ok(!JSON.stringify(s.direction).includes('ops@acme.example'))
-  assert.ok(!('path' in (s.direction as object)))
+  const canvas = JSON.stringify(await w.request('graph.canvas', { fresh: true }))
+  assert.ok(!canvas.includes('Acme plan') && !canvas.includes('"direction"'))
   assert.equal(calls.filter((c) => c.startsWith('workspace cleanup')).length, 0, 'the Canvas never scans by itself')
   await w.deactivate()
 })

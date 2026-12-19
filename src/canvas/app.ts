@@ -36,10 +36,8 @@ export function startApp(orca: OrcaFrameApi): void {
     </div>
     <div id="kpis"></div>
     <nav class="navs">
-      <button class="ibtn" id="navDirection" title="Direction">${BAR['Direction']}</button>
       <button class="ibtn" id="navAccounts" title="Accounts by computer">${BAR['Accounts by computer']}</button>
       <button class="ibtn" id="navGroups" title="Groups">${BAR['Groups']}</button>
-      <button class="ibtn" id="navCleanup" title="Workspace cleanup, read only">${BAR['Workspace cleanup, read only']}</button>
       <button class="ibtn" id="navTokens" title="Tokens per workspace, pull request and task">${BAR['Tokens per workspace, pull request and task']}</button>
     </nav>
     <div class="acts">
@@ -83,8 +81,8 @@ export function startApp(orca: OrcaFrameApi): void {
   const drawer: Drawer = createDrawer(drawerRoot, undefined, () => $('stage').getBoundingClientRect().top)
   const dock: Dock = createDock(
     $('dockRoot'),
-    { direction: $('navDirection'), accounts: $('navAccounts'), groups: $('navGroups'), cleanup: $('navCleanup'), tokens: $('navTokens') },
-    { request: (name, input) => orca.plugin.request(name as never, input as never), topOf: () => stage.getBoundingClientRect().top, goTo }
+    { accounts: $('navAccounts'), groups: $('navGroups'), tokens: $('navTokens') },
+    { topOf: () => stage.getBoundingClientRect().top, goTo }
   )
 
   // State

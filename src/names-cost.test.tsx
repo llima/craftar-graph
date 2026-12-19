@@ -80,7 +80,7 @@ test('a partial Today says the time it started counting', async () => {
 
 test('every section warning carries an English title of ours', async () => {
   view = await mount(panel, { host: host({
-    direction: { path: '', plans: [], error: 'No plan file set' },
+    direction: { path: '', plans: [], error: 'The plan file could not be read' },
     cost: { workspaces: [], tasks: [], price: null, money: {}, note: null, error: 'Session history is not available' },
     tokensToday: { total: null, since: null },
     accounts: { list: [], forecast: null, error: 'accounts unreadable' },
@@ -94,4 +94,15 @@ test('the top level warning carries an English title of ours', async () => {
   view = await mount(panel, { host: host({ error: 'Orca CLI not found' }) })
   const titles = view.findAll({ type: 'Callout' }).map((c) => c.props.title)
   assert.deepEqual(titles, ['Orca not readable'])
+})
+
+test('Direction has no section while no plan path is set, and keeps its warning when the one set cannot be read', async () => {
+  const none = { workspaces: [], tasks: [], price: null, money: {}, note: null, error: null }
+  view = await mount(panel, { host: host({ cost: none, tokensToday: { total: null, since: null }, direction: { path: '', plans: [], error: 'No plan file set' } }) })
+  assert.equal(view.find({ text: 'No plan file set' }), null)
+  assert.equal(view.find({ label: /Direction/ }), null)
+  assert.ok(!view.findAll({ type: 'Callout' }).some((c) => c.props.title === 'Plan not shown'))
+  await view.unmount()
+  view = await mount(panel, { host: host({ cost: none, tokensToday: { total: null, since: null }, direction: { path: '', plans: [], error: 'No file or folder at the plan path' } }) })
+  assert.ok(view.findAll({ type: 'Callout' }).some((c) => c.props.title === 'Plan not shown'))
 })
