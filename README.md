@@ -53,7 +53,7 @@ The plugin runs these read only commands through Orca's CLI (the one write, the 
 
 Read-only git, for Cleanup only: `git status`, `git log`, `git rev-list`, `git rev-parse`, in each workspace's own folder; any other git command is refused.
 
-One write, only when the person presses Send (or Enter) in a terminal agent's Canvas drawer: `terminal send --terminal <handle> --text <text> --enter`. Replying in a chat is not available yet: `agent send` is not on the allow list until its `--id` form is measured in Orca, and a chat's drawer is read only, with a line that says so. Just before a terminal send it reads `worktree ps` again and sends only while the same recognized agent is still in that terminal, so typed text does not reach a shell the agent left before that read (the moment between that read and the send stays); otherwise it sends nothing and says so (a terminal agent's card, but not a bot's, still has Open in Orca). Never `--now`, `--interrupt`, `--environment` or a retry. The text is at most 4000 characters, has no control characters but newline and tab, does not start with "-", and is never stored or logged.
+One write, only when the person presses Send (or Enter) in a terminal agent's Canvas drawer: `terminal send --terminal <handle> --text <text> --enter`. Replying in a chat is not available yet: `agent send` is not on the allow list until its `--id` form is measured in Orca, and a chat's drawer is read only, with a line that says so. Just before a terminal send it reads `worktree ps` again and sends only while the same recognized agent is still in that terminal, so typed text does not reach a shell the agent left before that read (the moment between that read and the send stays); otherwise it sends nothing and says so (a terminal agent's card, but not a bot's, still has Open in Orca). Never `--now`, `--interrupt`, `--environment` or an automatic retry: when Orca does not confirm a send, the text may have arrived, so Send and Enter hold until you press Send again, which sends it a second time, or empty the box (closing the drawer also drops the text and the hold). The text is at most 4000 characters, has no control characters but newline and tab, does not start with "-", and is never stored or logged.
 
 Files it reads outside Orca, read only:
 
@@ -65,13 +65,14 @@ Files it reads outside Orca, read only:
 
 The actions it can take:
 
-- `terminal switch`: brings a terminal forward from the Open session button or Enter.
+- `terminal switch`: brings a terminal forward from the panel's Open session button or Enter, or from a Canvas drawer's Open in Orca.
 - `plugin open <its own key> --panel tree`: opens the panel, run by the status bar item and the keybinding.
 
 ## Status
 
-0.1.0 was installed from `main` in the owner's Orca on 2026-12-18. The 0.2.1 fix's code, loaded without its shortcut, answered the panel and the Canvas six times there on 2026-12-18; 0.2.1 itself was not run in Orca. No version is tagged yet.
-Not yet run on a synthetic `acme` workspace in Orca.
+0.1.0 was installed from `main` in the owner's Orca on 2026-12-18. The 0.2.1 fix's code, loaded without its shortcut, answered the panel and the Canvas six times there on 2026-12-18; 0.2.1 itself was not run in Orca. 0.3.0 is the Canvas drawer. No version is tagged yet.
+
+Measured for 0.3.0 on 2026-12-18, on a build of its code before the Send again button, without its shortcut: in a real Orca, the worker's send of a two-line text to a throwaway Claude terminal arrived as one message with both lines, submitted once. Orca's own help for `terminal send` points to `orchestration send` for messaging another agent; the drawer uses `terminal send --enter` because it types what a person wrote into the terminal they opened. The drawer itself (Shift+Enter, Send, Enter, the Not confirmed line) ran in a headless browser with made-up `acme` data, not inside Orca. Only Claude was measured.
 
 Not measured: whether a Kiro run started without a terminal tab appears in Orca's `worktree ps`.
 
@@ -101,7 +102,7 @@ The only network request the plugin makes is the worker's download of each proje
 
 ## Log
 
-The worker's log (`orca plugin logs`) says when history could not be read, and, when an answer to the panel or the Canvas held a value Orca refuses as JSON, which top-level field held it and its kind (for example `$.today (undefined)`), once per place; the answer is then sent as JSON. It never holds a value, a name or a path.
+The worker's log (`orca plugin logs`) says when history could not be read, when the panel could not be opened (`open: could not open the panel`), and, when an answer to the panel, the Canvas or its drawer held a value Orca refuses as JSON, which top-level field held it and its kind (for example `$.today (undefined)`), once per place; the answer is then sent as JSON. It never holds a value, a name or a path.
 
 ## Logos
 
