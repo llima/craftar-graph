@@ -167,9 +167,10 @@ export function feedCards(tree: Tree): FeedCard[] {
   // Waiting agents: state === 'waiting'
   for (const agent of Object.values(tree.agents)) {
     if (agent.state !== 'waiting') continue
-    // Title: first non-empty line of masked lastMessage, else agent title
+    // Title: the open question, else the first non-empty line of the masked lastMessage, else the agent's title
     let title = agent.title
-    if (agent.lastMessage) {
+    if (agent.asks) title = agent.asks
+    else if (agent.lastMessage) {
       const lines = agent.lastMessage.split('\n').map((l) => l.trim()).filter((l) => l)
       if (lines.length > 0) {
         title = maskSecrets(lines[0])
