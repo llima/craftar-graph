@@ -90,7 +90,7 @@ test('Antigravity tokens reach the day total, and no conversation text reaches t
     results: { 'agent.listSessions': () => ({ sessions: [], truncated: false }) } as never,
   })
   const w = await mountWorker(main, { host })
-  const s = (await w.request('graph.snapshot', { fresh: true })) as main.Snapshot & { tokensToday: { total: number | null } }
+  const s = (await w.request('graph.canvas', { fresh: true })) as main.Snapshot & { tokensToday: { total: number | null } }
   assert.equal(s.tokensToday.total, 1734)
   assert.deepEqual(opened, [join(d1, 'conv-1.db')])
   for (const q of asked) assert.ok(AGY_QUERIES.has(q), q)

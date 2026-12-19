@@ -13,7 +13,7 @@ main.setCliRunnerForTests(async (args) => {
   return {}
 })
 
-test('the snapshot carries Cost, and nothing is stored', async () => {
+test('the Canvas\'s answer carries Cost, the side panel\'s does not, and nothing is stored', async () => {
   const host = mockHost({
     settings: { craftarRuns: false, refreshSeconds: 20, pricePerMillion: '' },
     results: { 'agent.listSessions': () => ({ sessions: [
@@ -21,9 +21,9 @@ test('the snapshot carries Cost, and nothing is stored', async () => {
     ], truncated: false }) } as never,
   })
   const w = await mountWorker(main, { host })
-  const s = (await w.request('graph.snapshot', { fresh: true })) as main.Snapshot & { cost: { workspaces: { tokens: number }[] } }
+  const s = (await w.request('graph.canvas', { fresh: true })) as main.Snapshot & { cost: { workspaces: { tokens: number }[] } }
   assert.equal(s.cost.workspaces[0].tokens, 1234)
-  await w.request('graph.snapshot', { fresh: true })
+  assert.deepEqual(Object.keys((await w.request('graph.snapshot', { fresh: true })) as object).sort(), ['at', 'error', 'today', 'tree'], 'the side panel gets only what it draws')
   assert.deepEqual(Object.keys(w.host.data().storage), [])
   assert.deepEqual(w.refusals, [])
   await w.deactivate()
@@ -35,7 +35,7 @@ test('history unavailable: Cost says so and the tree still draws', async () => {
     results: { 'agent.listSessions': () => { throw hostError('unavailable', 'history not available') } } as never,
   })
   const w = await mountWorker(main, { host })
-  const s = (await w.request('graph.snapshot', { fresh: true })) as main.Snapshot & { cost: { error: string | null } }
+  const s = (await w.request('graph.canvas', { fresh: true })) as main.Snapshot & { cost: { error: string | null } }
   assert.ok(s.tree.agents['tA:l'])
   assert.equal(s.cost.error, 'Session history is not available')
   await w.deactivate()
