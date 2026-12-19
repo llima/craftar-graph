@@ -189,10 +189,11 @@ export const STRINGS: Record<string, string> = {
   'cg.ask.escLost': 'Not confirmed: the Esc that closes the question may have arrived. Your answer was not sent.',
   'cg.ask.notIdle': 'The question was closed, but the agent was not back at its prompt in time. Your answer was not sent: the reply box keeps it.',
   'cg.ask.draft': 'The question was closed, but the terminal\'s prompt is not empty, and its text would stick to your answer. It was not sent: the reply box keeps it. Clear the prompt first.',
-  'cg.ask.refused': 'The question was closed, but Orca refused the message because the terminal asks something else now. Your answer was not sent: the reply box keeps it.',
+  'cg.ask.refused': 'The question was closed, but Orca refused the message because the terminal asks something else now. Your answer may stand typed in the terminal. Check it there before you send what the reply box keeps.',
   'cg.ask.notConfirmed': 'The question was closed, but the answer was not confirmed and may have arrived. Check the terminal before you send what the reply box keeps.',
   'cg.ask.dropped': 'The question is no longer open. Your answer was not sent: the reply box keeps it.',
   'cg.ask.stillOpen': 'The Esc was sent, but the question was not seen to close. Your answer was not sent.',
   'cg.ask.unknown': 'Not confirmed: nothing says whether the answer reached the terminal. Check it there.',
+  'cg.chat.refused': 'Orca refused the message because the terminal asks something else now. Your text may stand typed in the terminal. Check it there before sending again.',
   'cg.chat.notConfirmed': 'Not confirmed. Check the session in Orca before sending again.',
 }

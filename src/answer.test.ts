@@ -129,7 +129,7 @@ test('nothing is sent twice: not the Esc, not a refused message, not an unconfir
   assert.deepEqual([esc.outcome, esc.sent.length], [{ ok: false, why: 'cg.ask.escLost' }, 1])
   const isMessage = (a: string[]) => a.at(-1) === '--enter'
   const refused = await answer({ fail: (a) => isMessage(a) && Object.assign(new Error('acme'), { code: 'agent_prompt_blocked' }) })
-  assert.deepEqual([refused.outcome, refused.sent.length], [{ ok: false, why: 'cg.ask.refused', closed: true }, 2])
+  assert.deepEqual([refused.outcome, refused.sent.length], [{ ok: false, why: 'cg.ask.refused', closed: true, unconfirmed: true }, 2])
   const lost = await answer({ fail: (a) => isMessage(a) && new Error('acme') })
   assert.deepEqual([lost.outcome, lost.sent.length], [{ ok: false, why: 'cg.ask.notConfirmed', closed: true, unconfirmed: true }, 2])
 })

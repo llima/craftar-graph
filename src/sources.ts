@@ -373,6 +373,12 @@ export async function closeQuestion(run: CliRunner, handle: string): Promise<voi
 }
 
 /** Send a message to a terminal agent. One call, no retry. */
+/**
+ * Orca refused a message because another prompt stands in the terminal. It looks for one before it pastes the text and
+ * again before the Enter, with one code for both (read in the code of 1.4.314), so the text may stand typed there.
+ */
+export const isRefused = (e: unknown): boolean => (e as { code?: unknown } | null)?.code === 'agent_prompt_blocked'
+
 export async function sendToTerminal(run: CliRunner, handle: string, text: string): Promise<void> {
   await run(sendArgs(handle, text), 15_000)
 }

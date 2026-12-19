@@ -3,7 +3,7 @@
 
 import { createHash } from 'node:crypto'
 import { answered, answersFor, answerText, readForm, type Form } from './question'
-import { closeQuestion, readScreen, readWorktrees, sendAdmitted, sendToTerminal, type CliRunner } from './sources'
+import { closeQuestion, readScreen, readWorktrees, isRefused, sendAdmitted, sendToTerminal, type CliRunner } from './sources'
 import { checkSendText } from './send-text'
 import type { RawAgent } from './types'
 
@@ -99,8 +99,7 @@ export async function answerQuestion(
     await sendToTerminal(run, t.handle, text)
     return { ok: true }
   } catch (e) {
-    // Orca types nothing when another prompt stands in the way; after any other error the message may have arrived
-    if ((e as { code?: unknown }).code === 'agent_prompt_blocked') return closed('cg.ask.refused')
-    return { ok: false, why: 'cg.ask.notConfirmed', closed: true, unconfirmed: true }
+    // After any error the message may have arrived
+    return { ok: false, why: isRefused(e) ? 'cg.ask.refused' : 'cg.ask.notConfirmed', closed: true, unconfirmed: true }
   }
 }
