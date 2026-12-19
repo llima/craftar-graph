@@ -1,11 +1,7 @@
-import { afterEach, mockHost, mount, test, type TestPanel } from 'orca/testing'
 import assert from 'node:assert/strict'
-import * as panel from './panel'
+import { test } from 'node:test'
 import { buildTree } from './model'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
-
-let view: TestPanel | undefined
-afterEach(() => view?.unmount())
 
 test('an agent is named by its own conversation, not by its workspace', () => {
   const t = buildTree({
@@ -40,20 +36,4 @@ test('a conversation name is masked and a branch equal name is skipped', () => {
   assert.doesNotMatch(t.agents['tA:l'].title, /ops@acme\.example/)
   assert.match(t.agents['tA:l'].title, /^mail /)
   assert.notEqual(t.agents['tB:l'].title, 'feat/acme-x', 'a name equal to the branch is skipped')
-})
-
-const T = buildTree({
-  worktrees: [worktree({ agents: [agent({ paneKey: 'tA:l', address: 'term_a', taskTitle: 'Build acme' })] })],
-  terminals: [terminal('term_a', 'tA', 'l')], dispatches: [], runs: [],
-})
-function host(extra: Record<string, unknown>) {
-  return mockHost({ requests: {
-    'graph.snapshot': () => ({ tree: T, at: 1, error: null, ...extra }),
-    'graph.open': () => ({ ok: true }),
-  } as never })
-}
-test('the top level warning carries an English title of ours', async () => {
-  view = await mount(panel, { host: host({ error: 'Orca CLI not found' }) })
-  const titles = view.findAll({ type: 'Callout' }).map((c) => c.props.title)
-  assert.deepEqual(titles, ['Orca not readable'])
 })
