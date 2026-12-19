@@ -9,14 +9,14 @@
 
 import type { OrcaFrameApi } from 'orca/frame'
 import type { CanvasSnapshot } from '../canvas-types'
-import { layoutCanvas, headerOf, cardOf, type Edge } from './model'
+import { layoutCanvas, headerOf, cardOf, type Edge, type Region } from './model'
 import { esc, regionHtml, cardHtml, subCardHtml, kpisHtml, mstripHtml } from './render'
 import { curve } from './routes'
 import { keepPhase } from './marks'
 import { canvasErrorText } from './app-text'
 import { createDrawer, type Drawer } from './drawer'
 import { createDock, type Dock } from './dock'
-import { frameView, groupRows } from './dock-views'
+import { frameView, groupRows, movedBy } from './dock-views'
 import { LEGEND_HTML, BAR } from './icons'
 import { taskRows, tasksHtml, feedCards, feedHtml } from './views'
 
@@ -138,12 +138,29 @@ export function startApp(orca: OrcaFrameApi): void {
     apply()
   }
 
+  /** A project's frame came or went: what the person looks at, in the middle of the stage, stays where it was on screen. */
+  function keepPlace(before: readonly Region[], after: readonly Region[]): void {
+    const frames = (list: readonly Region[]): string => list.filter((r) => r.kind === 'project').map((r) => r.id).join('\n')
+    if (firstRender || frames(before) === frames(after)) return
+    const by = movedBy(before, after, { x: (stage.clientWidth / 2 - tx) / z, y: (stage.clientHeight / 2 - ty) / z })
+    const dx = by.x * z, dy = by.y * z
+    tx -= dx
+    ty -= dy
+    if (drag) { drag.tx -= dx; drag.ty -= dy }
+    apply()
+  }
+
   function renderSnapshot(s: CanvasSnapshot): void {
     snapshot = s
     const layout = layoutCanvas(s.tree, s.logs, s.extras)
+    if (lastLayout) keepPlace(lastLayout.regions, layout.regions)
     lastLayout = layout
     worldW = layout.width
     worldH = layout.height
+    // Nothing live: say so, unless nothing was read yet. What comes back is fitted anew.
+    const empty = layout.regions.length === 0
+    if (empty) firstRender = true
+    emptyLine.textContent = empty && s.at !== null ? `No agent is live right now.${layout.others.length > 0 ? ' Groups, in the bar above, lists your projects.' : ''}` : ''
 
     // Clear pos at the start of each render
     for (const key of Object.keys(pos)) delete pos[key]
@@ -248,6 +265,12 @@ export function startApp(orca: OrcaFrameApi): void {
     keepPhase()
   }
 
+  // So is a Canvas with nothing to draw, in its middle
+  const emptyLine = document.createElement('div')
+  emptyLine.setAttribute('role', 'status')
+  Object.assign(emptyLine.style, { position: 'absolute', top: '45%', left: '24px', right: '24px', textAlign: 'center', color: 'var(--sg-muted-fg)', fontSize: '15px', pointerEvents: 'none' })
+  stage.appendChild(emptyLine)
+
   // A failed read is said in one line at the top of the stage; the last good drawing stays.
   const errLine = document.createElement('div')
   errLine.setAttribute('role', 'status')
@@ -306,7 +329,7 @@ export function startApp(orca: OrcaFrameApi): void {
 
   // View tabs
   const vtabs = $('vtabs') as HTMLDivElement
-  const canvasOnly = [world, legend, document.querySelector('.zoom')]
+  const canvasOnly = [world, legend, emptyLine, document.querySelector('.zoom')]
   function setView(name: string): void {
     view = name
     vtabs.querySelectorAll<HTMLElement>('.vtab').forEach((x) => x.classList.toggle('on', x.dataset.view === name))

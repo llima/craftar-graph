@@ -8,7 +8,7 @@
 // The approved Canvas mockup (2026-12-18) ported to real data.
 
 import { curve, routeAround, type Slot } from './routes'
-import type { Tree, TreeAgent, TreeWorktree, NodeState } from '../types'
+import type { Tree, TreeAgent, TreeProject, TreeWorktree, NodeState } from '../types'
 import type { LogLine } from '../canvas-console'
 import type { Account } from '../accounts'
 import { formatMoney, type Price } from '../price'
@@ -83,6 +83,9 @@ export type Region = {
   head?: number // the height kept for a project's name and counts
 }
 
+/** A project with no frame: no agent works there, or those that do are drawn in the frames of others. */
+export type Unframed = { name: string; icon: Region['icon']; agents: number; frames: { id: string; name: string }[] }
+
 export type Edge = {
   from: string
   to: string
@@ -127,27 +130,6 @@ const P_PAD = 24
 const P_HEAD = 64
 const P_HEAD_TWO = 80 // when the counts go below the name
 const P_INNER = 1700
-const IDLE_GAP = 40 // between the frames of projects with no live agent
-const IDLE_W = 368 + 2 * P_PAD
-const IDLE_H = P_HEAD + 52 + TILE_GAP
-
-/**
- * How many frames of projects with no live agent go in a column: the split that gives the largest first zoom, with the
- * fewest columns on a tie. The zoom is fit()'s (app.ts) in a 1600x900 window, whose stage is 796 high under the header;
- * one fixed size, so that the frames stay where they are when the window changes.
- */
-function idlePerColumn(n: number, left: number, top: number, width: number, height: number, idleH: number): number {
-  let best = { rows: n, zoom: 0 }
-  for (let cols = 1; cols <= n; cols++) {
-    const rows = Math.ceil(n / cols)
-    const used = Math.ceil(n / rows)
-    const w = Math.max(width, left + used * IDLE_W + (used - 1) * IDLE_GAP)
-    const h = Math.max(height, top + rows * idleH + (rows - 1) * IDLE_GAP)
-    const zoom = Math.min((1600 - 80) / w, (796 - 120) / h, 1)
-    if (zoom > best.zoom + 1e-9) best = { rows, zoom }
-  }
-  return best.rows
-}
 
 /**
  * Whether a project's counts go below its name (the header wraps by itself, dock-styles.ts). Widths are estimated on the
@@ -271,12 +253,21 @@ function tileOf(tile: TileInfo): { w: number; h: number } {
   return { w: Math.max(SZ.agent[0], rowOf(tile.row, GX)) + 2 * PAD, h: (levelsOf(tile.row, HEAD).bottom.at(-1) ?? HEAD) + PAD }
 }
 
+/** A project's icon as the page may show it: a colour that is a hex one, an image that is a data: one. */
+function iconOf(info: CanvasExtras['projects'][string] | undefined): Region['icon'] {
+  if (!info) return null
+  return {
+    color: info.color !== null && /^#[0-9a-fA-F]{3,8}$/.test(info.color) ? info.color : null,
+    src: info.icon !== null && /^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/.test(info.icon) ? info.icon : null,
+  }
+}
+
 /** Collect all agents whose worktreeId matches the given worktree id */
 function collectWorktreeAgents(wtId: string, tree: Tree): TreeAgent[] {
   return Object.values(tree.agents).filter((a) => a.worktreeId === wtId)
 }
 
-export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras?: CanvasExtras): { regions: Region[]; nodes: CanvasNode[]; subs: SubCard[]; edges: Edge[]; width: number; height: number } {
+export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras?: CanvasExtras): { regions: Region[]; nodes: CanvasNode[]; subs: SubCard[]; edges: Edge[]; others: Unframed[]; width: number; height: number } {
   const regions: Region[] = []
   const nodes: CanvasNode[] = []
   const subs: SubCard[] = []
@@ -482,16 +473,10 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
     return nonBotWorktrees.length > 0
   })
 
-  // Projects with a live agent first, side by side (the first is the wide one); those with none stack at their
-  // right, in as many columns as keep the first zoom largest, so they neither take the wide layout nor shrink the rest.
-  const agentWorktrees = new Set(Object.values(tree.agents).map((a) => a.worktreeId))
-  const hasLive = (p: (typeof framed)[number]): boolean => p.worktrees.some((wt) => !wt.bot && agentWorktrees.has(wt.id))
-  const live = framed.filter(hasLive)
-  const projectsToRender = [...live, ...framed.filter((p) => !hasLive(p))]
+  // Only a project where an agent stands has a frame. An agent may work in one and stand in another, below its parent
+  const standsIn = (p: TreeProject): boolean => p.worktrees.some((wt) => !wt.bot && topsOf(wt.id).length > 0)
 
-  let py = projectsStartY
-  let idleX = 0
-  let perColumn = 1
+  const py = projectsStartY
   let projectIndex = 0
   const metaOf = (worktrees: TreeWorktree[], agents: TreeAgent[]): string => {
     const needs = agents.filter((a) => lookOf(a) === 'needs').length
@@ -502,21 +487,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
     ].join(' \u00b7 ')
   }
   const hasIcon = (name: string): boolean => Boolean(ext.projects[name]?.icon || ext.projects[name]?.color)
-  // One height for every frame with no live agent, so that their columns stay even
-  const idleHead = Math.max(P_HEAD, ...projectsToRender.slice(live.length).map((p) => headOf(p.name, metaOf(p.worktrees, []), IDLE_W, hasIcon(p.name))))
-  const idleH = IDLE_H + idleHead - P_HEAD
-  for (const project of projectsToRender) {
-    const idleIndex = projectIndex - live.length
-    if (idleIndex === 0) {
-      idleX = px
-      const bottom = regions.reduce((max, r) => Math.max(max, r.y + r.h), 0)
-      const right = regions.reduce((max, r) => Math.max(max, r.x + r.w), 0)
-      perColumn = idlePerColumn(projectsToRender.length - live.length, idleX, projectsStartY, right, bottom, idleH)
-    }
-    if (idleIndex >= 0) {
-      px = idleX + Math.floor(idleIndex / perColumn) * (IDLE_W + IDLE_GAP)
-      py = projectsStartY + (idleIndex % perColumn) * (idleH + IDLE_GAP)
-    }
+  for (const project of framed.filter(standsIn)) {
     // Build tiles for each worktree that has agents (excluding bot worktrees)
     const tiles: TileInfo[] = []
     const idleItems: { id: string; branch: string }[] = []
@@ -559,7 +530,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
 
     // Layout tiles left to right, wrapping.
     // The first project wraps at P_INNER (1700); every other project wraps at its widest tile.
-    const widestTile = tiles.length > 0 ? Math.max(...tiles.map((t) => tileOf(t).w)) : 368
+    const widestTile = Math.max(...tiles.map((t) => tileOf(t).w))
     const inner = projectIndex === 0 ? P_INNER : widestTile
     let cx = 0, cy = 0, rowH = 0, maxW = 0
     for (const t of tiles.map(tileOf)) {
@@ -568,21 +539,8 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       maxW = Math.max(maxW, cx - TILE_GAP)
     }
     cx = 0
-    // A frame's width is maxW + 2 * P_PAD where maxW is the right edge of its widest row of tiles;
-    // when it has no live tile, maxW is 368.
-    const frameMaxW = tiles.length > 0 ? maxW : 368
     const meta = metaOf(project.worktrees, tiles.flatMap((t) => t.agents))
-    const head = tiles.length > 0 ? headOf(project.name, meta, frameMaxW + 2 * P_PAD, hasIcon(project.name)) : idleHead
-
-    // Get project icon from extras
-    const projInfo = ext.projects[project.name]
-    let projIcon: Region['icon'] = null
-    if (projInfo) {
-      // Validate color and src
-      const colorOk = projInfo.color !== null && /^#[0-9a-fA-F]{3,8}$/.test(projInfo.color)
-      const srcOk = projInfo.icon !== null && /^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/.test(projInfo.icon)
-      projIcon = { color: colorOk ? projInfo.color : null, src: srcOk ? projInfo.icon : null }
-    }
+    const head = headOf(project.name, meta, maxW + 2 * P_PAD, hasIcon(project.name))
 
     const projectRegion: Region = {
       id: `project-${project.name}`,
@@ -592,7 +550,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       y: py,
       w: 0,
       h: 0,
-      icon: projIcon,
+      icon: iconOf(ext.projects[project.name]),
       head,
       meta,
     }
@@ -628,7 +586,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       rowH = Math.max(rowH, t.h)
     }
 
-    if (tiles.length > 0) cy += rowH + TILE_GAP
+    cy += rowH + TILE_GAP
 
     // Idle row
     if (idleItems.length > 0) {
@@ -638,7 +596,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
         project: project.name,
         x: px + P_PAD,
         y: py + head + cy,
-        w: frameMaxW,
+        w: maxW,
         h: 52,
         items: idleItems,
       })
@@ -646,7 +604,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
     }
 
     // Update project region size
-    projectRegion.w = frameMaxW + 2 * P_PAD
+    projectRegion.w = maxW + 2 * P_PAD
     projectRegion.h = head + cy
 
     px += projectRegion.w + 80
@@ -670,7 +628,13 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
     edges.push({ from: from.card.id, to: agent.id, kind: agent.source === 'craftar-run' ? 'run' : 'link', ...(path ? { path } : {}) })
   }
 
-  return { regions, nodes, subs, edges, width, height }
+  // For Groups: the projects with no frame, by name, and where the agents that work in them are drawn
+  const others = framed.filter((p) => !standsIn(p)).map((p): Unframed => {
+    const working = nodes.filter((n) => p.worktrees.some((wt) => !wt.bot && wt.id === tree.agents[n.card.id]?.worktreeId))
+    return { name: p.name, icon: iconOf(ext.projects[p.name]), agents: working.length, frames: regions.filter((r) => working.some((n) => n.frame === r.id)).map((r) => ({ id: r.id, name: r.name ?? '' })) }
+  }).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
+
+  return { regions, nodes, subs, edges, others, width, height }
 }
 
 export type HeaderNumbers = {

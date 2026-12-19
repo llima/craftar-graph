@@ -72,6 +72,9 @@ export const METRIC: Record<string, string> = {
   "cache share": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><ellipse cx=\"12\" cy=\"6\" rx=\"7\" ry=\"3\"/><path d=\"M5 6v12c0 1.7 3.1 3 7 3M19 6v5M5 12c0 1.7 3.1 3 7 3\"/><path d=\"M17 13l-2 4h4l-2 4\"/></svg>"
 }
 
+/** The Bots row of Groups: a head with an antenna, in the text's colour. */
+export const BOTS_ICON = '<span class="picon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M9 13v1M15 13v1M2 12v3M22 12v3"/></svg></span>'
+
 /** The mockup's legend, unchanged but for its "Read only" line, which predates the chat drawer (spec 64 G14), its states and its subagents (0.5.0), and their line (0.7.0). */
 export const LEGEND_HTML = `
       <h4>States</h4>
