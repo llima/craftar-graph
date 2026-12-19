@@ -1,6 +1,11 @@
 // The left dock's styles, in the mockup's colours and type (styles.ts holds the mockup's own rules, unchanged).
 
 export const DOCK_CSS: string = `
+/* In a narrow window the header's numbers give way, last one first and whole, so the five buttons stay on screen. */
+#kpis { flex: 0 1 auto; min-width: 0; }
+.kpis { flex-wrap: wrap; gap: 12px 32px; height: 34px; overflow: hidden; }
+.navs, .acts, .vtabs { flex: none; }
+@media (max-width: 760px) { .bar { gap: 16px; } }
 .ibtn.on { background: var(--sg-accent); color: var(--sg-fg); }
 .dock { position: fixed; left: 0; bottom: 0; width: min(380px, 100vw); z-index: 25; display: none; flex-direction: column; background: var(--sg-card); border-right: 1px solid var(--sg-border); box-shadow: 18px 0 40px rgba(0,0,0,.35); }
 .dock.show { display: flex; }
