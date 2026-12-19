@@ -684,7 +684,7 @@ export function headerNumbers(s: {
             if (d > 0) {
               resets = `${d} d ${hRem} h`
             } else {
-              resets = `${h} h`
+              resets = h > 0 ? `${h} h` : `${Math.max(1, Math.floor(ms / 60_000))} min`
             }
           }
         }

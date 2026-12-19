@@ -62,12 +62,12 @@ function agentChips(s: CanvasSnapshot, read: string): Chip[] {
 function tokenChips(s: CanvasSnapshot, read: string): Chip[] {
   const out: Chip[] = []
   const { totalTokens, cost } = headerOf(s)
-  const top = s.cost.workspaces.filter((w) => w.kind === 'workspace').reduce<CanvasSnapshot['cost']['workspaces'][number] | null>((a, b) => (a && a.tokens >= b.tokens ? a : b), null)
+  const top = s.cost.top
   if (top && top.tokens > 0) {
     const share = Math.round((100 * top.tokens) / totalTokens)
-    out.push({ group: 'tokens', icon: METRIC['total tokens'], value: short(top.tokens), label: `${top.label}, ${share}%`, title: `The workspace with most tokens: ${top.label}, ${share}% of the ${short(totalTokens)} in the sessions this plugin reads (Tokens pane), ${read}` })
+    out.push({ group: 'tokens', icon: METRIC['total tokens'], value: short(top.tokens), label: `${top.label}, ${share}%`, title: `The workspace with most tokens: ${top.label}, ${share}% of the ${short(totalTokens)} in the Tokens pane, ${read}` })
   }
-  if (cost !== null) out.push({ group: 'tokens', icon: METRIC['est. cost'], value: cost, label: 'est. cost', title: `Those ${short(totalTokens)} tokens at your own price, ${read}` })
+  if (cost !== null) out.push({ group: 'tokens', icon: METRIC['est. cost'], value: cost, label: 'est. cost', title: `The ${short(totalTokens)} tokens of the Tokens pane at your own price, ${read}` })
   return out
 }
 

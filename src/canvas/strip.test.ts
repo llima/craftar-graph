@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { CanvasSnapshot } from '../canvas-types'
 import { buildTree } from '../model'
+import { costView } from '../cost'
 import { agent, worktree } from '../../test-support/fixtures/acme'
 import { chipsOf, stripHtml } from './strip'
 import { tokensHtml } from './dock-views'
@@ -12,7 +13,7 @@ const tree = buildTree({ worktrees: [
   worktree({ agents: [agent({ paneKey: 'a:l', taskTitle: 'Build acme', subagents: [{ id: 's', agentType: 'Explore', description: 'x', state: 'working', startedAt: 1 }, { id: 't', agentType: 'Explore', description: 'y', state: 'done', startedAt: 1 }] }), agent({ paneKey: 'b:l', taskTitle: 'Test acme' })] }),
   worktree({ worktreeId: 'w2', displayName: 'feat/old', branch: 'feat/old', isMainWorktree: false, path: '/home/acme/old' }),
 ], terminals: [], dispatches: [], runs: [] })
-const cost = (tokens: number[], price: object | null = null) => ({ workspaces: tokens.map((n, i) => ({ id: `w${i}`, kind: 'workspace', label: `acme ${i}`, project: 'acme', tokens: n, sessions: 1, workers: 0, workspaces: [], agentId: null })), tasks: [], price, money: {}, note: null, error: null })
+const cost = (tokens: number[], price: object | null = null) => ({ top: tokens.length > 0 ? { label: `acme ${tokens.indexOf(Math.max(...tokens))}`, tokens: Math.max(...tokens) } : null, workspaces: tokens.map((n, i) => ({ id: `w${i}`, kind: 'workspace', label: `acme ${i}`, project: 'acme', tokens: n, sessions: 1, workers: 0, workspaces: [], agentId: null })), tasks: [], price, money: {}, note: null, error: null })
 const account = (key: string, label: string, windows: object[]) => ({ key, provider: 'claude', label, active: true, plan: null, note: null, windows })
 const ORCA = { started: 59_756, workedMs: 8489 * H, prs: 80, since: new Date(2026, 8, 23).getTime(), tokens: 25_700_000_000, activeDays: 30, cacheShare: 0.991, engines: ['Claude', 'Codex'], at: AT }
 const snap = (over: object = {}): CanvasSnapshot => ({
@@ -62,7 +63,7 @@ test('only Orca\'s own count is called total tokens; the plugin\'s stays in the 
   assert.equal(seen(snap()).filter((x) => /total token/.test(x)).length, 1)
   assert.equal(seen(snap({ orca: null })).filter((x) => /total token/.test(x)).length, 0)
   const pane = tokensHtml(cost([600_000_000, 1_000_000_000, 400_000_000]) as never, { total: null, since: null })
-  assert.match(pane, /sessions this plugin reads/)
+  assert.match(pane, /newest 200 sessions, of the workspaces it still lists/)
   assert.match(pane, /These sessions together<\/span><b>2\.0B<\/b>/)
 })
 
@@ -74,7 +75,7 @@ test('each tooltip names its source and the time of the read; Orca\'s usage name
 
 test('a label is text, never markup', () => {
   const evil = '<img src=x onerror=alert(1)>'
-  const s = snap({ cost: { ...cost([5]), workspaces: [{ ...cost([5]).workspaces[0], label: evil }] }, accounts: { list: [account('k', evil, [{ label: evil, used: 9, resetsAt: Date.now() + 5 * H }, { label: evil, used: 5, resetsAt: null }])], forecast: null, error: null } })
+  const s = snap({ cost: { ...cost([5]), top: { label: evil, tokens: 5 } }, accounts: { list: [account('k', evil, [{ label: evil, used: 9, resetsAt: Date.now() + 5 * H }, { label: evil, used: 5, resetsAt: null }])], forecast: null, error: null } })
   assert.ok(!stripHtml(chipsOf(s)).includes('<img src=x'))
 })
 
@@ -84,4 +85,14 @@ test('what left the bar for want of room is in the tooltips: since when the plug
   for (const l of ['agents started', 'worked', 'PRs created']) assert.match(title(l), /Counted since Sep 23, 2026/, l)
   assert.match(title('runs out'), /at the pace of the last hour/)
   assert.match(title('subagent'), /at work now/)
+})
+
+test('the workspace with most tokens is a workspace, also when its tokens stand under its pull request, and never Antigravity', () => {
+  const trees = [worktree({ worktreeId: 'big', displayName: 'feat/big', branch: 'feat/big', isMainWorktree: false, linkedPR: 7 } as never), worktree({ worktreeId: 'small', displayName: 'feat/small', branch: 'feat/small', isMainWorktree: false })]
+  const view = (...s: [string, string | null, number][]) => costView({ tree, worktrees: trees as never, price: null, agentTokens: {}, sessions: s.map(([sessionId, workspaceId, totalTokens]) => ({ sessionId, workspaceId, totalTokens })) })
+  const chip = (c: ReturnType<typeof view>) => seen(snap({ cost: c })).filter((x) => x.startsWith('tokens'))
+  const all = view(['a', 'big', 6_000_000], ['b', 'small', 1_000_000], ['agy:c', null, 13_000_000])
+  assert.equal(chip(all).length, 1)
+  assert.match(chip(all)[0], /^tokens: 6\.0M feat\/big.*, 30%$/)
+  assert.deepEqual(chip(view(['agy:c', null, 9_000_000])), [])
 })
