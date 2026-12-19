@@ -72,10 +72,10 @@ test('Groups: Bots and each frame of the Canvas, with its agents and who needs y
     ['bots', 'Bots', 2, []], ['project-acme-shop', 'acme-shop', 3, ['AGENT 3']], ['project-acme-quiet', 'acme-quiet', 0, []],
   ])
   const h = groupsHtml(rows)
-  assert.match(h, /data-goto="project-acme-shop"[\s\S]*<b>acme-shop<\/b><span class="muted">3 agents<\/span><small class="attn">1 needs you: AGENT 3<\/small><\/button>/)
+  assert.match(h, /data-goto="project-acme-shop"[\s\S]*<b>acme-shop<\/b><span class="muted">3 agents<\/span><small class="attn"><svg class="mk mk-needs"[\s\S]*?<\/svg>1 needs you: AGENT 3<\/small><small class="run"><svg class="mk mk-working"[\s\S]*?<\/svg>2 working<\/small><\/button>/)
   assert.match(h, /<span class="muted">0 agents<\/span><\/button>/)
   assert.match(groupsHtml([]), /Nothing on the Canvas/)
-  safe(groupsHtml([{ id: EVIL, name: EVIL, agents: 1, needs: [EVIL], icon: null }]))
+  safe(groupsHtml([{ id: EVIL, name: EVIL, agents: 1, working: 0, needs: [EVIL], icon: null }]))
 })
 
 test('Groups counts the cards a frame draws, also in a coordinator\'s wide worker row', () => {

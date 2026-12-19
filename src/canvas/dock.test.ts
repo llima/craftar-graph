@@ -51,7 +51,7 @@ async function withDock(answer: () => Promise<unknown>, run: (x: { dock: ReturnT
 
 test('each button opens its own pane, switches it, and closes it; none but Cleanup asks the worker', async () => {
   await withDock(async () => ({ rows: [], at: 1, error: null }), async ({ dock, btn, aside, body, asks }) => {
-    dock.update(snap('Ship acme'), [{ id: 'bots', name: 'Bots', agents: 1, needs: [], icon: null }])
+    dock.update(snap('Ship acme'), [{ id: 'bots', name: 'Bots', agents: 1, working: 0, needs: [], icon: null }])
     assert.equal(aside.classList.contains('show'), false)
     assert.equal(btn.direction.attrs['aria-pressed'], 'false')
     for (const [id, want] of [['direction', /Ship acme/], ['accounts', /No accounts/], ['groups', /Bots/], ['tokens', /Today/]] as const) {
@@ -119,7 +119,7 @@ test('a failed scan says so, masked', async () => {
 
 test('a click on a Groups row only moves the Canvas: no worker call', async () => {
   await withDock(async () => null, async ({ dock, btn, body, asks, went }) => {
-    dock.update(snap('x'), [{ id: 'project-acme', name: 'acme', agents: 0, needs: [], icon: null }])
+    dock.update(snap('x'), [{ id: 'project-acme', name: 'acme', agents: 0, working: 0, needs: [], icon: null }])
     btn.groups.fire('click')
     const row = new El()
     row.dataset.goto = 'project-acme'

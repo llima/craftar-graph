@@ -12,6 +12,7 @@ import { createDrawerController, type DrawerState } from './drawer-controller'
 import { headerOf, composeOf, readAtLabel, shownActions, convKey } from '../chat'
 import { checkSendText } from '../send-text'
 import { cardOf, type CanvasCard } from './model'
+import { markNode, type Mark } from './marks'
 import type { CanvasSnapshot } from '../canvas-types'
 
 declare const orca: { plugin: { request: <T>(name: string, input: unknown) => Promise<T> } }
@@ -52,6 +53,7 @@ export function createDrawer(
   const stb = document.createElement('span')
   stb.className = 'stb'
   const stbDot = document.createElement('i')
+  let shownMark: Mark | null = null
   stb.appendChild(stbDot)
   const stbText = document.createTextNode('')
   stb.appendChild(stbText)
@@ -227,7 +229,13 @@ export function createDrawer(
       nameB.textContent = h.name
       // The mockup's state classes: waiting reads as needs
       stb.className = `stb ${state.card.state === 'waiting' ? 'needs' : state.card.state}`
-      // Update the text node after the dot
+      // Drawn again only when it changes, so that its ring turns on
+      const m: Mark = state.card.look ?? (state.card.state === 'waiting' ? 'needs' : state.card.state)
+      if (m !== shownMark) {
+        shownMark = m
+        stbDot.replaceChildren(markNode(m))
+      }
+      // Update the text node after the mark
       stbText.textContent = ' ' + h.state
       wtl.textContent = h.where
 

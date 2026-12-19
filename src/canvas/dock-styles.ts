@@ -13,8 +13,9 @@ export const DOCK_CSS: string = `
 .kpis { flex-wrap: wrap; gap: 12px 32px; height: 27px; overflow: hidden; }
 .navs, .acts, .vtabs { flex: none; }
 @media (max-width: 760px) { .bar { gap: 16px; } }
-/* A project frame's header: the mockup's one line, in the 62px above its tiles; counts that do not fit beside the name go below it. */
+/* A project frame's header: the mockup's one line, above its tiles; counts that do not fit beside the name go below it, in a taller header (model.ts). */
 .region.project .rhead { top: 0; height: 62px; flex-wrap: wrap; align-content: center; row-gap: 0; }
+.region.project.two .rhead { height: 78px; }
 .region.project .rname { max-width: calc(100% - 42px); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; }
 .region.project .rmeta { max-width: 100%; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; }
 /* A worktree's header: the run's name gives way first, then the host, then the branch, whose title says the run too. */
@@ -30,6 +31,15 @@ export const DOCK_CSS: string = `
 .nlines .ln { width: 100%; margin-top: 0 !important; }
 .nlines .ln.run:last-child b { color: var(--sg-muted-fg); animation: none; }
 .nlines .ln.run:first-child b { color: var(--sg-fg); animation: breathe 1.6s ease-in-out infinite; }
+/* A subagent: the mockup's worker card, smaller, with its task in place of a console. */
+.node.worker.z-sub { width: 200px; height: 88px; padding: 6px 10px; gap: 3px; border-top-width: 2px; border-radius: 10px; }
+.z-sub .ntop { gap: 7px; }
+.ntop .mk { flex: none; }
+.node.z-sub .ntop .mk { width: 20px; height: 20px; }
+.node.z-sub .ntitle { font-size: 13px; }
+.stask { flex: 1; min-height: 0; font-size: 11.5px; line-height: 14px; color: var(--sg-muted-fg); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.node.z-sub .nmeta { font-size: 11px; }
+.sage { margin-left: auto; }
 /* A feed card's project and branch give way first, then who asks, never its time. */
 .c-top .c-type, .c-top .c-at { flex: none; }
 .c-top .c-where { flex-shrink: 1000; min-width: 64px; overflow: hidden; text-overflow: ellipsis; }

@@ -31,6 +31,16 @@ function check(t: Tree, l: L, at = ''): void {
     const f = l.regions.find((r) => r.id === a.frame)!
     assert.ok(a.x >= f.x && a.x + a.w <= f.x + f.w && a.y >= f.y && a.y + a.h <= f.y + f.h, `${at} ${a.card.id} inside its frame`)
   }
+  assert.deepEqual(l.subs.map((s) => `${s.parent}/${s.id}`).sort(), agents.flatMap((a) => a.subagents.map((s) => `${a.id}/${s.id}`)).sort(), `${at} one card for each subagent`)
+  const cards = [...l.nodes.map((n) => ({ ...n, name: n.card.id })), ...l.subs.map((s) => ({ ...s, name: s.id }))]
+  for (const s of l.subs) {
+    const p = by(l)[s.parent], f = l.regions.find((r) => r.id === s.frame)!
+    assert.ok(s.y >= p.y + p.h && s.frame === p.frame, `${at} ${s.id} below ${s.parent}, in its frame`)
+    assert.ok(s.x >= f.x && s.x + s.w <= f.x + f.w && s.y + s.h <= f.y + f.h, `${at} ${s.id} inside its frame`)
+    for (const b of cards) assert.ok(b.name === s.id || s.x + s.w <= b.x || b.x + b.w <= s.x || s.y + s.h <= b.y || b.y + b.h <= s.y, `${at} ${s.id} over ${b.name}`)
+  }
+  const tiles = l.regions.filter((r) => r.kind === 'wt')
+  for (const c of cards.filter((c) => c.frame !== 'bots')) assert.equal(tiles.filter((t) => c.x >= t.x && c.x + c.w <= t.x + t.w && c.y >= t.y && c.y + c.h <= t.y + t.h).length, 1, `${at} ${c.name} inside one worktree`)
   const waiting = agents.filter((a) => a.state === 'waiting')
   const rows = groupRows(l)
   assert.deepEqual(rows.flatMap((r) => r.needs).length, waiting.length, `${at} Groups`)
@@ -119,7 +129,7 @@ test('generated trees: the cards are the agents, once each, with their links and
       const parent = agents.length && rnd(3) ? agents[rnd(agents.length)] : null
       const child = parent !== null && rnd(4) > 0
       const role = child ? 'child' : rnd(5) === 0 ? 'coordinator' : 'agent'
-      agents.push(ag(`a${i}`, { worktreeId: w, role, parentId: parent?.id ?? null, state: (['working', 'waiting', 'done'] as const)[rnd(3)], updatedAt: rnd(9) }))
+      agents.push(ag(`a${i}`, { worktreeId: w, role, parentId: parent?.id ?? null, state: (['working', 'waiting', 'done'] as const)[rnd(3)], updatedAt: rnd(9), subagents: Array.from({ length: rnd(3) ? 0 : 1 + rnd(9) }, (_, j) => ({ id: `s${i}-${j}`, agentType: 'Explore', description: null, state: 'working' as const, startedAt: 1 })) }))
       if (child && parent!.role === 'child') nested++
     }
     for (let i = agents.length - 1; i > 0; i--) { const j = rnd(i + 1); [agents[i], agents[j]] = [agents[j], agents[i]] }

@@ -14,6 +14,7 @@ import type { CostItem } from '../cost'
 import { formatResetTime } from '../view'
 import { t } from '../i18n'
 import { icon } from './icons'
+import { mark } from './marks'
 import { runsOutOf, type layoutCanvas, type Region } from './model'
 import { esc, projIcon, short } from './render'
 
@@ -107,7 +108,7 @@ export function cleanupHtml(scan: CleanupScan | null, now: number): string {
     (kept > 0 ? `<details class="dk-k"><summary>Kept \u00b7 ${kept}</summary>${keptHtml}</details>` : '') + foot
 }
 
-export type GroupRow = { id: string; name: string; agents: number; needs: string[]; icon: Region['icon'] }
+export type GroupRow = { id: string; name: string; agents: number; working: number; needs: string[]; icon: Region['icon'] }
 
 /** One row per frame the Canvas draws: Bots, then each project. */
 export function groupRows(l: ReturnType<typeof layoutCanvas>): GroupRow[] {
@@ -115,7 +116,7 @@ export function groupRows(l: ReturnType<typeof layoutCanvas>): GroupRow[] {
   return frames.map((r) => {
     // But for a listed bot with no session
     const agents = l.nodes.filter((n) => n.frame === r.id && !n.card.id.startsWith('bot:'))
-    return { id: r.id, name: r.name ?? '', agents: agents.length, needs: agents.filter((n) => n.look === 'needs').map((n) => n.card.name), icon: r.icon ?? null }
+    return { id: r.id, name: r.name ?? '', agents: agents.length, working: agents.filter((n) => n.look === 'working').length, needs: agents.filter((n) => n.look === 'needs').map((n) => n.card.name), icon: r.icon ?? null }
   })
 }
 
@@ -123,8 +124,9 @@ export function groupsHtml(rows: GroupRow[]): string {
   if (rows.length === 0) return none('Nothing on the Canvas')
   return rows.map((r) => {
     const k = r.needs.length
-    const needs = k > 0 ? `<small class="attn">${k} ${k === 1 ? 'needs' : 'need'} you: ${esc(r.needs.join(', '))}</small>` : ''
-    return `<button class="dk-g" data-goto="${esc(r.id)}" title="Show ${esc(r.name)} on the Canvas">${projIcon(r.name, r.icon)}<b>${esc(r.name)}</b><span class="muted">${r.agents} ${r.agents === 1 ? 'agent' : 'agents'}</span>${needs}</button>`
+    const needs = k > 0 ? `<small class="attn">${mark('needs')}${k} ${k === 1 ? 'needs' : 'need'} you: ${esc(r.needs.join(', '))}</small>` : ''
+    const working = r.working > 0 ? `<small class="run">${mark('working')}${r.working} working</small>` : ''
+    return `<button class="dk-g" data-goto="${esc(r.id)}" title="Show ${esc(r.name)} on the Canvas">${projIcon(r.name, r.icon)}<b>${esc(r.name)}</b><span class="muted">${r.agents} ${r.agents === 1 ? 'agent' : 'agents'}</span>${needs}${working}</button>`
   }).join('')
 }
 

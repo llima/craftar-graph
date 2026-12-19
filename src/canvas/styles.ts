@@ -127,9 +127,6 @@ img.sicon.kiro { border-radius: 4px; }
 .state { font-weight: 600; flex: none; }
 .what { color: var(--sg-muted-fg); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .what::before { content: '· '; }
-.mark { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; background: transparent; box-shadow: inset 0 0 0 2px var(--sg-muted-fg); }
-.s-working .mark { background: var(--sg-fg); box-shadow: none; animation: breathe 2.6s ease-in-out infinite; }
-.s-watching .mark { background: var(--sg-muted-fg); box-shadow: none; }
 .s-online .state, .s-waits .state { font-weight: 500; }
 .s-done .state { color: var(--sg-muted-fg); font-weight: 500; }
 .node.s-done { opacity: .62; }
@@ -148,16 +145,6 @@ img.sicon.kiro { border-radius: 4px; }
 .node.worker.s-done .nlog { color: var(--sg-fg); }
 .node.worker .nlog { justify-content: flex-start; }
 .node.worker .nlog .ln:first-child { margin-top: 0; }
-/* Claude subagents (Task, Explore): a compact strip inside the parent card */
-.subs { flex: none; display: flex; flex-direction: column; gap: 3px; padding: 5px 8px; border-radius: 8px; border: 1px dashed var(--sg-border); font-size: 12.5px; }
-.sub { display: grid; grid-template-columns: 10px auto minmax(0, 1fr) auto; gap: 7px; align-items: center; white-space: nowrap; }
-.sub .mark { width: 8px; height: 8px; }
-.sub.s-working .mark { background: var(--sg-fg); box-shadow: none; animation: breathe 2.6s ease-in-out infinite; }
-.sub b { font-weight: 600; }
-.sub .sw { color: var(--sg-muted-fg); overflow: hidden; text-overflow: ellipsis; }
-.sub i { font-style: normal; color: var(--sg-muted-fg); font-size: 11.5px; }
-.sub.s-done b { color: var(--sg-muted-fg); }
-.needs .mark { background: var(--sg-attn); box-shadow: none; animation: none; }
 .needs .state { color: var(--sg-attn); }
 @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 
@@ -193,8 +180,6 @@ img.sicon.kiro { border-radius: 4px; }
 .legend h4 { margin: 4px 0 0; font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--sg-fg); }
 .legend h4.add { color: var(--cg-run); }
 .legend span { display: inline-flex; align-items: center; gap: 8px; }
-.legend .m-work { background: var(--sg-fg); box-shadow: none; }
-.legend .m-attn { background: var(--sg-attn); box-shadow: none; }
 .legend svg { width: 24px; height: 8px; flex: none; }
 .legend svg path { stroke: var(--sg-muted-fg); stroke-width: 1.5; fill: none; }
 .legend svg path.run { stroke: var(--cg-run); stroke-width: 2; }
@@ -226,7 +211,6 @@ img.sicon.kiro { border-radius: 4px; }
 .strip { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 3px 8px; border: 1px solid var(--sg-border); border-radius: 7px; flex: none; }
 .sa { display: inline-flex; align-items: center; gap: 3px; }
 .sa .sicon { width: 15px; height: 15px; }
-.sg { width: 13px; height: 13px; flex: none; }
 .strip .more { font-size: 12px; color: var(--sg-muted-fg); }
 .idlerow { position: absolute; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 12px; border: 1px dashed var(--sg-border); overflow: hidden; white-space: nowrap; }
 .idlel { font-size: 13px; font-weight: 650; color: var(--sg-muted-fg); margin-right: 4px; }
@@ -240,7 +224,6 @@ img.sicon.kiro { border-radius: 4px; }
 .node.z-agent .ntitle { font-size: 15px; }
 .node.z-agent .nsub { font-size: 12.5px; }
 .node.z-agent .nlog { font-size: 12px; line-height: 16px; padding: 5px 8px; }
-.node.z-agent .subs { font-size: 11.5px; padding: 3px 7px; }
 .node.z-agent .nmeta { font-size: 11.5px; }
 .node.worker.z-worker { width: 280px; height: 180px; padding: 7px 11px 7px; gap: 4px; }
 .node.z-worker .sicon { width: 18px; height: 18px; }
@@ -297,8 +280,6 @@ table.tasks { width: 100%; max-width: 1100px; margin: 0 auto; border-collapse: c
 .tasks td.ag { white-space: nowrap; }
 .tasks td.ag .sicon { width: 16px; height: 16px; display: inline-block; vertical-align: -3px; margin-right: 6px; }
 .tasks .st { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.tasks tr.s-working .mark { background: var(--sg-fg); box-shadow: none; }
-.tasks tr.needs .mark { background: var(--sg-attn); box-shadow: none; }
 .tasks tr.needs .st { color: var(--sg-attn); font-weight: 600; }
 .tasks tr.s-done { opacity: .6; }
 .bar2 { width: 120px; height: 4px; border-radius: 4px; background: color-mix(in oklab, var(--sg-fg) 12%, var(--sg-bg)); overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
