@@ -101,6 +101,7 @@ const TILE_GAP = 24
 const P_PAD = 24
 const P_HEAD = 64
 const P_INNER = 1700
+const IDLE_GAP = 40 // between the stacked frames of projects with no live agent
 
 function rank(agents: TreeAgent[]): number {
   // 0 when any agent needs you, 1 otherwise
@@ -323,11 +324,18 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
   let px = 0
 
   // Filter out projects that have no worktrees after removing bot worktrees
-  const projectsToRender = tree.projects.filter((p) => {
+  const framed = tree.projects.filter((p) => {
     const nonBotWorktrees = p.worktrees.filter((wt) => !wt.bot)
     return nonBotWorktrees.length > 0
   })
 
+  // Projects with a live agent first, side by side (the first is the wide one); those with none stack in one column
+  // at their right, so they neither take the wide layout nor stretch the Canvas.
+  const agentWorktrees = new Set(Object.values(tree.agents).map((a) => a.worktreeId))
+  const hasLive = (p: (typeof framed)[number]): boolean => p.worktrees.some((wt) => !wt.bot && agentWorktrees.has(wt.id))
+  const projectsToRender = [...framed.filter(hasLive), ...framed.filter((p) => !hasLive(p))]
+
+  let py = projectsStartY
   let projectIndex = 0
   for (const project of projectsToRender) {
     // Build tiles for each worktree that has agents (excluding bot worktrees)
@@ -419,7 +427,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       kind: 'project',
       name: project.name,
       x: px,
-      y: projectsStartY,
+      y: py,
       w: 0,
       h: 0,
       icon: projIcon,
@@ -431,7 +439,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       if (cx > 0 && cx + t.w > inner) { cx = 0; cy += rowH + TILE_GAP; rowH = 0 }
 
       const ax = px + P_PAD + cx
-      const ay = projectsStartY + P_HEAD + cy
+      const ay = py + P_HEAD + cy
 
       // Worktree region
       const wtAgentChips: [string, Look][] = []
@@ -574,7 +582,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       maxW = Math.max(maxW, cx - TILE_GAP)
     }
 
-    cy += rowH + TILE_GAP
+    if (tiles.length > 0) cy += rowH + TILE_GAP
 
     // A frame's width is maxW + 2 * P_PAD where maxW is the right edge of its widest row of tiles;
     // when it has no live tile, maxW is 368.
@@ -587,7 +595,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
         kind: 'idle',
         project: project.name,
         x: px + P_PAD,
-        y: projectsStartY + P_HEAD + cy,
+        y: py + P_HEAD + cy,
         w: frameMaxW,
         h: 52,
         items: idleItems,
@@ -607,12 +615,13 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       ? `${project.worktrees.filter((w) => !w.bot).length} worktrees \u00b7 ${nAgents} agents \u00b7 ${nNeeds} need you`
       : `${project.worktrees.filter((w) => !w.bot).length} worktrees \u00b7 ${nAgents} agents`
 
-    px += projectRegion.w + 80
+    if (tiles.length > 0) px += projectRegion.w + 80
+    else py += projectRegion.h + IDLE_GAP
     projectIndex++
   }
 
   // Compute final width and height covering both Bots region and project frames
-  const projectsWidth = px > 0 ? px - 80 : 0
+  const projectsWidth = regions.filter((r) => r.kind === 'project').reduce((max, r) => Math.max(max, r.x + r.w), 0)
   const projectsHeight = regions.filter((r) => r.kind === 'project').reduce((max, r) => Math.max(max, r.y + r.h), 0)
 
   const width = Math.max(botsRegionWidth, projectsWidth)

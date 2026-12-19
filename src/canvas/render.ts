@@ -172,9 +172,9 @@ export function regionHtml(region: Region): string {
 
   if (region.kind === 'idle') {
     const items = region.items ?? []
-    const itemsHtml = items.map((item) => `<span class="idlec" title="${esc(item.branch)}">${BELL}<b>${esc(item.branch)}</b></span>`).join('')
+    const itemsHtml = items.map((item) => `<span class="idlec" title="${esc(item.branch)}: no agent">${BELL}<b>${esc(item.branch)}</b><i>no agent</i></span>`).join('')
     return `<div class="idlerow" data-frame="${esc(region.id)}" style="left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px">
-<span class="idlel">No activity \u00b7 ${items.length}</span>${itemsHtml}
+<span class="idlel" title="${esc(items.map((i) => i.branch).join(', '))}">No activity \u00b7 ${items.length}</span>${itemsHtml}
 </div>`
   }
 
