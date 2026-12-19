@@ -98,7 +98,7 @@ Every agent has one card, with a link to the agent that started it. A child agen
 
 Each subagent `worktree ps` lists has a small card below the agent that started it, with a line to it: its type, its task, its state and how long ago it started. It is not counted as an agent. It has no console and no conversation of its own, so a click on it opens its parent's drawer.
 
-Each state has one mark, the same on the cards, the worktree headers, Feed, Tasks, Groups and the drawer: a yellow ring that turns is working, a green check is finished, an orange bubble needs you, and a still, dashed ring waits for its workers. With reduced motion set on your system the ring stands still. Orca tells the worker when an agent's state changes; while the Canvas is open the worker reads again half a second after the last such event, two seconds after the first at most, and the Canvas draws that at once. What Orca sends no event for shows at the next read (`refreshSeconds`).
+Each state has one mark, the same on the cards, the worktree headers, Feed, Tasks, Groups and the drawer: a yellow ring that turns is working, a green check is finished, an orange bubble needs you, and a still, dashed ring waits for its workers. With reduced motion set on your system the ring stands still. Orca tells the worker when an agent's state changes; while the Canvas or the panel is open the worker reads again half a second after the last such event, two seconds after the first at most, and the Canvas draws that at once. With agents that never pause that is a read about every two seconds. What Orca sends no event for shows at the next read (`refreshSeconds`).
 
 The header's five buttons open a dock at the left, read only; the same button, its X or Esc closes it:
 
