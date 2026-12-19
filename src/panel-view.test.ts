@@ -93,7 +93,7 @@ test('the chosen row alone has its details, and Open session only with a termina
   assert.ok(chat.includes('class="more"') && !chat.includes('data-open'), 'a chat has no terminal')
 })
 
-test('an agent held at a permission request says for how long, in both tabs', () => {
+test('an agent held at a permission request says for how long: in its row of Tasks and in the Feed\'s Today', () => {
   const t = build([worktree({ agents: [ag('t1', { state: 'waiting', prompt: 'Fix the cart' })] })])
   t.agents['t1:l'].stuck = { kind: 'permission', minutes: 25 }
   assert.deepEqual(rows(t), ['9 min|acme t1|waiting on a permission request for 25 min \u00b7 Fix the cart'])

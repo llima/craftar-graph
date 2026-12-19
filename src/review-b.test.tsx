@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { STRINGS } from './strings'
 import { t } from './i18n'
 
-test('every text the panel shows comes from the dictionary', () => {
+test('the panel\'s own texts come from the dictionary (its Feed is the Canvas\'s markup)', () => {
   assert.equal(t('ab.min', { m: 5 }), '5 min')
   const src = ['panel.ts', 'panel-view.ts'].map((f) => readFileSync(join(import.meta.dirname, f), 'utf8')).join('\n')
   // No title=, aria-label=, placeholder= with a text of its own; text between tags is the next test's.
