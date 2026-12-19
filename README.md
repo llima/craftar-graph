@@ -4,7 +4,7 @@ Craftar Graph is based on [Swarm Graph](https://github.com/purp1le/orca-swarm-gr
 
 What is ported: the Orca CLI runner and its allow list, the tree model, the masking of secrets and addresses, the token counts and cost, the plan reader, the price formatter, the direction reader, the account and limit reading, the cleanup scan, the Antigravity token counts, the stuck mark (no activity, permission waiting, going in circles), the Today section and its digest (in memory only), the dictionary (i18n.ts, strings.ts), the Canvas and its console lines, English only.
 
-What is left out: Swarm Graph's cards inbox, bot asks, option buttons, pins, renaming, the model summary, other machines, and every write but the drawer's send.
+What is left out: Swarm Graph's group editor, cards inbox, bot asks, option buttons, pins, renaming, the model summary, other machines, and every write but the drawer's send.
 
 **Warning:** approving this plugin gives its worker the full rights of a Node process run as you (the `trusted-worker` profile), and its Orca CLI calls reach further than its capabilities. The worker runs only the read only Orca CLI commands and read only git commands listed below, plus two focus actions (`terminal switch` from the Open session button, Enter or a drawer's Open in Orca, `plugin open` of its own panel), and one write: the text the person types in a terminal agent's Canvas drawer and sends, to that agent's own terminal (`terminal send ... --enter`). A chat's drawer is read only for now. Outside Orca it reads only the craftar run handles, Antigravity's token counts, the plan file or folder of `planPath`, the folder size walk of each Cleanup candidate, and each bot's `avatar.png`. The only network request the plugin makes is the favicon download (see Canvas below).
 
@@ -70,7 +70,7 @@ The actions it can take:
 
 ## Status
 
-0.1.0 was installed from `main` in the owner's Orca on 2026-12-18. The 0.2.1 fix's code, loaded without its shortcut, answered the panel and the Canvas six times there on 2026-12-18; 0.2.1 itself was not run in Orca. 0.3.0 is the Canvas drawer. No version is tagged yet.
+0.1.0 was installed from `main` in the owner's Orca on 2026-12-18. The 0.2.1 fix's code, loaded without its shortcut, answered the panel and the Canvas six times there on 2026-12-18; 0.2.1 itself was not run in Orca. 0.3.0 is the Canvas drawer. 0.4.0 is the Canvas's left dock, its No activity row and the neutral mark; it ran only in a headless browser with made-up `acme` data, never inside Orca. No version is tagged yet.
 
 Measured for 0.3.0 on 2026-12-18, on a build of its code before the Send again button, without its shortcut: in a real Orca, the worker's send of a two-line text to a throwaway Claude terminal arrived as one message with both lines, submitted once. Orca's own help for `terminal send` points to `orchestration send` for messaging another agent; the drawer uses `terminal send --enter` because it types what a person wrote into the terminal they opened. The drawer itself (Shift+Enter, Send, Enter, the Not confirmed line, the hold and Send again) ran only in a headless browser with made-up `acme` data, never inside Orca. Only Claude was measured.
 
@@ -88,7 +88,17 @@ Tasks shows each agent's progress when it has a `progress N%` mark in its last m
 
 Clicking an agent's card opens its drawer: the header, the conversation the console already read (masked, kept in memory only, tool runs folded, with the time of that read), and, for a terminal agent, a box to reply. Send (or Enter) sends the typed text once to that agent's terminal; nothing is sent on open, close or refresh. A chat's drawer, a bot's chat card included, is read only for now and says so. Open in Orca focuses a terminal agent's terminal. A bot's terminal card sends the same way, with no Open in Orca; a bot listed with no session has no drawer. A terminal Orca does not see as an agent offers only Open in Orca (a bot's card on such a terminal offers neither, and says why). When the card's agent moves to another session, the drawer says so, reads and sends nothing more, and is opened again from the card.
 
-The four nav buttons (Direction, Accounts, Cleanup, Tokens) are shown but do nothing on click; their sections are in the Craftar Graph panel (Mod+Alt+G).
+A worktree with no live agent has no card: its project's No activity row lists it. A project with none at all shows only that row, in one column at the right of the projects with agents. Archived worktrees and a bot's own are left out, and the panel still lists only worktrees with a live agent. An engine with no mark of its own here gets a neutral one.
+
+The header's five buttons open a dock at the left, read only; the same button, its X or Esc closes it:
+
+- Direction: the plans of `planPath`, as the panel reads them.
+- Accounts: each account of this computer, how much of each window is used, when it runs out at this pace and when it resets.
+- Groups: Bots and each project on the Canvas, how many agents each has and who waits for you. A click moves the Canvas to that frame; it stores nothing, and you cannot make groups of your own.
+- Cleanup: what the panel's Cleanup shows, as a list only. Opening it asks for the scan (the read only git commands above); one finished less than 5 minutes ago is shown again. It removes nothing.
+- Tokens: today's count, then every session's by workspace, pull request and task, with the cost when a price is set.
+
+Only Cleanup makes the worker read anything; the others show what the Canvas already has.
 
 Canvas reads while open, `repo list` and `bot list` at most once each per `refreshSeconds`:
 
@@ -98,7 +108,7 @@ Canvas reads while open, `repo list` and `bot list` at most once each per `refre
 
 ### Network
 
-The only network request the plugin makes is the worker's download of each project favicon Orca stored (the `repoIcon.source` is `favicon`), once per URL while the worker runs (a failure is not retried until Orca restarts the plugin), https only, no cookie or extra header, at most one redirect to https, 5 s timeout, 64 KB limit, images only, kept in memory. It tells that service each project's domain and this machine's address.
+The only network request the plugin makes is the worker's download of the favicon Orca stored (the `repoIcon.source` is `favicon`) for each project with a live agent, once per URL while the worker runs (a failure is not retried until Orca restarts the plugin), https only, no cookie or extra header, at most one redirect to https, 5 s timeout, 64 KB limit, images only, kept in memory. It tells that service each such project's domain and this machine's address.
 
 ## Log
 
