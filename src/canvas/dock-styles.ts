@@ -55,12 +55,11 @@ body:has(.chat.show) .dock { width: max(240px, min(380px, calc(100vw - 440px)));
 .dock-h { display: flex; align-items: center; gap: 8px; padding: 14px 12px 8px 24px; }
 .dock-h h2 { margin: 0; flex: 1; min-width: 0; font-size: 15px; font-weight: 650; }
 .dock-b { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 24px 32px; overflow-wrap: anywhere; }
-.dock h3, .dock h4 { margin: 0; font-size: 14px; font-weight: 650; }
-.dock .dk-h, .dock h4 { margin: 18px 0 4px; font-size: 13px; color: var(--sg-muted-fg); }
+.dock h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.dock .dk-h { margin: 18px 0 4px; font-size: 13px; color: var(--sg-muted-fg); }
 .dock .dk-s { padding: 10px 0; border-bottom: 1px solid var(--sg-border); }
 .dock p { margin: 4px 0 0; font-size: 13.5px; }
 .dock .dk-none { margin: 8px 0; font-size: 13px; color: var(--sg-muted-fg); }
-.dock ul { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; }
 .dock small { display: block; margin-top: 3px; font-size: 12px; color: var(--sg-muted-fg); }
 .dock small.attn { color: var(--sg-attn); }
 .dock .dk-a { display: flex; align-items: center; gap: 8px; }

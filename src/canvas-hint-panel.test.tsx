@@ -25,6 +25,6 @@ for (const [name, snapshot] of [
 ] as const) {
   test(`G13: the panel says where the Canvas opens, ${name}`, async () => {
     view = await mount(panel, { host: host(snapshot) })
-    assert.ok(view.find({ text: /Canvas opens from Orca's \+ menu or the command palette/ }), name)
+    assert.ok(view.find({ text: /Canvas also opens from Orca's \+ menu or the command palette/ }), name)
   })
 }
