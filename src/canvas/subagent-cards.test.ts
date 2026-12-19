@@ -101,7 +101,7 @@ test('a subagent is not counted as an agent', () => {
   const count = (n: number) => {
     const t = tree([wt('w')], ag('a', { subagents: subs(n) }))
     const l = layoutCanvas(t, {})
-    const h = headerNumbers({ tree: t, tokensToday: { total: null, since: null }, accounts: { list: [], forecast: null, error: null }, cost: { workspaces: [], tasks: [], price: null, money: {}, note: null, error: null } })
+    const h = headerNumbers({ tree: t, tokensToday: { total: null, since: null }, accounts: { list: [], forecast: null, error: null } })
     return [h.working, h.waiting, groupRows(l)[0].agents, l.regions.find((r) => r.kind === 'project')!.meta, l.regions.find((r) => r.kind === 'wt')!.agents!.length]
   }
   assert.deepEqual(count(8), count(0))

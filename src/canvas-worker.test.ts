@@ -23,7 +23,7 @@ main.setFaviconGetterForTests(async () => { throw new Error('no network in tests
 afterEach(async () => { calls.length = 0; await removeTempDirs() })
 
 function host() {
-  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } })
+  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, pricePerMillion: '' } })
 }
 const reads = () => calls.filter((a) => a[0] === 'agent' && a[1] === 'read')
 

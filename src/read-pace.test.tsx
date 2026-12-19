@@ -38,7 +38,7 @@ async function start(refreshSeconds: number) {
   broken = false
   mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_800_000_000_000 })
   main.setHomeForTests(tempDir())
-  const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: false, refreshSeconds, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } }) })
+  const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: false, refreshSeconds, pricePerMillion: '' } }) })
   await settle()
   const event = async () => { void w.emit('agent.status.changed', { workspaceId: null, paneKey: 'tA:l', state, receivedAt: 1 }); await settle() }
   const ask = async (name: string, input: Record<string, boolean>) => {
@@ -190,7 +190,7 @@ test('a refresh by hand is never held back', async () => {
 
 test('the panel says when it opens, and only then', async () => {
   const asked: unknown[] = []
-  const host = mockHost({ requests: { 'graph.snapshot': (input: unknown) => { asked.push(input); return { tree: { projects: [], agents: {} }, at: 1, error: null } }, 'graph.collapsed.get': () => ({}) } as never })
+  const host = mockHost({ requests: { 'graph.snapshot': (input: unknown) => { asked.push(input); return { tree: { projects: [], agents: {} }, at: 1, error: null } } } as never })
   const view = await mount(panel, { host })
   assert.deepEqual(asked, [{ fresh: false, watching: true, opened: true }])
   await view.post('graph.changed', {})

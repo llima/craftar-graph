@@ -20,7 +20,7 @@ main.setCliRunnerForTests(async (args) => {
   return {}
 })
 
-const SETTINGS = { craftarRuns: false, refreshSeconds: 20, planPath: '', pricePerMillion: '2.5' }
+const SETTINGS = { craftarRuns: false, refreshSeconds: 20, pricePerMillion: '2.5' }
 
 // agent.listSessions as the host builds it: createdAt, updatedAt and totalTokens are copied as Orca has them,
 // so a session Orca holds no count or date for comes with those fields undefined.

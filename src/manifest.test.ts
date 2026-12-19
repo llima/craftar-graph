@@ -5,9 +5,9 @@ import { join } from 'node:path'
 
 const m = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'orca-plugin.json'), 'utf8'))
 
-test('the manifest asks for exactly the six capabilities of spec 64 (terminal:send for G14)', () => {
+test('the manifest asks for exactly five capabilities, and none to store (terminal:send for spec 64 G14)', () => {
   assert.deepEqual(m.capabilities.map((c: { kind: string }) => c.kind).sort(),
-    ['agent:read', 'history:read', 'settings:own', 'storage:own', 'terminal:send', 'workspace:read'])
+    ['agent:read', 'history:read', 'settings:own', 'terminal:send', 'workspace:read'])
 })
 
 test('id, profile, floor, one editor, no hook, and not Swarm Graph\'s key', () => {
@@ -23,17 +23,22 @@ test('id, profile, floor, one editor, no hook, and not Swarm Graph\'s key', () =
     ['agent.status.changed', 'workspace.created', 'workspace.removed'])
 })
 
-test('the settings are the seven of spec 64 plus the three stuck ones, with their defaults', () => {
+test('the settings are these eight, with their defaults', () => {
   const s = Object.fromEntries(m.contributes.settings.map((x: { key: string }) => [x.key, x]))
   assert.deepEqual(Object.keys(s).sort(),
-    ['cleanupIdleDays', 'craftarRuns', 'craftarRunsDir', 'orcaCli', 'planPath', 'pricePerMillion', 'refreshSeconds', 'stuckIdleMinutes', 'stuckLoopRepeats', 'stuckPermissionMinutes'])
+    ['craftarRuns', 'craftarRunsDir', 'orcaCli', 'pricePerMillion', 'refreshSeconds', 'stuckIdleMinutes', 'stuckLoopRepeats', 'stuckPermissionMinutes'])
   assert.equal(s.refreshSeconds.default, 20)
   assert.equal(s.refreshSeconds.minimum, 10)
   assert.equal(s.refreshSeconds.maximum, 600)
-  assert.equal(s.cleanupIdleDays.default, 7)
   assert.equal(s.craftarRuns.default, true)
   assert.equal(s.craftarRunsDir.default, '~/.local/share/*/orchestration/runs')
   assert.equal(s.orcaCli.default, '')
-  assert.equal(s.planPath.default, '')
   assert.equal(s.pricePerMillion.default, '')
+})
+
+test('the description fits Orca\'s store, which cuts it at 300 characters, and says what to know before installing', () => {
+  assert.ok(m.description.length <= 300, String(m.description.length))
+  assert.match(m.description, /\.$/)
+  assert.match(m.description, /Send answer presses Esc in that agent's terminal and then sends a message\./)
+  assert.match(m.description, /Open Canvas can create one empty \.cgcanvas file/)
 })

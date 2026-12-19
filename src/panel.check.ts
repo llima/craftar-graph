@@ -4,7 +4,7 @@
 import { defineCheck } from 'orca/testing'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 import { buildTree } from './model'
-import { collectAccounts } from './accounts'
+import { buildDigest } from './today'
 
 const T0 = Date.now()
 
@@ -59,41 +59,44 @@ const emptyTree = buildTree({
   runs: [],
 })
 
-// Acme accounts with two windows (session and week)
-const acmeAccounts = collectAccounts({
-  claude: { activeAccountId: 'acc-1', accounts: [{ id: 'acc-1', email: 'ops@acme.example', planType: 'max_5x' }] },
-  rateLimits: { claude: { provider: 'claude', session: { usedPercent: 36, windowMinutes: 300, resetsAt: T0 + 3 * 3600_000 }, weekly: { usedPercent: 11, windowMinutes: 10080, resetsAt: T0 + 5 * 86400_000 }, updatedAt: T0, error: null, status: 'ok', planType: 'max_5x' } },
+acmeTree.agents['tX:l'].stuck = { kind: 'idle', minutes: 45 }
+
+// Every state, many times over, in two projects
+const STATES = [{ state: 'waiting', lastAssistantMessage: 'Which colour should the acme door have?' }, { state: 'working' }, { state: 'working', workingMode: 'monitoring' }, { state: 'done' }]
+const crowd = (project: string) => worktree({
+  worktreeId: `wt-${project}`, repo: project, path: `/home/acme/${project}`,
+  agents: Array.from({ length: 24 }, (_, i) => agent({ paneKey: `${project}${i}:l`, address: `term_${project}${i}`, conversationName: `${project} ${i}`, prompt: `Build part ${i} of the acme portal and say what is left`, stateStartedAt: T0 - i * 600_000, ...STATES[i % 4] })),
 })
+const manyTree = buildTree({ worktrees: [crowd('acme-portal'), crowd('acme-shop')], terminals: [], dispatches: [], runs: [] })
+
+// Names and tasks far wider than the panel, one of them a single unbroken word
+const WORD = 'acme'.repeat(60)
+const longTree = buildTree({
+  worktrees: [worktree({ agents: [
+    agent({ paneKey: 'l1:l', address: 'term_l1', conversationName: WORD, prompt: WORD, state: 'waiting', lastAssistantMessage: WORD }),
+    agent({ paneKey: 'l2:l', address: 'term_l2', conversationName: 'The agent that builds every page of the acme portal '.repeat(6), prompt: `/home/acme/${WORD}` }),
+  ] })],
+  terminals: [], dispatches: [], runs: [],
+})
+longTree.agents['l2:l'].stuck = { kind: 'loop', count: 6, what: WORD }
+
+/** A snapshot as the worker gives it, with today's digest and list. */
+const snapshot = (tree: typeof acmeTree) => ({
+  tree, at: T0, error: null,
+  today: {
+    digest: buildDigest({ tree, tokensToday: { total: 150_000, since: null }, accounts: [], since: T0 - 3_600_000 }),
+    entries: [
+      ...Object.values(tree.agents).slice(0, 6).map((a) => ({ kind: 'done' as const, id: a.id, at: T0 - 600_000, title: a.title, line: 'finished', agentId: a.id })),
+      { kind: 'limit' as const, id: 'acme:Week', at: T0, title: 'Claude', line: 'Week: 77% used', agentId: null },
+    ],
+  },
+})
+const scenario = (answer: object) => ({ requests: { 'graph.snapshot': () => answer, 'graph.open': () => ({ ok: true }), 'graph.canvas.open': () => ({ ok: true }) } })
 
 export default defineCheck({
-  acme: {
-    requests: {
-      'graph.snapshot': () => ({
-        tree: acmeTree,
-        at: T0,
-        error: null,
-        direction: { path: '/home/acme/plan.md', plans: [{ file: 'plan.md', title: 'Ship acme', goal: 'Ship acme portal', items: ['Write tests', 'Fix bugs'], updatedAt: T0 }], error: null },
-        cost: { workspaces: [{ id: 'ws:wt1', kind: 'workspace', label: 'acme portal main', project: 'acme-portal', tokens: 500000, sessions: 2, workers: 0, workspaces: ['main'], agentId: null }], tasks: [], price: null, money: {}, error: null },
-        tokensToday: { total: 150000, since: T0 - 3600000 },
-        accounts: { list: acmeAccounts, forecast: null, error: null },
-      }),
-      'graph.canvas.open': () => ({ ok: true }),
-      'graph.collapsed.get': () => ({}),
-      'graph.collapsed.set': () => ({ ok: true }),
-    },
-  },
-  empty: {
-    requests: {
-      'graph.snapshot': () => ({ tree: emptyTree, at: T0, error: null }),
-      'graph.collapsed.get': () => ({}),
-      'graph.collapsed.set': () => ({ ok: true }),
-    },
-  },
-  error: {
-    requests: {
-      'graph.snapshot': () => ({ tree: emptyTree, at: null, error: 'Orca CLI not found' }),
-      'graph.collapsed.get': () => ({}),
-      'graph.collapsed.set': () => ({ ok: true }),
-    },
-  },
+  acme: scenario(snapshot(acmeTree)),
+  many: scenario(snapshot(manyTree)),
+  long: scenario(snapshot(longTree)),
+  empty: scenario({ tree: emptyTree, at: T0, error: null }),
+  error: scenario({ tree: emptyTree, at: null, error: 'Orca CLI not found' }),
 })

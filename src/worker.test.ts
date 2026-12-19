@@ -39,7 +39,7 @@ function acme(): void {
 }
 
 function host(settings: Record<string, unknown> = {}) {
-  return mockHost({ settings: { orcaCli: '', craftarRuns: true, craftarRunsDir: runsDir, refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '', ...settings } })
+  return mockHost({ settings: { orcaCli: '', craftarRuns: true, craftarRunsDir: runsDir, refreshSeconds: 20, pricePerMillion: '', ...settings } })
 }
 
 test('the snapshot builds the tree from the stub and the run directory, with read-only calls', async () => {
@@ -78,20 +78,6 @@ test('criterion 8: an unknown id runs nothing', async () => {
   const r = (await w.request('graph.open', { id: 'project:acme-portal' })) as { ok: boolean }
   assert.equal(r.ok, false)
   assert.deepEqual(calls, [])
-  await w.deactivate()
-})
-
-test('criterion 14: storage holds only the collapsed sections after a full refresh', async () => {
-  acme()
-  const w = await mountWorker(main, { host: host() })
-  await w.request('graph.snapshot', { fresh: true })
-  // Storage keeps only section keys matching ^section:[a-z]+$
-  await w.request('graph.collapsed.set', { sections: { 'section:cost': true, 'section:direction': false, 'project:acme-portal': true, 'wt:/home/acme': false, 'tA:l': true, bad: 'x' } as never })
-  await w.request('graph.snapshot', { fresh: true })
-  assert.deepEqual(Object.keys(w.host.data().storage), [main.COLLAPSED_KEY])
-  // Only section keys are stored; project, worktree and agent keys are dropped
-  assert.deepEqual(w.host.data().storage[main.COLLAPSED_KEY], { 'section:cost': true, 'section:direction': false })
-  assert.deepEqual(await w.request('graph.collapsed.get', {}), { 'section:cost': true, 'section:direction': false })
   await w.deactivate()
 })
 

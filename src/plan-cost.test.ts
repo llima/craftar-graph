@@ -1,39 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { afterEach } from 'orca/testing'
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { removeTempDirs, tempDir } from '../test-support/tmp'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 import { buildTree } from './model'
-import { readDirection } from './direction'
 import { costView } from './cost'
 import { parsePrice } from './price'
-
-afterEach(removeTempDirs)
-
-test('Direction reads the goal and items of a plan file, masked', () => {
-  const dir = tempDir()
-  const f = join(dir, 'acme-plan.md')
-  writeFileSync(f, '# Acme rollout\n\nGoal: ship acme to ops@acme.example\n\n## Scope\n\n- build the portal\n- deploy with token=abcdefghijklmnopqrstuvwxyz0123456789\n')
-  const d = readDirection(f)
-  assert.equal(d.error, null)
-  assert.equal(d.plans[0].title, 'Acme rollout')
-  assert.ok(!d.plans[0].goal!.includes('ops@acme.example'))
-  assert.equal(d.plans[0].items[0], 'build the portal')
-  assert.ok(!JSON.stringify(d).includes('abcdefghijklmnopqrstuvwxyz0123456789'))
-})
-
-test('Direction reads a folder, skips INBOX and TEMPLATE, and says when nothing is set', () => {
-  const dir = tempDir()
-  mkdirSync(join(dir, 'plans'))
-  writeFileSync(join(dir, 'plans', '2-b.md'), '# B\nGoal: b\n')
-  writeFileSync(join(dir, 'plans', '10-c.md'), '# C\nGoal: c\n')
-  writeFileSync(join(dir, 'plans', 'INBOX.md'), '# Inbox\nGoal: no\n')
-  assert.deepEqual(readDirection(join(dir, 'plans')).plans.map((p) => p.title), ['B', 'C'])
-  assert.equal(readDirection('').error, 'No plan file set')
-  assert.equal(readDirection(join(dir, 'nope.md')).error, 'No file or folder at the plan path')
-})
 
 const tree = buildTree({
   worktrees: [

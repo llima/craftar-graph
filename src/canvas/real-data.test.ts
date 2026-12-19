@@ -61,7 +61,7 @@ test('a session named as its branch takes the workspace\'s name, as with a short
 })
 
 test('one of a thing is singular, on the Canvas and in the panel', () => {
-  const numbers = (n: number) => ({ working: 0, waiting: 0, tokensToday: n, busiest: null, totalTokens: n, cost: null })
+  const numbers = (n: number) => ({ working: 0, waiting: 0, tokensToday: n, busiest: null })
   assert.match(kpisHtml(numbers(1)), /<span>token today</)
   const meta = (...w: RawWorktree[]) => layoutCanvas(treeOf(...w), {}).regions.find((r) => r.kind === 'project')!.meta
   assert.equal(meta(wt([agent()])), '1 worktree \u00b7 1 agent')
@@ -75,10 +75,6 @@ test('one of a thing is singular, on the Canvas and in the panel', () => {
   assert.deepEqual([chats(0), chats(1), chats(2)], ['0 chats', '1 chat', '2 chats'])
   assert.deepEqual([1, 2].map((n) => t('cg.link.coordinates', { n })), ['coordinates 1 agent', 'coordinates 2 agents'])
   assert.deepEqual([1, 2].map((n) => t('cg.worker.refreshed', { n })), ['refreshed (1 agent)', 'refreshed (2 agents)'])
-  assert.deepEqual([1, 2].map((d) => t('cg.cleanup.idleDays', { d })), ['idle 1 day', 'idle 2 days'])
-  assert.deepEqual([1, 2].map((n) => t('cg.cleanup.detail.days', { n })), ['1 day', '2 days'])
-  assert.deepEqual([1, 2].map((d) => t('cg.account.runsOutDays', { d })), ['runs out in 1 day', 'runs out in 2 days'])
-  assert.deepEqual(['1', '41.2M'].map((n) => t('cg.cost.tokensFormat', { n })), ['1 token', '41.2M tokens'])
 })
 
 test('a wrapper tag around pasted text is dropped and the text inside stays', () => {

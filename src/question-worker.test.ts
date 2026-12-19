@@ -29,7 +29,7 @@ main.setCliRunnerForTests(async (args) => {
 afterEach(async () => { calls.length = 0; now = ONE.agent; screen = screenOf(ONE.rows); await removeTempDirs() })
 
 async function ready() {
-  const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: '', refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } }) })
+  const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: '', refreshSeconds: 20, pricePerMillion: '' } }) })
   await w.request('graph.snapshot', { fresh: true })
   calls.length = 0
   return w

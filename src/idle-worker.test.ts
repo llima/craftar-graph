@@ -24,7 +24,7 @@ main.setCliRunnerForTests(async (args) => {
 const gets: string[] = []
 main.setFaviconGetterForTests(async (url) => { gets.push(url); return { status: 200, location: null, contentType: 'image/png', body: PNG } })
 afterEach(async () => { gets.length = 0; await removeTempDirs() })
-const host = () => mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } })
+const host = () => mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, pricePerMillion: '' } })
 const settle = () => new Promise((r) => setTimeout(r, 30))
 
 test('the panel\'s answer never holds a worktree with no live agent, nor a project left with none', async () => {

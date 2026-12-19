@@ -8,14 +8,12 @@ import { lstat, open } from 'node:fs/promises'
 import { join } from 'node:path'
 import { USAGE_DAYS } from './usage-days'
 
-/** A day's tokens: all of them, the new input, and what came from or went to the cache. */
-type Day = { tokens: number; fresh: number; cached: number }
-type Days = Map<string, Day>
+/** Each day's tokens, the cache's included. */
+type Days = Map<string, number>
 export type Aggregates = { started: number | null; workedMs: number | null; prs: number | null; since: number | null }
 export type OrcaStats = Aggregates & {
   tokens: number | null
   activeDays: number | null
-  cacheShare: number | null
   engines: string[]
   at: number
 }
@@ -41,8 +39,8 @@ export function parseStats(text: string): Aggregates | null {
   return { started: count(a.totalAgentsSpawned), workedMs: count(a.totalAgentTimeMs), prs: count(a.totalPRsCreated), since: count(a.firstEventAt) || null }
 }
 
-/** The tokens of each day, or null when one row is not in the form known: a part of them would be a wrong total. */
-function daysOf(text: string, schemaVersion: number, fields: string[], dayOf: (n: number[]) => Day): Days | null {
+/** The sum of these fields for each day, or null when one row is not in the form known: a part of them would be a wrong total. */
+function daysOf(text: string, schemaVersion: number, fields: string[]): Days | null {
   const rows = parse(text, schemaVersion)?.dailyAggregates
   if (!Array.isArray(rows)) return null
   const days: Days = new Map()
@@ -51,21 +49,17 @@ function daysOf(text: string, schemaVersion: number, fields: string[], dayOf: (n
     if (row.worktreeId === null) continue // outside Orca's workspaces, which its screen leaves out too
     const numbers = fields.map((f) => count(row[f]))
     if (typeof row.worktreeId !== 'string' || numbers.includes(null)) return null
-    const add = dayOf(numbers as number[])
-    const sum = days.get(row.day) ?? { tokens: 0, fresh: 0, cached: 0 }
-    days.set(row.day, { tokens: sum.tokens + add.tokens, fresh: sum.fresh + add.fresh, cached: sum.cached + add.cached })
+    days.set(row.day, (numbers as number[]).reduce((a, b) => a + b, days.get(row.day) ?? 0))
   }
   return days
 }
 
 export const parseClaude = (text: string): Days | null =>
-  daysOf(text, 7, ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'], ([input, output, read, written]) =>
-    ({ tokens: input + output + read + written, fresh: input, cached: read + written }))
+  daysOf(text, 7, ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'])
 
-/** Codex and OpenCode: their input includes what came from the cache. */
+/** Codex and OpenCode give the sum themselves. */
 const parseTotals = (schemaVersion: number) => (text: string): Days | null =>
-  daysOf(text, schemaVersion, ['inputTokens', 'cachedInputTokens', 'totalTokens'], ([input, cached, total]) =>
-    ({ tokens: total, fresh: Math.max(input - cached, 0), cached }))
+  daysOf(text, schemaVersion, ['totalTokens'])
 export const parseCodex = parseTotals(7)
 export const parseOpenCode = parseTotals(8)
 
@@ -125,16 +119,14 @@ export async function readOrcaStats(dir: string, cache: StatsCache, now: number)
   const from = localDay(now, USAGE_DAYS - 1)
   const engines: string[] = []
   const active = new Set<string>()
-  let tokens = 0, fresh = 0, cached = 0
+  let tokens = 0
   for (const [engine, name, parseText] of USAGE) {
     const days = await readOne(join(dir, name), parseText, cache)
-    const used = [...(days ?? [])].filter(([day, d]) => day >= from && d.tokens > 0)
+    const used = [...(days ?? [])].filter(([day, n]) => day >= from && n > 0)
     if (used.length > 0) engines.push(engine)
-    for (const [day, d] of used) {
+    for (const [day, n] of used) {
       active.add(day)
-      tokens += d.tokens
-      fresh += d.fresh
-      cached += d.cached
+      tokens += n
     }
   }
   if (engines.length === 0 && (!stats || Object.values(stats).every((v) => v === null))) return null
@@ -143,7 +135,6 @@ export async function readOrcaStats(dir: string, cache: StatsCache, now: number)
     ...(stats ?? { started: null, workedMs: null, prs: null, since: null }),
     tokens: any ? tokens : null,
     activeDays: any ? active.size : null,
-    cacheShare: fresh + cached > 0 ? cached / (fresh + cached) : null,
     engines,
     at: now,
   }

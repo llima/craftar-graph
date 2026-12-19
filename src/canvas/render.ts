@@ -22,7 +22,7 @@ export function esc(s: unknown): string {
   return String(s).replace(/[&<>"']/g, (c) => ESCAPES[c] || c)
 }
 
-/** Format a number as short: 41.2M, 3.1B, etc. */
+/** Format a number as short: 12.3M, 3.1B, etc. */
 export function short(n: number): string {
   if (n >= 1e9) return (n / 1e9).toFixed(1) + 'B'
   if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M'

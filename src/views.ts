@@ -28,6 +28,17 @@ export const LABEL: Record<string, string> = {
   paused: 'paused',
 }
 
+/** The mark an agent of a team puts before its text: an emoji and a name in brackets, or one of those names alone. */
+const TEAM_MARK = /^(?:\p{Extended_Pictographic}\uFE0F?\s*\[[^\]]{1,60}\]|\[(?:AGENTE?\s+\d+|COORDENADOR|COORDINATOR)\])[\s:,]*/u
+
+/** A text for one line: without the team marks that open it and without line breaks. Text of only a mark stays. */
+export function plainLine(text: string): string {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  let out = flat
+  for (let next = out.replace(TEAM_MARK, ''); next !== out; next = out.replace(TEAM_MARK, '')) out = next
+  return out || flat
+}
+
 /** Format age in short form: "9 min", "2 h", "1 d" */
 export function shortAge(since: number | null, now?: number): string {
   if (since === null) return ''

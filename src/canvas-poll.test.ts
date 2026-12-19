@@ -19,7 +19,7 @@ afterEach(removeTempDirs)
 
 test('spec 64 §6.3: a Canvas asking every 5 s never pushes the periodic refresh back', async () => {
   main.setHomeForTests(tempDir())
-  const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } }) })
+  const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, pricePerMillion: '' } }) })
   await w.request('graph.canvas', { fresh: true })
   const due = main.pollDueForTests()
   assert.ok(due !== null, 'a refresh is armed')

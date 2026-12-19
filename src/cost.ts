@@ -37,8 +37,6 @@ export type CostView = {
   money: Record<string, string>
   note: string | null
   error: string | null
-  /** The workspace with most tokens, also one whose tokens are listed under its pull request. */
-  top?: { label: string; tokens: number } | null
 }
 
 export const COST_LIST_MAX = 100
@@ -122,8 +120,6 @@ export function costView(input: {
       pr: prOf(wt),
     })
   }
-
-  const top = [...wsByKey.values()].reduce<Ws | null>((a, b) => (a && a.tokens >= b.tokens ? a : b), null)
 
   // PR: workspaces with the same PR merge into one row
   const prs = new Map<string, CostItem>()
@@ -261,6 +257,5 @@ export function costView(input: {
     money,
     note,
     error: null,
-    top: top && { label: top.label, tokens: top.tokens },
   }
 }

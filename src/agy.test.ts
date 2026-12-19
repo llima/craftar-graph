@@ -91,13 +91,12 @@ test('Antigravity tokens reach the day total, and no conversation text reaches t
   })
   const w = await mountWorker(main, { host })
   const s = (await w.request('graph.snapshot', { fresh: true })) as main.Snapshot & { tokensToday: { total: number | null } }
-  await w.request('graph.collapsed.set', { sections: { 'section:cost': true } })
   assert.equal(s.tokensToday.total, 1734)
   assert.deepEqual(opened, [join(d1, 'conv-1.db')])
   for (const q of asked) assert.ok(AGY_QUERIES.has(q), q)
   const text = JSON.stringify([s, w.logs, w.posts, w.host.data().storage])
   for (const x of ['hunter2', 'ops@acme.example', 'deploy acme']) assert.ok(!text.includes(x), x)
-  assert.deepEqual(Object.keys(w.host.data().storage), ['collapsed'])
+  assert.deepEqual(Object.keys(w.host.data().storage), [])
   await w.deactivate()
 })
 

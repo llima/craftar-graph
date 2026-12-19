@@ -22,7 +22,7 @@ main.setFaviconGetterForTests(async () => { throw new Error('no network in tests
 afterEach(removeTempDirs)
 
 function host() {
-  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } })
+  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: tempDir(), refreshSeconds: 20, pricePerMillion: '' } })
 }
 
 test('the last message is masked on its first line, capped, and never stored, in the Canvas and the panel', async () => {

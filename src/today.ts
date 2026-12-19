@@ -8,11 +8,11 @@
 // The Today section: the digest computed on demand from buildDigest of digest.ts.
 // No cards, no store, no ledger, no schedule, no model retell. English only, no dash, every text masked.
 
-import type { Tree, TreeAgent } from './types'
+import type { Tree } from './types'
 import type { Account } from './accounts'
-import type { CleanupRow, CleanupMerge } from './cleanup'
 import { maskSecrets } from './console'
 import { stuckText } from './stuck'
+import { formatTime } from './views'
 import { t } from './i18n'
 
 /** How many items to show in the digest list. */
@@ -24,9 +24,8 @@ const MAX_ENTRIES = 20
 /** Finished agents kept for one day. */
 const FINISHED_MS = 24 * 60 * 60 * 1000
 
-export type TodayKind = 'waiting' | 'stuck' | 'done' | 'cleanup' | 'limit'
-export type CleanupRowSummary = { name: string; idleDays: number | null; merge: CleanupMerge | null; outcome: string | null }
-export type TodayEntry = { kind: TodayKind; id: string; at: number; title: string; line: string; agentId: string | null; worktreeKey?: string; row?: CleanupRowSummary }
+export type TodayKind = 'waiting' | 'stuck' | 'done' | 'limit'
+export type TodayEntry = { kind: TodayKind; id: string; at: number; title: string; line: string; agentId: string | null }
 export type Digest = {
   since: number
   workers: { working: number; waiting: number; done: number }
@@ -93,46 +92,25 @@ function formatTokens(n: number): string {
   return String(n)
 }
 
-export function digestLine(d: Digest): string {
-  const date = new Date(d.since)
-  const hh = String(date.getHours()).padStart(2, '0')
-  const mm = String(date.getMinutes()).padStart(2, '0')
-  const parts: string[] = []
-
-  // Workers summary
+/** The digest as short pairs; a number that is not known, or nobody stuck, has none. */
+export function digestPairs(d: Digest): { label: string; value: string }[] {
   const { working, waiting, done } = d.workers
-  parts.push(t('cg.today.working', { n: working }))
-  parts.push(t('cg.today.waiting', { n: waiting }))
-  // Stuck only when > 0
-  if (d.stuck > 0) {
-    parts.push(t('cg.today.stuck', { n: d.stuck }))
-  }
-  // Done since the plugin started counting
-  parts.push(t('cg.today.doneSince', { n: done, time: `${hh}:${mm}` }))
-
-  // Tokens
-  if (d.tokens.spent !== null) {
-    const tokens = formatTokens(d.tokens.spent)
-    if (d.tokens.partial) {
-      parts.push(t('cg.today.tokensTodayPartial', { tokens }))
-    } else {
-      parts.push(t('cg.today.tokensToday', { tokens }))
-    }
-  }
-
-  // Tightest limit
-  if (d.tightest) {
-    parts.push(t('cg.today.tightest', { label: d.tightest.label, pct: d.tightest.used }))
-  }
-
-  return parts.join(', ')
+  const pairs = [
+    { label: t('cg.today.working'), value: String(working) },
+    { label: t('cg.today.waiting'), value: String(waiting) },
+  ]
+  if (d.stuck > 0) pairs.push({ label: t('cg.today.stuck'), value: String(d.stuck) })
+  pairs.push({ label: t('cg.today.doneSince', { time: formatTime(d.since) }), value: String(done) })
+  if (d.tokens.spent !== null) pairs.push({ label: t(d.tokens.partial ? 'cg.today.tokensTodayPartial' : 'cg.today.tokensToday'), value: formatTokens(d.tokens.spent) })
+  if (d.tightest) pairs.push({ label: t('cg.today.tightest'), value: `${d.tightest.label} ${d.tightest.used}%` })
+  return pairs
 }
 
-function entryOf(kind: TodayKind, id: string, at: number, title: string, line: string, agentId: string | null, worktreeKey?: string, row?: CleanupRowSummary): TodayEntry {
-  return { kind, id, at, title: maskSecrets(title), line: maskSecrets(line), agentId, worktreeKey, row }
+function entryOf(kind: TodayKind, id: string, at: number, title: string, line: string, agentId: string | null): TodayEntry {
+  return { kind, id, at, title: maskSecrets(title), line: maskSecrets(line), agentId }
 }
 
-export function todayEntries(i: { tree: Tree; mem: TodayMemory; cleanup: CleanupRow[] | null; accounts: Account[]; now: number }): TodayEntry[] {
+export function todayEntries(i: { tree: Tree; mem: TodayMemory; accounts: Account[]; now: number }): TodayEntry[] {
   const entries: TodayEntry[] = []
 
   // waiting: per agent in state waiting (line "waiting for you", or the stuck reason when permission)
@@ -154,24 +132,6 @@ export function todayEntries(i: { tree: Tree; mem: TodayMemory; cleanup: Cleanup
   for (const [agentId, { at, title }] of i.mem.finished) {
     if (i.now - at <= FINISHED_MS) {
       entries.push(entryOf('done', agentId, at, title, t('cg.today.finished'), agentId))
-    }
-  }
-
-  // cleanup: per Cleanup row with keep === null (only when a scan is cached; never start a scan for it)
-  // The entry carries a row summary so the panel shows details without scanning.
-  if (i.cleanup) {
-    for (const row of i.cleanup) {
-      if (row.keep === null) {
-        const worktreeKey = row.worktreeId ? `wt:${row.worktreeId}` : (row.id ? `wt:${row.id}` : undefined)
-        const idleDays = row.lastActive !== null ? Math.floor((i.now - row.lastActive) / 86_400_000) : null
-        const summary: CleanupRowSummary = {
-          name: maskSecrets(row.name),
-          idleDays,
-          merge: row.merge ?? null,
-          outcome: row.outcome ? maskSecrets(row.outcome) : null,
-        }
-        entries.push(entryOf('cleanup', row.id, row.lastActive ?? i.now, row.name, t('cg.today.staleWorkspace'), null, worktreeKey, summary))
-      }
     }
   }
 
@@ -202,7 +162,7 @@ export function todayEntries(i: { tree: Tree; mem: TodayMemory; cleanup: Cleanup
 
 /**
  * A key for each entry, in their order. One agent may have several (finished an hour ago, waiting now), and two accounts
- * or workspaces may share an id; Orca draws nothing of a panel where a list repeats a key.
+ * may share an id; Orca draws nothing of a panel where a list repeats a key.
  */
 export function todayKeys(entries: readonly TodayEntry[]): string[] {
   const seen = new Map<string, number>()

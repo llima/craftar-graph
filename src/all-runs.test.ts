@@ -234,7 +234,7 @@ test('the worker opens no handle file again while its stamp stays, and a folder 
   run(home, 'acme-shop', 'r', FILES)
   main.setHomeForTests(home)
   main.setAntigravityForTests({ open: null })
-  const settings = { orcaCli: '', craftarRuns: true, craftarRunsDir: ' ', refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' }
+  const settings = { orcaCli: '', craftarRuns: true, craftarRunsDir: ' ', refreshSeconds: 20, pricePerMillion: '' }
   main.setCliRunnerForTests(async (args) => {
     const key = `${args[0]} ${args[1]}`
     if (key === 'worktree ps') return { worktrees: [] }
@@ -276,7 +276,7 @@ test('the worker reads every workspace\'s runs by default, and none with craftar
   try {
     for (const on of [true, false]) {
       touched = 0
-      const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: on, refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } }) })
+      const w = await mountWorker(main, { host: mockHost({ settings: { orcaCli: '', craftarRuns: on, refreshSeconds: 20, pricePerMillion: '' } }) })
       const s = (await w.request('graph.snapshot', { fresh: true })) as main.Snapshot
       assert.equal(s.tree.agents['term_a1:l'].parentId, on ? 'term_c:l' : null)
       assert.equal(touched > 0, on)

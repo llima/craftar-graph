@@ -28,8 +28,8 @@ test('Accounts: this computer, each account and window with what is used, and wh
 })
 
 test('Tokens: today, then workspaces, pull requests and tasks apart, money only where there is a price', () => {
-  const h = tokensHtml(cost({ workspaces: [item('ws:a', 'workspace', 'feat/acme', 2_400_000), item('pr:1', 'pr', 'PR #42', 900)], tasks: [item('t:1', 'task', 'Acme login', 1_000)], money: { 'ws:a': '7.20 USD' } }) as never, { total: 41_200_000, since: null })
-  assert.match(h, /<span>Today<\/span><b>41\.2M<\/b>/)
+  const h = tokensHtml(cost({ workspaces: [item('ws:a', 'workspace', 'feat/acme', 2_400_000), item('pr:1', 'pr', 'PR #42', 900)], tasks: [item('t:1', 'task', 'Acme login', 1_000)], money: { 'ws:a': '7.20 USD' } }) as never, { total: 12_300_000, since: null })
+  assert.match(h, /<span>Today<\/span><b>12\.3M<\/b>/)
   assert.match(h, /Workspaces<\/h3>[\s\S]*feat\/acme<\/span><b>2\.4M<\/b><small>7\.20 USD<\/small>[\s\S]*Pull requests<\/h3>[\s\S]*PR #42<\/span><b>900<\/b><\/div>[\s\S]*Tasks<\/h3>[\s\S]*Acme login/)
   assert.match(tokensHtml(cost({}) as never, { total: 5, since: now }), /Today, since \d\d:\d\d/)
   assert.doesNotMatch(tokensHtml(cost({}) as never, { total: 5, since: null }), /Tasks|Workspaces|Pull requests/)

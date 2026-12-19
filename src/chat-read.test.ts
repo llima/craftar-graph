@@ -30,7 +30,7 @@ const store: Record<string, Conversation> = {
 afterEach(async () => { calls.length = 0; prioritized.length = 0; main.setConversationSourceForTests(null); await removeTempDirs() })
 
 function host() {
-  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: '', refreshSeconds: 20, planPath: '', cleanupIdleDays: 7, pricePerMillion: '' } })
+  return mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: '', refreshSeconds: 20, pricePerMillion: '' } })
 }
 async function ready() {
   main.setConversationSourceForTests({ conversationOf: (id) => store[id] ?? null, prioritize: (id) => { prioritized.push(id) } })
