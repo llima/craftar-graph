@@ -105,6 +105,8 @@ The one file it writes, only when you press Open Canvas in the panel: an empty `
 
 0.9.0 gives the side panel its Feed and Tasks tabs and its Open Canvas button, and the Canvas its second bar; the Canvas no longer has Direction and Cleanup, which the panel shows. They ran in tests, and the bar also in a headless browser at 1600, 1100 and 800 px with made-up data. The four files were read on Linux with Orca 1.4.314. Not measured: the tabs and the button in a real Orca, with the `plugin open --editor` it runs.
 
+0.9.1 keeps five of Orca's numbers in the second bar: agents started, time worked, PRs created, total tokens and active days. The bar ran in tests only.
+
 Measured for 0.3.0 on 2026-12-18, on a build of its code before the Send again button, without its shortcut: in a real Orca, the worker's send of a two-line text to a throwaway Claude terminal arrived as one message with both lines, submitted once. Orca's own help for `terminal send` points to `orchestration send` for messaging another agent; the drawer uses `terminal send --enter` because it types what a person wrote into the terminal they opened. The drawer itself (Shift+Enter, Send, Enter, the Not confirmed line, the hold and Send again) ran only in a headless browser with made-up `acme` data, never inside Orca. Only Claude was measured.
 
 Not measured: whether a Kiro run started without a terminal tab appears in Orca's `worktree ps`.
@@ -147,7 +149,7 @@ The second bar shows, in this order, with the source and the time of the read in
 - Agents: finished (since the plugin started, whose time is in the tooltip), stuck, subagents at work.
 - What is active: projects and worktrees with an agent, and the agents listed.
 - Tokens: the workspace with most tokens and its share of the Tokens pane's sum, and the estimated cost when a price is set.
-- Orca's statistics: agents started, time agents worked, pull requests created, total tokens, active days and cache share; the first three say in their tooltip since when Orca counts. Total tokens, active days and cache share cover the last 30 days, today included, of Claude, Codex and OpenCode in Orca's workspaces. Total tokens include the cache; the cache share is the input read from or written to the cache over all input. Orca's own screen may differ: it can show another period, it counts engines this plugin does not read, and it scans again only now and then.
+- Orca's statistics: agents started, time agents worked, pull requests created, total tokens and active days; the first three say in their tooltip since when Orca counts. Total tokens and active days cover the last 30 days, today included, of Claude, Codex and OpenCode in Orca's workspaces. Total tokens include the cache. Orca's own screen may differ: it can show another period, it counts engines this plugin does not read, and it scans again only now and then.
 
 Orca's data folder is `~/.config/orca` on Linux (or `orca` in `XDG_CONFIG_HOME`), measured with Orca 1.4.314. On macOS it should be `~/Library/Application Support/orca` and on Windows `%APPDATA%\orca`; neither was measured, nor was a file of OpenCode with any use in it. An Orca started with another data folder shows none of these numbers, or those of the usual folder.
 
