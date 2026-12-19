@@ -123,9 +123,13 @@ export function startApp(orca: OrcaFrameApi): void {
     // A hidden tab has no size: fitting to it would give a negative scale.
     if (sw <= 80 || sh <= 120) return
     firstRender = false
+    shown = { w: sw, h: sh }
+    const was = { tx, ty }
     z = Math.min((sw - 80) / worldW, (sh - 120) / worldH, 1)
     tx = (sw - worldW * z) / 2
     ty = 32
+    // A drag under way goes on from here
+    if (drag) { drag.tx += tx - was.tx; drag.ty += ty - was.ty }
     apply()
   }
 

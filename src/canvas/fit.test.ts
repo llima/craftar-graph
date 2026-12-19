@@ -152,3 +152,40 @@ test('when none of the frames on screen is left, the new ones are fitted', async
     assert.ok(p.x > 0 && p.x < stage.clientWidth / 2 && p.y === 32, JSON.stringify(p))
   })
 })
+
+test('a new fit in the middle of a drag is where the drag goes on from', async () => {
+  for (const between of [[], [shot({ [LOW]: 0, [MID]: 0, [LAST]: 0 })]]) {
+    await lookingAtLast(async ({ read, drag, place }) => {
+      drag('pointerdown', 1000, 100)
+      drag('pointermove', 100, 100)
+      for (const s of between) await read(s)
+      await read(shot({ [LOW]: 0, [MID]: 1, [LAST]: 0 }))
+      const fitted = place(MID)
+      assert.ok(fitted.x > 0, 'the case')
+      drag('pointermove', 101, 102)
+      near(place(MID), { ...fitted, x: fitted.x + 1, y: fitted.y + 2 }, `${between.length} empty reads between`)
+    })
+  }
+})
+
+test('the Fit button counts as the size on screen, when the tab is hidden before the next read', async () => {
+  let now = shot({ [LOW]: 6, [MID]: 0, [LAST]: 6 })
+  await withFrame(async () => now, async ({ byId, timers }) => {
+    startApp(orca)
+    await tick()
+    const stage = byId('stage'), world = byId('world') as never
+    Object.assign(stage, { clientWidth: 1200, clientHeight: 800 })
+    ;(byId('fit') as unknown as { onclick: () => void }).onclick()
+    const drag = (name: string, x: number) => stage.on[name]({ button: 0, pointerId: 1, clientX: x, clientY: 0, target: { closest: () => null } })
+    const by = 560 - placeOf(world, LAST)!.x
+    drag('pointerdown', 0)
+    drag('pointermove', by)
+    drag('pointerup', by)
+    const before = placeOf(world, LAST)!
+    Object.assign(stage, { clientWidth: 0, clientHeight: 0 })
+    now = shot({ [LOW]: 6, [MID]: 1, [LAST]: 6 })
+    timers[0].run()
+    await tick()
+    near(placeOf(world, LAST)!, before, 'a frame came while hidden')
+  })
+})
