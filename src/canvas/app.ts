@@ -116,6 +116,9 @@ export function startApp(orca: OrcaFrameApi): void {
     if (worldW === 0 || worldH === 0) return
     const sw = stage.clientWidth
     const sh = stage.clientHeight
+    // A hidden tab has no size: fitting to it would give a negative scale.
+    if (sw <= 80 || sh <= 120) return
+    firstRender = false
     z = Math.min((sw - 80) / worldW, (sh - 120) / worldH, 1)
     tx = (sw - worldW * z) / 2
     ty = 32
@@ -224,11 +227,8 @@ export function startApp(orca: OrcaFrameApi): void {
       }
     }
 
-    // Fit on first render
-    if (firstRender) {
-      firstRender = false
-      fit()
-    }
+    // Fit on first render, or on the first one with room to fit in
+    if (firstRender) fit()
 
     // Restore selection
     if (selectedId) {
