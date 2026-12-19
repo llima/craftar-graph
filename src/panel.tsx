@@ -27,6 +27,7 @@ import type { Digest, TodayEntry } from './today'
 import { digestPairs, todayKeys } from './today'
 import { canOpenSession, details } from './view'
 import { maskSecrets } from './console'
+import { stuckText } from './stuck'
 import { feedCards, plainLine, shortAge, taskRows, waitingCount, type FeedCard, type Look, type TaskRow } from './views'
 import { t } from './i18n'
 
@@ -126,13 +127,17 @@ function LineRow(props: { badge: string; tone: Tone; name: string; aside: string
 /** Whether the project's name tells anything: only when the list holds more than one. */
 const manyProjects = (tree: TreeModel): boolean => new Set(Object.values(tree.agents).map((a) => a.project)).size > 1
 
-/** What an agent does, in one line: its task, or the tool it runs when the task only repeats its name. */
+/** What an agent does, in one line: its task, or the tool it runs when the task only repeats its name; a long wait for a permission is said first. */
 function doing(agent: TreeAgent | undefined, withProject: boolean): string {
   if (!agent) return ''
   const task = plainLine(agent.description ?? '')
   const what = task && task !== plainLine(agent.title) ? task : plainLine([agent.tool, agent.toolInput].filter(Boolean).join(': '))
-  return [withProject ? agent.project : null, what].filter(Boolean).join(' \u00b7 ')
+  const held = agent.state === 'waiting' && agent.stuck ? stuckText(agent.stuck) : ''
+  return [withProject ? agent.project : null, held, what].filter(Boolean).join(' \u00b7 ')
 }
+
+/** The task of an agent that finished; none once it works again, since what it does now is not what it finished. */
+const finishedTask = (agent: TreeAgent | undefined, withProject: boolean): string => (agent?.state === 'done' ? doing(agent, withProject) : withProject ? agent?.project ?? '' : '')
 
 /** Who waits for the person, then who looks stuck, the digest, and what else happened today. */
 function FeedTab(props: { tree: TreeModel; today: Snapshot['today'] }) {
@@ -175,7 +180,7 @@ function FeedTab(props: { tree: TreeModel; today: Snapshot['today'] }) {
               tone={e.kind === 'limit' ? 'warning' : TONE.done}
               name={plainLine(e.title)}
               aside={e.kind === 'limit' ? '' : shortAge(e.at, now)}
-              line={e.kind === 'limit' ? e.line : doing(e.agentId ? tree.agents[e.agentId] : undefined, many)}
+              line={e.kind === 'limit' ? e.line : finishedTask(e.agentId ? tree.agents[e.agentId] : undefined, many)}
             />
           ))}
         </List>

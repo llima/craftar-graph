@@ -159,6 +159,30 @@ test('Feed: the open question in full, then who is stuck and why, the digest as 
 // Two entries of one moment stand in the order of their ids
 const order = (r: unknown[]) => ['needs you', 'stuck', 'limit', 'finished'].indexOf(String(r[0]))
 
+test('Feed: an agent that finished and works again is not said to have finished its new task', async () => {
+  const at = (state: string, prompt: string) => build([worktree({ agents: [ag('t1', { state, prompt })] })])
+  const mem = newTodayMemory(1), now = Date.now()
+  noteStates(mem, at('working', 'Fix the cart'), 1)
+  noteStates(mem, at('done', 'Fix the cart'), now)
+  for (const [t, line] of [[at('done', 'Fix the cart'), ['Fix the cart']], [at('working', 'Paint the fence'), []]] as const) {
+    await open({ tree: t, at: 1, error: null, today: { digest: todayOf(t).digest, entries: todayEntries({ tree: t, mem, accounts: [], now }) } })
+    assert.deepEqual(rows().map((r) => [r.badge, r.name, r.lines.map((l) => l.text)]), [['finished', 'acme t1', line]])
+    view!.unmount()
+  }
+  view = undefined
+})
+
+test('an agent held at a permission request says for how long, in both tabs', async () => {
+  const t = build([worktree({ agents: [ag('t1', { state: 'waiting', prompt: 'Fix the cart' })] })])
+  t.agents['t1:l'].stuck = { kind: 'permission', minutes: 25 }
+  for (const tab of ['feed', 'tasks']) {
+    await open(snapOf(t), tab)
+    assert.equal(rows()[0].lines.at(-1)!.text, 'waiting on a permission request for 25 min \u00b7 Fix the cart', tab)
+    view!.unmount()
+  }
+  view = undefined
+})
+
 test('Open Canvas is one small button above the tabs, also with no agent or an error, and the + menu is named only when it cannot work', async () => {
   asked = 0
   await open()
