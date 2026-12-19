@@ -52,6 +52,17 @@ export const STRINGS: Record<string, string> = {
 
   // Actions
   'cg.action.openSession': 'Open session',
+  'cg.action.openCanvas': 'Open Canvas',
+  'cg.canvasOpen.noWorkspace': "No Canvas file here, and none was created: use Orca's + menu, Craftar Graph Canvas.",
+  'cg.canvasOpen.notShown': 'Orca did not open the Canvas file. It is at the root of this workspace: open it from the file list.',
+  'cg.tabs.label': 'Views',
+  'cg.tabs.overview': 'Overview',
+  'cg.tabs.feed': 'Feed',
+  'cg.tabs.feedCount': 'Feed ({n})',
+  'cg.tabs.tasks': 'Tasks',
+  'cg.feed.waiting': 'Waiting for you',
+  'cg.feed.none': 'Nothing waits for you',
+  'cg.tasks.progress': '{n}% done',
 
   // Notes
   'cg.cleanup.note': 'Removes nothing: remove a workspace in Orca yourself.',

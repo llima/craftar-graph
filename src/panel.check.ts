@@ -21,6 +21,7 @@ const acmeTree = buildTree({
           address: 'term_a',
           taskTitle: 'Build acme',
           state: 'waiting',
+          lastAssistantMessage: 'Which colour should the acme door have?\nprogress 40%',
           toolName: 'Bash',
           toolInput: 'npm test',
           subagents: [
@@ -76,6 +77,7 @@ export default defineCheck({
         tokensToday: { total: 150000, since: T0 - 3600000 },
         accounts: { list: acmeAccounts, forecast: null, error: null },
       }),
+      'graph.canvas.open': () => ({ ok: true }),
       'graph.collapsed.get': () => ({}),
       'graph.collapsed.set': () => ({ ok: true }),
     },

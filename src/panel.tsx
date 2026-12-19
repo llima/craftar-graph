@@ -17,6 +17,9 @@ import {
   Text,
   List,
   ListItem,
+  Card,
+  Tabs,
+  Tab,
   type PanelContext,
 } from 'orca'
 import type { Tree as TreeModel, TreeAgent } from './types'
@@ -29,6 +32,7 @@ import type { Digest, TodayEntry, CleanupRowSummary } from './today'
 import { digestLine, todayKeys } from './today'
 import { viewItems, openTarget, details, formatResetTime, type ViewFilter } from './view'
 import { maskSecrets } from './console'
+import { feedCards, formatTime, shortAge, taskRows, waitingCount } from './views'
 import { t } from './i18n'
 
 type Snapshot = {
@@ -57,6 +61,9 @@ const selectedAtom = atom<string | null>(null)
 const cleanupAtom = atom<CleanupScan | null>(null)
 const cleanupLoadingAtom = atom<boolean>(false)
 const filterAtom = atom<ViewFilter>('all')
+const tabAtom = atom<string>('overview')
+const openingCanvasAtom = atom<boolean>(false)
+const canvasNoteAtom = atom<string | null>(null)
 const FILTER_OPTIONS = [
   { value: 'all', label: t('ab.filterAll') },
   { value: 'waiting', label: t('ab.filterNeeds') },
@@ -142,6 +149,20 @@ async function handleOpen(id: string): Promise<void> {
     await plugin.request('graph.open', { id })
   } catch {
     // Ignore errors opening
+  }
+}
+
+async function handleOpenCanvas(): Promise<void> {
+  if (read(openingCanvasAtom)) return
+  set(openingCanvasAtom, true)
+  set(canvasNoteAtom, null)
+  try {
+    const r = (await plugin.request('graph.canvas.open', {})) as { ok: boolean; message?: string }
+    if (!r.ok) set(canvasNoteAtom, r.message ?? t('cg.canvasOpen.notShown'))
+  } catch {
+    set(canvasNoteAtom, t('cg.canvasOpen.notShown'))
+  } finally {
+    set(openingCanvasAtom, false)
   }
 }
 
@@ -588,6 +609,60 @@ function hasWaitingAgent(tree: TreeModel): boolean {
   return Object.values(tree.agents).some((a) => a.state === 'waiting')
 }
 
+function OpenCanvas() {
+  const note = read(canvasNoteAtom)
+  return (
+    <Stack gap="sm">
+      <Button disabled={read(openingCanvasAtom)} onPress={() => void handleOpenCanvas()}>{t('cg.action.openCanvas')}</Button>
+      {note && <Text>{note}</Text>}
+    </Stack>
+  )
+}
+
+/** What the Canvas's Feed shows: who waits or looks stuck, the digest and today's list. */
+function FeedTab(props: { tree: TreeModel; today: Snapshot['today'] }) {
+  const { tree, today } = props
+  const cards = feedCards(tree)
+  const keys = todayKeys(today?.entries ?? [])
+  return (
+    <Stack gap="md">
+      <Text muted>{t('cg.feed.waiting')}</Text>
+      {cards.length === 0 && <Text>{t('cg.feed.none')}</Text>}
+      {cards.map((c) => (
+        <Card key={c.id} title={c.agent} description={[c.type, c.project, c.branch, c.at === null ? '' : formatTime(c.at)].filter(Boolean).join(', ')}>
+          {c.title !== c.agent && <Text>{c.title}</Text>}
+          {c.why && <Text muted>{c.why}</Text>}
+        </Card>
+      ))}
+      {today && <Text>{digestLine(today.digest)}</Text>}
+      {today && today.entries.length > 0 && (
+        <List label={t('cg.section.today')}>
+          {today.entries.map((e, i) => <ListItem key={keys[i]} title={e.title} description={`${formatTime(e.at)}, ${e.line}`} />)}
+        </List>
+      )}
+    </Stack>
+  )
+}
+
+/** What the Canvas's Tasks shows: one row per agent, who needs you first. */
+function TasksTab(props: { tree: TreeModel }) {
+  const now = Date.now()
+  return (
+    <Stack gap="md">
+      {taskRows(props.tree).map((r) => (
+        <Card key={r.id} title={r.task} description={[
+          r.label,
+          r.progress === null ? '' : t('cg.tasks.progress', { n: r.progress }),
+          r.agent === r.task ? '' : r.agent,
+          r.engine,
+          r.branch,
+          shortAge(r.since, now),
+        ].filter(Boolean).join(', ')} />
+      ))}
+    </Stack>
+  )
+}
+
 export default function Panel() {
   const snapshot = read(snapshotAtom)
   const sectionCollapsed = read(sectionCollapsedAtom)
@@ -596,11 +671,13 @@ export default function Panel() {
   const cleanup = read(cleanupAtom)
   const cleanupLoading = read(cleanupLoadingAtom)
   const filter = read(filterAtom)
+  const tab = read(tabAtom)
 
   // Show error callout if there is one
   if (snapshot?.error) {
     return (
       <Stack gap="md">
+        <OpenCanvas />
         <Callout tone="warning" title={t('cg.callout.snapshot')}>{snapshot.error}</Callout>
         <Text muted>{t('cg.canvasHint')}</Text>
       </Stack>
@@ -611,6 +688,7 @@ export default function Panel() {
   if (!snapshot || snapshot.tree.projects.length === 0) {
     return (
       <Stack gap="md">
+        <OpenCanvas />
         <EmptyState title={t('cg.empty.noAgents')} icon="activity" />
         <Text muted>{t('cg.canvasHint')}</Text>
       </Stack>
@@ -734,7 +812,7 @@ export default function Panel() {
     set(selectedAtom, key)
   }
 
-  return (
+  const overview = (
     <Stack gap="md">
       {snapshot.today && (
         <TodaySection
@@ -797,6 +875,20 @@ export default function Panel() {
         onOpen={() => void loadCleanup()}
       />
       <Text muted>{t('cg.canvasHint')}</Text>
+    </Stack>
+  )
+
+  const waits = waitingCount(feedCards(snapshot.tree))
+  return (
+    <Stack gap="md">
+      <OpenCanvas />
+      <Tabs label={t('cg.tabs.label')} value={tab} onChange={(v: string) => set(tabAtom, v)}>
+        <Tab value="overview" label={t('cg.tabs.overview')}>{tab === 'overview' && overview}</Tab>
+        <Tab value="feed" label={waits > 0 ? t('cg.tabs.feedCount', { n: waits }) : t('cg.tabs.feed')}>
+          {tab === 'feed' && <FeedTab tree={snapshot.tree} today={snapshot.today} />}
+        </Tab>
+        <Tab value="tasks" label={t('cg.tabs.tasks')}>{tab === 'tasks' && <TasksTab tree={snapshot.tree} />}</Tab>
+      </Tabs>
     </Stack>
   )
 }
