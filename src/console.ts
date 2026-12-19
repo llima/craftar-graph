@@ -57,9 +57,16 @@ export function maskSecrets(text: string): string {
   return maskRuns(s)
 }
 
+const CUT_HOME = /^…\/[^/\s]+\/(?=\.)/
+const HOME = /(?:\/home\/|\/Users\/|[A-Za-z]:[\\/]Users[\\/])[^\\/\s"'`:;]+/g
+// On Windows either separator ends a folder, also on a WSL or network share; elsewhere a backslash is part of a name.
+const CUT_HOME_WINDOWS = /^…[\\/][^\\/\s]+[\\/](?=\.)/
+const HOME_WINDOWS = /(?:[A-Za-z]:[\\/]Users|[\\/](?:home|Users))[\\/][^\\/\s"'`:;]+/g
+
 /** Home folders go to `~`, so no user name is on the card. */
-export function shortPath(s: string): string {
-  return s.replace(/^…\/[^/\s]+\/(?=\.)/, '~/').replace(/(?:\/home\/|\/Users\/|[A-Za-z]:[\\/]Users[\\/])[^\\/\s"'`:;]+/g, '~').replace(/\$HOME\b|\$\{HOME\}/g, '~')
+export function shortPath(s: string, platform: NodeJS.Platform = process.platform): string {
+  const [cut, home] = platform === 'win32' ? [CUT_HOME_WINDOWS, HOME_WINDOWS] : [CUT_HOME, HOME]
+  return s.replace(cut, '~/').replace(home, '~').replace(/\$HOME\b|\$\{HOME\}/g, '~')
 }
 
 const squash = (s: string): string => s.replace(/\s+/g, ' ').trim()

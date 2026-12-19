@@ -8,21 +8,20 @@
 // Direction: reads plan files and returns their parsed content. Ported from readPlans of SG src/sources.ts.
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, posix, win32 } from 'node:path'
 import { homedir } from 'node:os'
 import { parsePlan, isPlanCandidate, type PlanInfo } from './plan'
 import { maskSecrets } from './console'
 import { t } from './i18n'
+import { expandHome } from './runs'
 
 export type { PlanInfo }
 
 export type Direction = { path: string; plans: PlanInfo[]; error: string | null }
 
-/** Expands a leading ~ to the home directory. */
-export function expandHome(path: string, home: string = homedir()): string {
-  if (path.startsWith('~/')) return join(home, path.slice(2))
-  if (path === '~') return home
-  return path
+/** The last part of a path, without its folders. Only Windows has the backslash as a separator; elsewhere it is part of a name. */
+export function fileName(path: string, platform: NodeJS.Platform = process.platform): string {
+  return (platform === 'win32' ? win32 : posix).basename(path)
 }
 
 /** Mask every string field in a plan. */
@@ -37,12 +36,12 @@ function maskPlan(plan: PlanInfo): PlanInfo {
 }
 
 /** Reads the direction from a plan path: a file, or a folder of plan files. */
-export function readDirection(path: string): Direction {
+export function readDirection(path: string, platform: NodeJS.Platform = process.platform): Direction {
   if (!path) {
     return { path, plans: [], error: t('cg.direction.notSet') }
   }
 
-  const expanded = expandHome(path)
+  const expanded = expandHome(path, homedir(), platform)
   const maskedPath = maskSecrets(path)
 
   try {
@@ -61,7 +60,7 @@ export function readDirection(path: string): Direction {
     const plans: PlanInfo[] = []
     for (const f of files.slice(0, 20)) {
       const text = readFileSync(f, 'utf8').slice(0, 200_000)
-      const plan = parsePlan(f.split('/').pop() ?? f, text, statSync(f).mtimeMs)
+      const plan = parsePlan(fileName(f, platform), text, statSync(f).mtimeMs)
       if (plan && (plan.goal || plan.items.length > 0)) {
         plans.push(maskPlan(plan))
       }
