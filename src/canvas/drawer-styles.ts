@@ -13,6 +13,30 @@ const BELOW_BOX = 116
 export const DRAWER_CSS: string = `
 .chat { max-width: 100%; }
 .chat .msg { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A message of the conversation, as Markdown: its blocks, its code in the Canvas's mono font, and a wide table or code
+   block that scrolls sideways inside itself, never the drawer. */
+.chat .msg.md { white-space: normal; min-width: 0; }
+.chat .md > * { margin: 0 0 8px; }
+.chat .md > :last-child, .chat .md li > :last-child { margin-bottom: 0; }
+.chat .md h1, .chat .md h2, .chat .md h3 { font-size: 14.5px; font-weight: 650; line-height: 1.35; }
+.chat .md h4, .chat .md h5, .chat .md h6 { font-size: 13.5px; font-weight: 600; }
+.chat .md ul, .chat .md ol { padding-left: 20px; }
+.chat .md li + li { margin-top: 3px; }
+.chat .md li > ul, .chat .md li > ol { margin: 3px 0 0; }
+.chat .md li > p, .chat .md li > pre, .chat .md li > .mdt, .chat .md li > blockquote { margin: 4px 0; }
+.chat .md code { font-family: var(--sg-mono); font-size: 12.5px; padding: 1px 4px; border-radius: 4px; background: color-mix(in oklab, var(--sg-fg) 9%, transparent); }
+.chat .md pre { max-width: 100%; overflow-x: auto; padding: 8px 10px; border: 1px solid var(--sg-border); border-radius: 8px; background: var(--sg-card); }
+.chat .md pre code { display: block; width: max-content; padding: 0; background: none; font-size: 12px; line-height: 1.5; white-space: pre; overflow-wrap: normal; }
+.chat .md blockquote { padding-left: 10px; border-left: 2px solid var(--sg-border); color: var(--sg-muted-fg); }
+.chat .md hr { height: 0; border: 0; border-top: 1px solid var(--sg-border); }
+.chat .md .mdt { max-width: 100%; overflow-x: auto; border: 1px solid var(--sg-border); border-radius: 8px; background: var(--sg-card); }
+.chat .md table { min-width: 100%; border-collapse: collapse; font-size: 12.5px; overflow-wrap: normal; }
+.chat .md th, .chat .md td { padding: 5px 9px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--sg-border); }
+.chat .md th + th, .chat .md td + td { border-left: 1px solid var(--sg-border); }
+.chat .md th { font-weight: 600; white-space: nowrap; background: color-mix(in oklab, var(--sg-fg) 4%, transparent); }
+.chat .md tbody tr:last-child td { border-bottom: 0; }
+.chat .md .mdu { color: var(--sg-muted-fg); overflow-wrap: anywhere; }
+.chat .md .mdi { font-style: italic; }
 .chat .compose { padding: 12px ${SIDE}px ${BOTTOM}px; }
 .chat .crow { align-items: flex-start; box-sizing: border-box; min-height: ${BELOW_BOX - BOTTOM - 8}px; padding-right: ${KEPT_FREE - SIDE}px; }
 .chat .send:hover { background: var(--sg-fg); }

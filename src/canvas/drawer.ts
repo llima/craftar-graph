@@ -8,6 +8,7 @@
 // The chat drawer of the approved Canvas mockup (2026-12-18), spec 64 G14. Every text goes in through textContent
 // only; the header's mark is a clone of the mark the card itself shows.
 
+import { drawMarkdown } from './markdown'
 import { createDrawerController, type DrawerState } from './drawer-controller'
 import { askId, headerOf, composeOf, readAtLabel, shownActions, convKey } from '../chat'
 import { checkSendText } from '../send-text'
@@ -179,8 +180,8 @@ export function createDrawer(
     for (const item of state.items) {
       if (item.kind === 'message') {
         const msgDiv = document.createElement('div')
-        msgDiv.className = `msg ${item.role === 'user' ? 'u' : 'a'}`
-        msgDiv.textContent = item.text
+        msgDiv.className = `msg md ${item.role === 'user' ? 'u' : 'a'}`
+        drawMarkdown(msgDiv, item.text)
         conv.appendChild(msgDiv)
       } else {
         const details = document.createElement('details')
