@@ -5,7 +5,7 @@ import { removeTempDirs } from '../test-support/tmp'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 
 // Orca parses every answer with z.json() (llima/craftar-graph#6): the drawer's handlers answer plain JSON too,
-// on every path, read and send, accepted and refused.
+// on the main paths of each: read and send, accepted, refused and not confirmed.
 main.setAntigravityForTests({ open: null })
 main.setFaviconGetterForTests(async () => { throw new Error('no network in tests') })
 
@@ -25,7 +25,7 @@ afterEach(async () => { failSend = false; main.setConversationSourceForTests(nul
 
 const SETTINGS = { craftarRuns: false, refreshSeconds: 20, planPath: '', pricePerMillion: '' }
 
-test('G14: every graph.chat.read, graph.chat.send and graph.open answer is JSON Orca accepts', async () => {
+test('G14: the main answers of graph.chat.read, graph.chat.send and graph.open are JSON Orca accepts', async () => {
   const w = await mountWorker(main, { host: mockHost({ settings: SETTINGS }) })
   await w.request('graph.snapshot', { fresh: true })
   const answers: unknown[] = []

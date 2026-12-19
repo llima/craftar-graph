@@ -16,6 +16,8 @@ export type DrawerState = {
   sent: { text: string; at: number }[]
   /** The card's agent is now on another session than the one this drawer was opened on. */
   moved?: boolean
+  /** The last send was not confirmed and may have arrived: Send and Enter hold until Send again, or an emptied box. */
+  unconfirmed?: boolean
 }
 
 type Deps = {
@@ -31,6 +33,7 @@ export function createDrawerController(deps: Deps): {
   input(text: string): void
   key(e: { key: string; shiftKey: boolean; isComposing?: boolean }): boolean
   send(): void
+  sendAgain(): void
   openInOrca(): void
   state(): DrawerState
 } {
@@ -68,6 +71,8 @@ export function createDrawerController(deps: Deps): {
     const fail = (message: string): void => {
       // The reason a drawer cannot send stays: a failed read of such a card says less than it does
       if (readFrom.card && cannotSendLine(readFrom.card) !== null) return
+      // So does the line of a send that may have arrived
+      if (readFrom.unconfirmed) return
       readFrom.error = message
       readError = message
       if (state === readFrom) emit()
@@ -92,6 +97,72 @@ export function createDrawerController(deps: Deps): {
       .catch((e) => {
         if (state !== readFrom || state.card?.id !== cardId) return
         fail(e instanceof Error ? e.message : String(e))
+      })
+  }
+
+  /** An unconfirmed send holds the drawer, unless the box was emptied while it was on its way. */
+  function hold(sentFrom: DrawerState): void {
+    if (sentFrom.text.trim() !== '') sentFrom.unconfirmed = true
+  }
+
+  /** One send of the box's text, on the person's own action. */
+  function deliver(): void {
+    if (!state.open || !state.card) return
+    if (state.inFlight) return
+    if (state.moved) {
+      state.error = t('cg.chat.moved')
+      emit()
+      return
+    }
+    if (!drawerActions(state.card).send) {
+      state.error = t(state.card.handle === null ? 'cg.worker.agentNotFound' : 'cg.chat.notRecognized')
+      emit()
+      return
+    }
+
+    const reason = checkSendText(state.text)
+    if (reason !== null) {
+      state.error = t(reason)
+      emit()
+      return
+    }
+
+    const cardId = state.card.id
+    const text = state.text
+    // The answer belongs to this drawer state only: after a close or another open it changes nothing
+    const sentFrom = state
+
+    state.inFlight = true
+    emit()
+
+    const shown = state.card.handle
+    const shownSession = state.card.session
+    request('graph.chat.send', {
+      id: cardId,
+      text,
+      ...(typeof shown === 'string' ? { shown } : {}),
+      ...(shownSession !== undefined ? { shownSession } : {}),
+    })
+      .then((r) => {
+        const res = r as { ok: boolean; message?: string; unconfirmed?: boolean }
+        if (res.ok) {
+          sentFrom.unconfirmed = false
+          // The echo is masked like every session text the Canvas shows
+          sentFrom.sent.push({ text: maskSecrets(text), at: Date.now() })
+          if (sentFrom.text === text) sentFrom.text = ''
+          sentFrom.error = null
+        } else {
+          if (res.unconfirmed) hold(sentFrom)
+          sentFrom.error = res.message ?? t('cg.chat.notConfirmed')
+        }
+      })
+      .catch(() => {
+        hold(sentFrom)
+        sentFrom.error = t('cg.chat.notConfirmed')
+      })
+      .finally(() => {
+        sentFrom.inFlight = false
+        if (state === sentFrom) emit()
       })
   }
 
@@ -169,7 +240,9 @@ export function createDrawerController(deps: Deps): {
 
     input(text: string): void {
       state.text = text
-      state.error = null
+      // An emptied box gives that message up; any other edit keeps the hold and its line
+      if (text.trim() === '') state.unconfirmed = false
+      if (!state.unconfirmed) state.error = null
       emit()
     },
 
@@ -183,60 +256,13 @@ export function createDrawerController(deps: Deps): {
     },
 
     send(): void {
-      if (!state.open || !state.card) return
-      if (state.inFlight) return
-      if (state.moved) {
-        state.error = t('cg.chat.moved')
-        emit()
-        return
-      }
-      if (!drawerActions(state.card).send) {
-        state.error = t(state.card.handle === null ? 'cg.worker.agentNotFound' : 'cg.chat.notRecognized')
-        emit()
-        return
-      }
+      // The last one may have arrived: a second copy goes only by the person's click on Send again
+      if (state.unconfirmed) return
+      deliver()
+    },
 
-      const reason = checkSendText(state.text)
-      if (reason !== null) {
-        state.error = t(reason)
-        emit()
-        return
-      }
-
-      const cardId = state.card.id
-      const text = state.text
-      // The answer belongs to this drawer state only: after a close or another open it changes nothing
-      const sentFrom = state
-
-      state.inFlight = true
-      emit()
-
-      const shown = state.card.handle
-      const shownSession = state.card.session
-      request('graph.chat.send', {
-        id: cardId,
-        text,
-        ...(typeof shown === 'string' ? { shown } : {}),
-        ...(shownSession !== undefined ? { shownSession } : {}),
-      })
-        .then((r) => {
-          const res = r as { ok: boolean; message?: string }
-          if (res.ok) {
-            // The echo is masked like every session text the Canvas shows
-            sentFrom.sent.push({ text: maskSecrets(text), at: Date.now() })
-            if (sentFrom.text === text) sentFrom.text = ''
-            sentFrom.error = null
-          } else {
-            sentFrom.error = res.message ?? t('cg.chat.notConfirmed')
-          }
-        })
-        .catch(() => {
-          sentFrom.error = t('cg.chat.notConfirmed')
-        })
-        .finally(() => {
-          sentFrom.inFlight = false
-          if (state === sentFrom) emit()
-        })
+    sendAgain(): void {
+      if (state.unconfirmed) deliver()
     },
 
     openInOrca(): void {

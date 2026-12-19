@@ -116,21 +116,11 @@ export function headerOf(card: ChatCard): { name: string; engine: string; state:
   return { name: card.name, engine: card.engine, state, where }
 }
 
-/**
- * Returns placeholder, hint and openInOrca flag for the compose area based on card kind.
- */
-export function composeOf(kind: 'chat' | 'terminal'): { placeholder: string; hint: string; openInOrca: boolean } {
-  if (kind === 'terminal') {
-    return {
-      placeholder: 'Reply to this agent',
-      hint: "Goes to the agent's terminal only when you press Send. Enter sends, Shift+Enter breaks the line.",
-      openInOrca: true,
-    }
-  }
+/** The reply box's placeholder and hint: only a terminal agent's drawer has one. */
+export function composeOf(): { placeholder: string; hint: string } {
   return {
-    placeholder: 'Reply in this chat',
-    hint: 'Goes to this chat only when you press Send. Enter sends, Shift+Enter breaks the line.',
-    openInOrca: false,
+    placeholder: 'Reply to this agent',
+    hint: "Goes to the agent's terminal only when you press Send. Enter sends, Shift+Enter breaks the line.",
   }
 }
 
@@ -147,11 +137,13 @@ export function readAtLabel(at: number | null): string {
 
 /**
  * What the drawer draws: Send and Open in Orca as drawerActions offers them, neither once the drawer has moved (its
- * card is on another session now). The line that says why sits outside the reply box.
+ * card is on another session now). Send again: only after a send Orca did not confirm. The line that says why sits
+ * outside the reply box.
  */
-export function shownActions(s: { card: ChatCard; moved?: boolean }): { send: boolean; openInOrca: boolean } {
+export function shownActions(s: { card: ChatCard; moved?: boolean; unconfirmed?: boolean }): { send: boolean; sendAgain: boolean; openInOrca: boolean } {
   const can = drawerActions(s.card)
-  return { send: can.send && !s.moved, openInOrca: can.openInOrca && !s.moved }
+  const send = can.send && !s.moved
+  return { send, sendAgain: send && s.unconfirmed === true, openInOrca: can.openInOrca && !s.moved }
 }
 
 /**

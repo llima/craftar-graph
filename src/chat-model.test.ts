@@ -29,9 +29,8 @@ test('G14: the header says name, state and where', () => {
   assert.equal(headerOf({ ...card, project: null, branch: null }).where, '')
 })
 
-test('G14: a terminal agent offers Open in Orca, a chat does not', () => {
-  assert.deepEqual(composeOf('terminal'), { placeholder: 'Reply to this agent', hint: "Goes to the agent's terminal only when you press Send. Enter sends, Shift+Enter breaks the line.", openInOrca: true })
-  assert.deepEqual(composeOf('chat'), { placeholder: 'Reply in this chat', hint: 'Goes to this chat only when you press Send. Enter sends, Shift+Enter breaks the line.', openInOrca: false })
+test('G14: the reply box says where the text goes', () => {
+  assert.deepEqual(composeOf(), { placeholder: 'Reply to this agent', hint: "Goes to the agent's terminal only when you press Send. Enter sends, Shift+Enter breaks the line." })
 })
 
 test('G14: the read time is the batch time', () => {

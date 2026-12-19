@@ -105,6 +105,13 @@ export function createDrawer(
 
   const errDiv = document.createElement('div')
   errDiv.className = 'err'
+  const errText = document.createElement('span')
+  // Apart from Send, so that a second press there never sends a second copy
+  const againBtn = document.createElement('button')
+  againBtn.className = 'tbtn again'
+  againBtn.textContent = 'Send again'
+  errDiv.appendChild(errText)
+  errDiv.appendChild(againBtn)
 
   compose.appendChild(textarea)
   compose.appendChild(crow)
@@ -145,6 +152,10 @@ export function createDrawer(
 
   sendBtn.addEventListener('click', () => {
     controller.send()
+  })
+
+  againBtn.addEventListener('click', () => {
+    controller.sendAgain()
   })
 
   // What the conversation box last showed
@@ -220,10 +231,11 @@ export function createDrawer(
       wtl.textContent = h.where
 
       // Open in Orca visibility
-      const info = composeOf(state.card.kind)
-      const can = shownActions({ card: state.card, moved: state.moved })
+      const info = composeOf()
+      const can = shownActions({ card: state.card, moved: state.moved, unconfirmed: state.unconfirmed })
       openInOrcaBtn.style.display = can.openInOrca ? '' : 'none'
       compose.style.display = can.send ? '' : 'none'
+      againBtn.style.display = can.sendAgain ? '' : 'none'
       textarea.placeholder = info.placeholder
       hint.textContent = info.hint
     }
@@ -257,10 +269,11 @@ export function createDrawer(
 
     // Send button disabled state
     const reason = checkSendText(state.text)
-    sendBtn.disabled = reason !== null || state.inFlight || state.moved === true
+    sendBtn.disabled = reason !== null || state.inFlight || state.moved === true || state.unconfirmed === true
+    againBtn.disabled = reason !== null || state.inFlight
 
     // Error
-    errDiv.textContent = state.error ?? ''
+    errText.textContent = state.error ?? ''
     errDiv.style.display = state.error ? '' : 'none'
   }
 

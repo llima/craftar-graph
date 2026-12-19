@@ -444,6 +444,10 @@ export default function activate(orca: OrcaWorkerApi): void {
     })
   )
 
+  // A handler whose every answer goes through orcaJson, as the panel's and the Canvas's own do
+  const handleJson = (name: string, answer: (input: unknown) => Promise<unknown>) =>
+    orca.panels.handle(name, async (input) => orcaJson(await answer(input), orca.log, name))
+
   disposables.push(
     orca.panels.handle('graph.canvas', async (input) => {
       const inp = (input ?? {}) as { fresh?: boolean }
@@ -528,7 +532,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   )
 
   disposables.push(
-    orca.panels.handle('graph.open', async (input) => {
+    handleJson('graph.open', async (input) => {
       const inp = input as { id: string } | undefined
       // Find the agent in current tree; never refresh, never re-read tree
       if (!tree) {
@@ -563,7 +567,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   )
 
   disposables.push(
-    orca.panels.handle('graph.chat.read', async (input) => {
+    handleJson('graph.chat.read', async (input) => {
       // Validate tree is loaded
       if (!tree) {
         return { ok: false, message: t('cg.worker.noTree') }
@@ -581,13 +585,16 @@ export default function activate(orca: OrcaWorkerApi): void {
 
       // Find agent in current tree only
       const agent = tree.agents[id]
-      if (!agent || !agent.orcaSessionId) {
+      if (!agent) {
         return { ok: false, message: t('cg.worker.agentNotFound') }
       }
 
       // A drawer opened on another session than the card's now gets nothing of the new one
-      if (inp.session !== undefined && inp.session !== agent.orcaSessionId) {
+      if (inp.session !== undefined && inp.session !== (agent.orcaSessionId ?? null)) {
         return { ok: false, message: t('cg.chat.moved') }
+      }
+      if (!agent.orcaSessionId) {
+        return { ok: false, message: t('cg.chat.noConversation') }
       }
 
       // What the Canvas console already read, in memory (a test may put its own source in its place)
@@ -618,7 +625,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   const sendingTo = new Set<string>()
 
   disposables.push(
-    orca.panels.handle('graph.chat.send', async (input) => {
+    handleJson('graph.chat.send', async (input) => {
       // Validate tree is loaded
       if (!tree) {
         return { ok: false, message: t('cg.worker.noTree') }
@@ -708,7 +715,8 @@ export default function activate(orca: OrcaWorkerApi): void {
           await sendToTerminal(run, handle, text as string)
           return { ok: true }
         } catch {
-          return { ok: false, message: t('cg.chat.notConfirmed') }
+          // It may have arrived: the drawer holds its Send on this mark
+          return { ok: false, unconfirmed: true, message: t('cg.chat.notConfirmed') }
         }
       } finally {
         sendingTo.delete(id)
