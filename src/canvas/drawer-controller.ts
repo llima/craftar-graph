@@ -4,6 +4,8 @@ import { drawerActions, groupConversation, type ChatCard, type ChatItem, type Co
 import { checkSendText } from '../send-text'
 import { t } from '../i18n'
 import { maskSecrets } from '../console'
+import { answered, answerText, type Answer, type Asked } from '../question'
+import type { ShownQuestion } from './question-form'
 
 export type DrawerState = {
   open: boolean
@@ -18,6 +20,12 @@ export type DrawerState = {
   moved?: boolean
   /** The last send was not confirmed and may have arrived: Send and Enter hold until Send again, or an emptied box. */
   unconfirmed?: boolean
+  /** The form of the open question, with what the person chose so far. */
+  question?: ShownQuestion | null
+  /** The open question has no form here: only its text is shown. */
+  noForm?: boolean
+  /** This drawer closed the question its card may still name until the next read. */
+  closedHere?: boolean
 }
 
 type Deps = {
@@ -35,6 +43,9 @@ export function createDrawerController(deps: Deps): {
   send(): void
   sendAgain(): void
   openInOrca(): void
+  pick(question: number, option: number): void
+  write(question: number, text: string): void
+  sendAnswer(): void
   state(): DrawerState
 } {
   const { request, render } = deps
@@ -98,6 +109,63 @@ export function createDrawerController(deps: Deps): {
         if (state !== readFrom || state.card?.id !== cardId) return
         fail(e instanceof Error ? e.message : String(e))
       })
+  }
+
+  // The question this drawer answered or closed: a snapshot read before that still names it
+  let doneKey: string | null = null
+
+  /** The form goes; what the person had answered moves to the reply box, as the message it would have been. */
+  function dropQuestion(s: DrawerState, keep: boolean): void {
+    const q = s.question
+    s.question = null
+    if (!q || !keep || !q.answers.some(answered)) return
+    const text = answerText(q.questions, q.answers)
+    s.text = s.text.trim() === '' ? text : `${text}\n\n${s.text}`
+  }
+
+  /** Follows the card's open question: its form is read while it is open, and goes when it is not. */
+  function followQuestion(): void {
+    const card = state.card
+    if (!card || state.inFlight) return
+    if (!card.asks || state.moved) {
+      if (state.question?.answers.some(answered) && !state.moved) state.error = t('cg.ask.dropped')
+      dropQuestion(state, true)
+      state.closedHere = false
+      state.noForm = false
+      return
+    }
+    if (card.engine !== 'claude' || !drawerActions(card).send) {
+      state.noForm = true
+      return
+    }
+    const readFrom = state
+    request('graph.question.read', { id: card.id, shown: card.handle, shownSession: card.session ?? null })
+      .then((r) => {
+        const form = (r as { form?: { key: string; questions: Asked[] } | null } | null)?.form
+        if (state !== readFrom || state.inFlight || state.moved || !state.card?.asks) return
+        // A screen caught half drawn takes no form down: the answer is checked against the terminal again before it goes
+        if (!form && !state.question && !state.noForm) {
+          state.noForm = true
+          emit()
+        }
+        if (!form || form.key === doneKey || form.key === state.question?.key) return
+        if (state.question?.answers.some(answered)) state.error = t('cg.ask.dropped')
+        dropQuestion(state, true)
+        state.closedHere = false
+        state.noForm = false
+        state.question = { key: form.key, questions: form.questions, answers: form.questions.map(() => ({ picks: [], text: '' })) }
+        emit()
+      })
+      .catch(() => { /* the drawer keeps showing the question's text */ })
+  }
+
+  /** A change to one answer; it sends nothing. */
+  function change(i: number, f: (a: Answer, q: Asked) => Answer): void {
+    const q = state.question
+    if (!q?.answers[i] || state.inFlight) return
+    state.question = { ...q, answers: q.answers.map((a, k) => (k === i ? f(a, q.questions[i]) : a)) }
+    if (!state.unconfirmed) state.error = null
+    emit()
   }
 
   /** An unconfirmed send holds the drawer, unless the box was emptied while it was on its way. */
@@ -188,6 +256,8 @@ export function createDrawerController(deps: Deps): {
         sent: [],
       }
       readError = null
+      doneKey = null
+      followQuestion()
       emit()
       doRead(card.id)
     },
@@ -229,6 +299,7 @@ export function createDrawerController(deps: Deps): {
         if (line !== null && (before === null || before === readError)) state.error = line
         if (line === null && (before === t('cg.chat.noSession') || before === t('cg.chat.noAgent'))) state.error = null
       }
+      followQuestion()
       emit()
     },
 
@@ -281,6 +352,57 @@ export function createDrawerController(deps: Deps): {
       request('graph.open', { id: state.card.id }).catch(() => {
         // Open in Orca is a focus change only; a failure leaves the drawer as it is
       })
+    },
+
+    pick(i: number, option: number): void {
+      change(i, (a, q) => {
+        const on = a.picks.includes(option)
+        return { ...a, picks: q.multi ? (on ? a.picks.filter((p) => p !== option) : [...a.picks, option]) : [option] }
+      })
+    },
+
+    write(i: number, text: string): void {
+      change(i, (a) => ({ ...a, text }))
+    },
+
+    /** The one action of the form that reaches the terminal, on the person's click. */
+    sendAnswer(): void {
+      const q = state.question
+      const card = state.card
+      if (!q || !card || state.inFlight || state.moved || !q.answers.every(answered)) return
+      const from = state
+      from.inFlight = true
+      emit()
+      const closed = (): void => {
+        from.closedHere = true
+        if (state === from) doneKey = q.key
+        dropQuestion(from, true)
+      }
+      request('graph.question.answer', { id: card.id, shown: card.handle, shownSession: card.session ?? null, key: q.key, answers: q.answers })
+        .then((r) => {
+          const res = r as { ok: boolean; message?: string; closed?: boolean; unconfirmed?: boolean }
+          if (res.ok) {
+            if (state === from) doneKey = q.key
+            from.closedHere = true
+            from.sent.push({ text: maskSecrets(answerText(q.questions, q.answers)), at: Date.now() })
+            dropQuestion(from, false)
+            if (!from.unconfirmed) from.error = null
+            return
+          }
+          if (res.closed) closed()
+          if (res.unconfirmed) from.unconfirmed = true
+          from.error = res.message ?? t('cg.chat.notConfirmed')
+        })
+        .catch(() => {
+          // Nothing says how far it came
+          closed()
+          from.unconfirmed = true
+          from.error = t('cg.ask.notConfirmed')
+        })
+        .finally(() => {
+          from.inFlight = false
+          if (state === from) emit()
+        })
     },
 
     state(): DrawerState {

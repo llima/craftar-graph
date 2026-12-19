@@ -1,5 +1,5 @@
 // What the drawer adds to the mockup's styles (styles.ts holds the mockup's .chat rules, unchanged): a message keeps
-// its line breaks, the error and read time lines, the strip Orca's floating button covers, and no slide for a person who asks for reduced motion.
+// its line breaks, the question form, the error and read time lines, the strip Orca's floating button covers, and no slide for a person who asks for reduced motion.
 
 // Orca draws its floating workspace button over the page, 36 px wide and high, by default 24 px from the window's right
 // edge and 72 px from its bottom; how high that is in the drawer depends on Orca's own bars. So the row below the reply
@@ -11,11 +11,29 @@ const BOTTOM = 14
 const BELOW_BOX = 116
 
 export const DRAWER_CSS: string = `
+.chat { max-width: 100%; }
 .chat .msg { white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat .compose { padding: 12px ${SIDE}px ${BOTTOM}px; }
 .chat .crow { align-items: flex-start; box-sizing: border-box; min-height: ${BELOW_BOX - BOTTOM - 8}px; padding-right: ${KEPT_FREE - SIDE}px; }
 .chat .send:hover { background: var(--sg-fg); }
 .chat .err { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 ${KEPT_FREE}px 12px 16px; color: var(--sg-attn); font-size: 12px; }
+/* The question form: never the whole drawer, its own scroll, the button always in sight. */
+.chat .ask { flex: 0 1 auto; min-height: 0; max-height: 60%; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--sg-attn); padding: 12px ${KEPT_FREE}px 14px 14px; }
+.chat .ask .crow { flex: none; }
+.chat .ask .askb { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.chat .sendq, .chat .sendq:hover { background: var(--sg-fg); color: var(--sg-bg); border-color: var(--sg-fg); font-weight: 600; }
+.chat .sendq:disabled { opacity: .45; cursor: default; }
+.chat .askq { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.chat .askq legend { padding: 0 0 6px; font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.chat .asko { display: flex; gap: 9px; align-items: flex-start; padding: 7px 10px; border: 1px solid var(--sg-border); border-radius: 9px; background: var(--sg-card); font-size: 13px; cursor: pointer; }
+.chat .asko:hover { background: var(--sg-accent); }
+.chat .asko:has(input:checked), .chat .asko:focus-within { border-color: var(--sg-ring); }
+.chat .asko input { margin: 2px 0 0; flex: none; accent-color: var(--sg-ring); }
+.chat .asko span { min-width: 0; overflow-wrap: anywhere; }
+.chat .asko b { display: block; font-weight: 600; }
+.chat .ask small { display: block; font-size: 12px; color: var(--sg-muted-fg); }
+.chat .ask textarea { min-height: 40px; }
+.chat .ask .askt { font-size: 13.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat .err .again { flex: none; }
 .chat .readat { padding: 0 16px 6px; font-size: 11px; color: var(--sg-muted-fg); }
 @media (prefers-reduced-motion: reduce) { .chat { transition: none; } .chat details.tools summary::before { transition: none; } }
