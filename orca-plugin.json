@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "craftar-graph",
   "name": "Craftar Graph",
-  "version": "0.7.0",
-  "description": "A tree view of Orca workspaces, agents and orchestration workers with token counts and cost, and a Canvas of them from the + menu.",
+  "version": "0.7.1",
+  "description": "See your Orca agents as one live graph: who started whom, who is working and who waits for you. Reply to a terminal agent from its card, and follow tokens and cost.",
   "author": {
     "name": "Luiz Lima"
   },
@@ -16,6 +16,31 @@
   "execution": "trusted-worker",
   "pluginApi": 1,
   "main": "src/worker.ts",
+  "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "Craftar Graph beside its Canvas on made-up acme data: a coordinator that needs you above two agents, their workers and two subagents"
+  },
+  "screenshots": [
+    {
+      "path": "assets/screenshots/1-canvas.png",
+      "alt": "The Canvas on made-up acme data: a coordinator above two agents, with a Codex and a Kiro worker below one and two subagents on violet lines below the other",
+      "caption": "See who started whom, and who waits for you",
+      "theme": "dark"
+    },
+    {
+      "path": "assets/screenshots/2-reply.png",
+      "alt": "The drawer of a terminal agent that waits for an answer: its conversation, and a box to reply to it",
+      "caption": "Read a terminal agent's conversation and reply to it",
+      "theme": "dark"
+    },
+    {
+      "path": "assets/screenshots/3-feed.png",
+      "alt": "The Feed on made-up acme data: two agents waiting for an answer, a digest of the day and what finished today",
+      "caption": "What waits for you, and what finished today",
+      "theme": "dark"
+    }
+  ],
   "contributes": {
     "panels": [
       {
