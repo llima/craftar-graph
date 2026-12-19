@@ -85,7 +85,6 @@ function orcaChips(s: CanvasSnapshot): Chip[] {
   if (o.prs !== null) chip('PRs created', o.prs.toLocaleString('en-US'), `${many(o.prs, 'PR')} created`, stats)
   if (o.tokens !== null) chip('total tokens', short(o.tokens), `total ${many(o.tokens, 'token')}`, `${usage}, cache included`)
   if (o.activeDays !== null) chip('active days', String(o.activeDays), `active ${many(o.activeDays, 'day')}`, usage)
-  if (o.cacheShare !== null) chip('cache share', `${Math.round(o.cacheShare * 100)}%`, 'cache share', `Input that came from or went to the cache: ${usage}`)
   return out
 }
 

@@ -44,7 +44,6 @@ test('every number, in the order limits, agents, what is active, tokens, Orca\'s
     'orca: 6 PRs created',
     'orca: 7.8M total tokens',
     'orca: 9 active days',
-    'orca: 46% cache share',
   ])
 })
 
@@ -52,7 +51,7 @@ test('a number with no data has no chip and is never a 0', () => {
   const none = { accounts: { list: [], forecast: null, error: null }, cost: cost([]), today: null, at: null, orca: null }
   assert.deepEqual(seen(snap(none)), [])
   assert.deepEqual(seen(snap({ ...none, orca: undefined })), [])
-  assert.deepEqual(seen(snap({ ...none, orca: { ...ORCA, started: null, workedMs: null, since: null, tokens: null, activeDays: null, cacheShare: null, engines: [] } })), ['orca: 6 PRs created'])
+  assert.deepEqual(seen(snap({ ...none, orca: { ...ORCA, started: null, workedMs: null, since: null, tokens: null, activeDays: null, engines: [] } })), ['orca: 6 PRs created'])
 })
 
 test('one account with one window: its reset only, and the window itself stays in the bar above', () => {
