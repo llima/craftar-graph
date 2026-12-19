@@ -11,7 +11,7 @@ function node(over: Partial<CanvasNode> = {}): CanvasNode {
   return {
     card: { id: 'a1', name: EVIL, engine: 'claude', state: 'working', project: EVIL, branch: EVIL, kind: 'terminal' },
     size: 'agent', look: 'working', what: EVIL, log: [{ k: 'say', t: EVIL }, { k: 'tool', t: 'Bash', d: EVIL, n: 2 }],
-    subagents: [{ id: 's1', agentType: EVIL, description: EVIL, state: 'working', startedAt: 1 }], workerOf: EVIL,
+    workerOf: EVIL,
     since: null, x: 0, y: 0, w: 320, h: 210, ...over,
   }
 }
@@ -34,11 +34,11 @@ test('every value goes into the page as text, never as markup', () => {
 })
 
 test('a card shows its name, its console lines and, for a worker, whose worker it is', () => {
-  const html = cardHtml(node({ card: { id: 'a1', name: 'AGENT 1', engine: 'claude', state: 'working', project: 'acme-shop', branch: 'feat/a', kind: 'terminal' }, log: [{ k: 'say', t: 'acme ok' }], what: null, subagents: [], workerOf: null }))
+  const html = cardHtml(node({ card: { id: 'a1', name: 'AGENT 1', engine: 'claude', state: 'working', project: 'acme-shop', branch: 'feat/a', kind: 'terminal' }, log: [{ k: 'say', t: 'acme ok' }], what: null, workerOf: null }))
   assert.match(html, /AGENT 1/)
   assert.match(html, /acme ok/)
   assert.match(html, /data-id="a1"/)
-  const w = cardHtml(node({ size: 'worker', workerOf: 'AGENT 1', log: [], what: null, subagents: [] }))
+  const w = cardHtml(node({ size: 'worker', workerOf: 'AGENT 1', log: [], what: null }))
   assert.match(w, /AGENT 1/)
 })
 

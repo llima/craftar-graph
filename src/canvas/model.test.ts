@@ -33,7 +33,7 @@ function acmeTree(): Tree {
 
 test('S2: a card carries id, name, engine, state, project, branch and kind', () => {
   const t = acmeTree()
-  assert.deepEqual(cardOf(t, t.agents.a1), { id: 'a1', name: 'acme a1', engine: 'claude', state: 'working', project: 'acme-shop', branch: 'wt-a', kind: 'terminal' })
+  assert.deepEqual(cardOf(t, t.agents.a1), { id: 'a1', name: 'acme a1', engine: 'claude', state: 'working', project: 'acme-shop', branch: 'wt-a', kind: 'terminal', look: 'working' })
   assert.equal(cardOf(t, t.agents.w1).kind, 'chat')
   assert.equal(cardOf(t, t.agents.w1).engine, 'codex')
 })

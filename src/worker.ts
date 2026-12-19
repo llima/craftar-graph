@@ -479,8 +479,8 @@ export default function activate(orca: OrcaWorkerApi): void {
         }
         // Start favicon downloads for each repo whose repoIcon.source is 'favicon' (do not await)
         const getter = faviconGetterOverride ?? httpsGet
-        // Only for a project with a live agent: one with none keeps its colour and letter, and no service hears of it
-        const drawn = new Set((tree ? liveTree(tree).projects : []).map((p) => p.name))
+        // For every project the Canvas frames, also with no live agent (the user, 2026-12-19); one that only holds a bot has no frame
+        const drawn = new Set((tree?.projects ?? []).filter((p) => p.worktrees.some((wt) => !wt.bot)).map((p) => p.name))
         for (const row of lastRepoRows) {
           if (!drawn.has(maskSecrets(row.displayName))) continue // spec 64 §5.2: only a matched frame's icon
           if (row.repoIcon && row.repoIcon.source === 'favicon') {
@@ -796,13 +796,22 @@ export default function activate(orca: OrcaWorkerApi): void {
   )
 
   // Event handlers
+  const EVENT_QUIET_MS = 500
+  const EVENT_MAX_MS = 2_000
+  let eventSince: number | null = null
   function onEvent(): void {
     if (disposed) return
+    // Read once events pause for EVENT_QUIET_MS. Busy agents never pause: while someone looks, the read waits no longer
+    // than EVENT_MAX_MS after the first one.
+    const now = Date.now()
+    eventSince ??= now
+    const wait = isWatching() ? Math.max(0, Math.min(EVENT_QUIET_MS, eventSince + EVENT_MAX_MS - now)) : EVENT_QUIET_MS
     if (eventTimer) clearTimeout(eventTimer)
     eventTimer = setTimeout(() => {
       eventTimer = null
+      eventSince = null
       void refresh()
-    }, 500)
+    }, wait)
     ;(eventTimer as { unref?: () => void }).unref?.()
   }
 

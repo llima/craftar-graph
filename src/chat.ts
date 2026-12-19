@@ -17,6 +17,8 @@ export type ChatCard = {
   project: string | null
   branch: string | null
   kind: 'chat' | 'terminal'
+  /** How the card looks on the Canvas, finer than its state: a coordinator that waits for its workers. */
+  look?: 'working' | 'needs' | 'waits' | 'done'
   /** The card of a bot on the Canvas: the drawer sends as for any card, with no Open in Orca. */
   bot?: boolean
   /** The address the card's agent is reached at (term_ or orca_session_id:); null when Orca gives none. */
@@ -94,7 +96,7 @@ export function headerOf(card: ChatCard): { name: string; engine: string; state:
   let state: string
   switch (card.state) {
     case 'working':
-      state = 'Working'
+      state = card.look === 'waits' ? 'Waits for workers' : 'Working'
       break
     case 'waiting':
       state = 'Waiting for you'

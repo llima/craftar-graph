@@ -10,7 +10,8 @@
 import type { OrcaFrameApi } from 'orca/frame'
 import type { CanvasSnapshot } from '../canvas-types'
 import { layoutCanvas, headerOf, cardOf, type Edge } from './model'
-import { esc, regionHtml, cardHtml, kpisHtml, mstripHtml } from './render'
+import { esc, regionHtml, cardHtml, subCardHtml, kpisHtml, mstripHtml } from './render'
+import { keepPhase } from './marks'
 import { canvasErrorText } from './app-text'
 import { createDrawer, type Drawer } from './drawer'
 import { createDock, type Dock } from './dock'
@@ -101,6 +102,7 @@ export function startApp(orca: OrcaFrameApi): void {
 
   function apply(): void {
     world.style.transform = `translate(${tx}px, ${ty}px) scale(${z})`
+    world.classList.toggle('far', z < 0.45)
     pctEl.textContent = Math.round(z * 100) + '%'
   }
 
@@ -177,6 +179,14 @@ export function startApp(orca: OrcaFrameApi): void {
       }
     }
 
+    // Then the subagents' cards, each below the agent that started it
+    for (const sub of layout.subs) {
+      const wrapper = document.createElement('div')
+      wrapper.innerHTML = subCardHtml(sub)
+      const el = wrapper.firstElementChild as HTMLElement
+      if (el) world.appendChild(el)
+    }
+
     // Render edges with hit paths
     edges.setAttribute('width', String(worldW))
     edges.setAttribute('height', String(worldH))
@@ -190,10 +200,10 @@ export function startApp(orca: OrcaFrameApi): void {
       const y2 = b.y
       const ym = (y1 + y2) / 2
       const cls = e.kind === 'run' ? 'run' : ''
-      const pathD = `M${x1},${y1} C${x1},${ym + 10} ${x2},${ym - 10} ${x2},${y2}`
+      const pathD = e.path ?? `M${x1},${y1} C${x1},${ym + 10} ${x2},${ym - 10} ${x2},${y2}`
       const title = e.kind === 'run' ? 'craftar run: coordinator to its agent' : 'recorded link (Orca): agent to its worker'
       return `<path class="${cls} hit" d="${pathD}" stroke-width="12" stroke="transparent"><title>${esc(title)}</title></path><path class="${cls}" d="${pathD}"></path><circle class="${cls}" cx="${x2}" cy="${y2}" r="3.5"></circle>`
-    }).join('')
+    }).join('') + layout.subs.map((s) => `<path class="hit" d="${s.link}" stroke-width="12" stroke="transparent"><title>recorded link (Orca): agent to its subagent</title></path><path d="${s.link}"></path><circle cx="${s.x}" cy="${s.y + s.h / 2}" r="3"></circle>`).join('')
 
     // Header: use headerOf to get header numbers directly from snapshot
     const h = headerOf(s)
@@ -235,6 +245,7 @@ export function startApp(orca: OrcaFrameApi): void {
       const sel = world.querySelector(`[data-id="${CSS.escape(selectedId)}"]`)
       if (sel) sel.classList.add('sel')
     }
+    keepPhase()
   }
 
   // A failed read is said in one line at the top of the stage; the last good drawing stays.
@@ -247,13 +258,19 @@ export function startApp(orca: OrcaFrameApi): void {
     errLine.style.display = message ? '' : 'none'
   }
 
+  let reading = 0
+  let changed = false // the worker read Orca again while an answer was on its way
   async function refresh(fresh: boolean): Promise<void> {
+    reading++
     try {
       const s = await orca.plugin.request('graph.canvas', { fresh }) as CanvasSnapshot
       sayError(canvasErrorText(s.error))
       renderSnapshot(s)
     } catch (e) {
       sayError(canvasErrorText(e))
+    } finally {
+      reading--
+      if (reading === 0 && changed) drawChange()
     }
   }
 
@@ -264,6 +281,17 @@ export function startApp(orca: OrcaFrameApi): void {
   window.setInterval(() => {
     if (view === 'canvas' || view === 'tasks' || view === 'feed') void refresh(false)
   }, 5000)
+
+  // The worker says when it has read Orca again: draw that at once. Only over a good tree, whose answer makes the worker
+  // read nothing, so that the two never set each other off.
+  function drawChange(): void {
+    changed = reading > 0
+    if (!changed && snapshot?.at && !snapshot.error) void refresh(false)
+  }
+  orca.plugin.on?.('graph.changed', drawChange)
+
+  // A mark drawn between two reads (the dock, the legend) turns in step with the others
+  root.addEventListener('animationstart', keepPhase)
 
   // Event handlers
   ;($('fit') as HTMLButtonElement).onclick = fit
@@ -341,11 +369,13 @@ export function startApp(orca: OrcaFrameApi): void {
 
     // Click on a card (not a drag)
     if (!drag.moved && drag.node) {
-      const id = drag.node.dataset.id
-      if (id && snapshot) {
+      // A subagent has no conversation of its own: its card stands for the agent that started it
+      const id = drag.node.dataset.id ?? drag.node.dataset.parent
+      const card = id ? world.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`) : null
+      if (id && card && snapshot) {
         // Deselect previous
         world.querySelectorAll('.node.sel').forEach((n) => n.classList.remove('sel'))
-        drag.node.classList.add('sel')
+        card.classList.add('sel')
         selectedId = id
 
         // Open the drawer for an agent's card; a listed bot with no session (a bot: id) has none to talk to
@@ -353,7 +383,7 @@ export function startApp(orca: OrcaFrameApi): void {
           const agent = snapshot.tree.agents[id]
           if (agent) {
             // A bot's card (its worktree's first agent) opens the same drawer, with no Open in Orca
-            drawer.open({ ...cardOf(snapshot.tree, agent), handle: agent.handle ?? null, session: agent.orcaSessionId ?? null, ...(drag.node.classList.contains('z-bot') ? { bot: true } : {}) }, drag.node.querySelector('.sicon'))
+            drawer.open({ ...cardOf(snapshot.tree, agent), handle: agent.handle ?? null, session: agent.orcaSessionId ?? null, ...(card.classList.contains('z-bot') ? { bot: true } : {}) }, card.querySelector('.sicon'))
           }
         }
       }

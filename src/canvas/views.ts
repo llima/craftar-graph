@@ -5,6 +5,7 @@ import type { Digest, TodayEntry } from '../today'
 import { lookOf, type Look } from './model'
 import { icon } from './icons'
 import { esc, shortAge, short, LABEL } from './render'
+import { mark } from './marks'
 import { maskSecrets } from '../console'
 import { stuckText } from '../stuck'
 
@@ -107,7 +108,7 @@ export function tasksHtml(rows: TaskRow[], now: number): string {
     const barHtml = hasProgress
       ? `<span class="bar2"><i style="width:${r.progress}%"></i></span><span class="muted">${r.progress}%</span>`
       : `<span class="bar2"></span>`
-    return `<tr class="${cls}"><td>${esc(r.task)}</td><td class="ag">${icon(r.engine)}${esc(r.agent)}</td><td><span class="st"><i class="mark"></i>${esc(r.label)}</span></td><td>${barHtml}</td><td class="muted">${esc(r.branch)}</td><td class="muted">${esc(shortAge(r.since, now))}</td></tr>`
+    return `<tr class="${cls}"><td>${esc(r.task)}</td><td class="ag">${icon(r.engine)}${esc(r.agent)}</td><td><span class="st">${mark(r.look)}${esc(r.label)}</span></td><td>${barHtml}</td><td class="muted">${esc(r.branch)}</td><td class="muted">${esc(shortAge(r.since, now))}</td></tr>`
   }).join('')
   return `<table class="tasks">${thead}<tbody>${tbody}</tbody></table>`
 }
@@ -122,6 +123,7 @@ export type FeedCard = {
   engine: string
   at: number | null
   why: string | null
+  look: Look
 }
 
 /**
@@ -155,7 +157,7 @@ export function feedCards(tree: Tree): FeedCard[] {
       }
       if (branch) break
     }
-    cards.push({ id: agent.id, type: 'waits for an answer', title, project, branch, agent: agent.title, engine: agent.agentType.toLowerCase(), at: agent.stateSince ?? null, why: null })
+    cards.push({ id: agent.id, type: 'waits for an answer', title, project, branch, agent: agent.title, engine: agent.agentType.toLowerCase(), at: agent.stateSince ?? null, why: null, look: 'needs' })
   }
 
   // Stuck agents: stuck is set
@@ -184,7 +186,7 @@ export function feedCards(tree: Tree): FeedCard[] {
       }
       if (branch) break
     }
-    cards.push({ id: agent.id, type: 'needs a look', title, project, branch, agent: agent.title, engine: agent.agentType.toLowerCase(), at: agent.stateSince ?? null, why: stuckText(agent.stuck) })
+    cards.push({ id: agent.id, type: 'needs a look', title, project, branch, agent: agent.title, engine: agent.agentType.toLowerCase(), at: agent.stateSince ?? null, why: stuckText(agent.stuck), look: lookOf(agent) })
   }
 
   return cards
@@ -213,7 +215,7 @@ export function feedHtml(cards: FeedCard[], digest: Digest | null, entries: Toda
     const fromChip = `<span class="c-from">${icon(card.engine)}<b>${esc(card.agent)}</b><span>this computer</span></span>`
     const whyHtml = card.why ? `<p class="c-note">${esc(card.why)}</p>` : ''
     parts.push(`<article class="card needs">
-<header class="c-top"><span class="c-type ${typeClass}">${esc(card.type)}</span><span class="c-where" title="${esc(card.project)} \u00b7 ${esc(card.branch)}">${esc(card.project)} \u00b7 ${esc(card.branch)}</span>${fromChip}${card.at === null ? '' : `<time class="c-at">${formatTime(card.at)}</time>`}</header>
+<header class="c-top"><span class="c-type ${typeClass}">${mark(card.look)}${esc(card.type)}</span><span class="c-where" title="${esc(card.project)} \u00b7 ${esc(card.branch)}">${esc(card.project)} \u00b7 ${esc(card.branch)}</span>${fromChip}${card.at === null ? '' : `<time class="c-at">${formatTime(card.at)}</time>`}</header>
 <h3 class="c-title">${esc(card.title)}</h3>${whyHtml}
 </article>`)
   }

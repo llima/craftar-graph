@@ -24,6 +24,7 @@ class El {
   addEventListener(name: string, f: (e: unknown) => void): void { this.on[name] = f }
   setAttribute(): void {}
   querySelectorAll(): El[] { return [] }
+  get content(): El { return new El() }
   cloneNode(): El { const c = new El(); c.className = this.className; return c }
   find(name: string): El | null {
     if (this.className.split(' ').includes(name)) return this

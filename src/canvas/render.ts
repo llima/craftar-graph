@@ -9,8 +9,9 @@
 
 import type { LogLine } from '../canvas-console'
 import { isShellTool } from '../canvas-console'
-import type { CanvasNode, Region, Look, HeaderNumbers } from './model'
-import { icon, engineName, BELL, BRANCH_SVG, LUCIDE, SG, METRIC } from './icons'
+import type { CanvasNode, Region, Look, HeaderNumbers, SubCard } from './model'
+import { icon, engineName, BELL, BRANCH_SVG, LUCIDE, METRIC } from './icons'
+import { mark } from './marks'
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 
@@ -82,14 +83,6 @@ export function cardHtml(node: CanvasNode): string {
     ? `<div class="wof"><span>\u21b3 worker of ${esc(node.workerOf)}</span><span class="weng">${esc(engineName(c.engine))}</span></div>`
     : ''
 
-  const subsHtml = node.subagents.length > 0
-    ? `<div class="subs" title="Subagents this agent started (Task, Explore)">${node.subagents.map((sub) => {
-        const subState = sub.state === 'done' ? 's-done' : 's-working'
-        const subLabel = sub.state === 'done' ? 'done' : 'working'
-        return `<div class="sub ${subState}"><span class="mark"></span><b>${esc(sub.agentType)}</b><span class="sw">${esc(sub.description ?? '')}</span><i>${subLabel}</i></div>`
-      }).join('')}</div>`
-    : ''
-
   // Newest first: the styles draw the lines from the bottom up, and one that does not fit whole is not shown.
   const logHtml = node.log.map(lineHtml).reverse().join('')
 
@@ -118,20 +111,27 @@ export function cardHtml(node: CanvasNode): string {
   }
 
   return `<div class="node ${stateClass}${needsClass}${workerClass}${sizeClass}" data-id="${esc(c.id)}" style="left:${node.x}px;top:${node.y}px">
-${wof}<div class="ntop">${iconHtml}<div class="ntitle" title="${esc(c.name)}">${esc(c.name)}</div></div>
-<div class="nsub"><span class="mark"></span><span class="state">${esc(stateLabel)}</span>${node.what ? `<span class="what" title="${esc(node.what)}">${esc(node.what)}</span>` : ''}</div>
-${subsHtml}<div class="nlog"><div class="nlines">${logHtml}</div></div>
+${wof}<div class="ntop">${mark(node.paused ? 'idle' : look)}${iconHtml}<div class="ntitle" title="${esc(c.name)}">${esc(c.name)}</div></div>
+<div class="nsub"><span class="state">${esc(stateLabel)}</span>${node.what ? `<span class="what" title="${esc(node.what)}">${esc(node.what)}</span>` : ''}</div>
+<div class="nlog"><div class="nlines">${logHtml}</div></div>
 ${footHtml}
 </div>`
 }
 
-// Aliases for state names (keep them if the imported SG table lacks them)
-const SGAliases: Record<string, string> = { ...SG }
-if (!SGAliases.watching) SGAliases.watching = SG.working
-if (!SGAliases.online) SGAliases.online = SG.waits
+/** A subagent's card: what it is, what it does, its state and its time. A click opens the drawer of the agent it belongs to. */
+export function subCardHtml(s: SubCard, now = Date.now()): string {
+  const state = s.look === 'idle' ? 'waiting' : LABEL[s.look]
+  const age = shortAge(s.since, now)
+  const title = [s.type, s.task, state].filter(Boolean).join(' \u00b7 ')
+  return `<div class="node worker z-sub s-${s.look} e-${esc(s.engine)}" data-parent="${esc(s.parent)}" title="${esc(title)}" style="left:${s.x}px;top:${s.y}px">
+<div class="ntop">${mark(s.look)}<div class="ntitle">${esc(s.type)}</div></div>
+<div class="stask">${esc(s.task ?? '')}</div>
+<div class="nmeta"><span>${esc(state)}</span><span class="sage">${esc(age)}</span></div>
+</div>`
+}
 
 function strip(agents: [string, Look][]): string {
-  const shown = agents.slice(0, 4).map(([eng, st]) => `<span class="sa" title="${esc(engineName(eng))}: ${esc(LABEL[st] || st)}">${SGAliases[st] || SGAliases.waits}${icon(eng)}</span>`).join('')
+  const shown = agents.slice(0, 4).map(([eng, st]) => `<span class="sa" title="${esc(engineName(eng))}: ${esc(LABEL[st] || st)}">${mark(st)}${icon(eng)}</span>`).join('')
   return `<span class="strip">${shown}${agents.length > 4 ? `<span class="more">+${agents.length - 4}</span>` : ''}</span>`
 }
 
@@ -175,7 +175,7 @@ export function regionHtml(region: Region): string {
     // If meta contains "N need you" or "1 needs you", wrap it in attn span
     metaHtml = metaHtml.replace(/\d+ needs? you/, '<span class="attn">$&</span>')
     const iconHtml = projIcon(region.name ?? '', region.icon)
-    return `<div class="region project" data-frame="${esc(region.id)}" style="left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px">
+    return `<div class="region project${(region.head ?? 0) > 64 ? ' two' : ''}" data-frame="${esc(region.id)}" style="left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px">
 <div class="rhead" title="${esc([region.name, region.meta].filter(Boolean).join(' \u00b7 '))}">${iconHtml}<span class="rname">${esc(region.name ?? '')}</span><span class="rmeta">${metaHtml}</span></div>
 </div>`
   }

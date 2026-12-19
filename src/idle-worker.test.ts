@@ -12,11 +12,12 @@ main.setCliRunnerForTests(async (args) => {
     worktree({ worktreeId: 'wt-a', repo: 'acme-shop', agents: [agent({ paneKey: 'tA:l', address: 'term_a' })] }),
     worktree({ worktreeId: 'wt-i', repo: 'acme-shop', branch: 'feat/idle', displayName: 'feat/idle', isMainWorktree: false }),
     worktree({ worktreeId: 'wt-q', repo: 'acme-quiet' }),
+    worktree({ worktreeId: 'wt-d', repo: 'acme-desk', bot: 'Acme Desk', agents: [agent({ paneKey: 'tB:l', address: 'term_b' })] }),
   ] }
   if (key === 'terminal list') return { terminals: [terminal('term_a', 'tA', 'l')] }
   if (key === 'orchestration worker-list') return { workers: [] }
   if (key === 'account list') return { claude: { accounts: [], activeAccountId: null }, rateLimits: {} }
-  if (key === 'repo list') return { repos: [fav('acme-shop'), fav('acme-quiet')] }
+  if (key === 'repo list') return { repos: [fav('acme-shop'), fav('acme-quiet'), fav('acme-elsewhere'), fav('acme-desk')] }
   if (key === 'bot list') return { bots: [] }
   throw new Error(`unexpected ${key}`)
 })
@@ -30,21 +31,21 @@ test('the panel\'s answer never holds a worktree with no live agent, nor a proje
   main.setHomeForTests(tempDir())
   const w = await mountWorker(main, { host: host() })
   const p = (await w.request('graph.snapshot', { fresh: true })) as main.Snapshot
-  assert.deepEqual(p.tree.projects.map((x) => [x.name, x.worktrees.map((y) => y.id)]), [['acme-shop', ['wt-a']]])
+  assert.deepEqual(p.tree.projects.map((x) => [x.name, x.worktrees.map((y) => y.id)]), [['acme-desk', ['wt-d']], ['acme-shop', ['wt-a']]])
   assert.ok(!/wt-i|wt-q|acme-quiet|feat\/idle|"idle"/.test(JSON.stringify(p.tree)))
   const c = (await w.request('graph.canvas', {})) as main.CanvasSnapshot
-  assert.deepEqual(c.tree.projects.map((x) => [x.name, x.worktrees.map((y) => y.id)]), [['acme-quiet', ['wt-q']], ['acme-shop', ['wt-a', 'wt-i']]])
+  assert.deepEqual(c.tree.projects.map((x) => [x.name, x.worktrees.map((y) => y.id)]), [['acme-desk', ['wt-d']], ['acme-quiet', ['wt-q']], ['acme-shop', ['wt-a', 'wt-i']]])
   await w.deactivate()
 })
 
-test('G19: no favicon is downloaded for a project with no live agent; it keeps its colour', async () => {
+test('G19: the favicon of every project the Canvas shows is downloaded once, also with no live agent, and of no other', async () => {
   main.setHomeForTests(tempDir())
   const w = await mountWorker(main, { host: host() })
   await w.request('graph.canvas', { fresh: true })
   await settle()
   const c = (await w.request('graph.canvas', {})) as main.CanvasSnapshot
-  assert.deepEqual(gets, ['https://icons.acme.example/acme-shop'])
-  assert.deepEqual(c.extras.projects['acme-quiet'], { color: '#6366f1', icon: null })
+  assert.deepEqual(gets, ['https://icons.acme.example/acme-shop', 'https://icons.acme.example/acme-quiet'])
+  assert.ok(c.extras.projects['acme-quiet'].icon)
   assert.ok(c.extras.projects['acme-shop'].icon)
   await w.deactivate()
 })
