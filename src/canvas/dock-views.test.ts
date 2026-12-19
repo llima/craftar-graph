@@ -78,7 +78,7 @@ test('Groups: Bots and each frame of the Canvas, with its agents and who needs y
   safe(groupsHtml([{ id: EVIL, name: EVIL, agents: 1, needs: [EVIL], icon: null }]))
 })
 
-test('Groups counts the cards a frame draws, also a worker row wider than its tile', () => {
+test('Groups counts the cards a frame draws, also in a coordinator\'s wide worker row', () => {
   const kids = [0, 1, 2, 3].map((i) => agent({ paneKey: `k${i}:l`, address: `term_k${i}`, parentPaneKey: 'c0:l', displayName: `WORKER ${i}`, state: i === 3 ? 'waiting' : 'working' }))
   const coord = agent({ paneKey: 'c0:l', address: 'term_c0', displayName: 'COORD' })
   const tree = buildTree({ terminals: [], dispatches: [], runs: [], worktrees: [worktree({ worktreeId: 'c', repo: 'acme-shop', agents: [coord, ...kids] }), raw('z', 'acme-zed', [{}])] })
@@ -88,7 +88,7 @@ test('Groups counts the cards a frame draws, also a worker row wider than its ti
   }
   const l = layoutCanvas(tree, {})
   const frame = l.regions.find((r) => r.id === 'project-acme-shop')!
-  assert.ok(l.nodes.some((n) => n.x + 1 < frame.x || n.x >= frame.x + frame.w), 'a worker card is drawn past the frame')
+  for (const n of l.nodes.filter((x) => x.frame === frame.id)) assert.ok(n.x >= frame.x && n.x + n.w <= frame.x + frame.w, 'the frame is as wide as its worker row')
   assert.deepEqual(groupRows(l).map((r) => [r.name, r.agents, r.needs]), [['acme-shop', 5, ['WORKER 3']], ['acme-zed', 1, []]])
 })
 
