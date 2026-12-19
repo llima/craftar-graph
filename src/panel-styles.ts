@@ -39,7 +39,7 @@ h1 { margin: 0; flex: 1 1 0; min-width: 0; font: 800 14px/1.45 var(--mono); lett
 .icon-btn { width: 26px; height: 26px; flex: none; display: grid; place-items: center; padding: 0; border-radius: 6px; border: 1px solid var(--sg-border); background: var(--orca-secondary); color: var(--sg-fg); }
 .icon-btn:hover:not(:disabled) { background: var(--sg-accent); }
 .icon-btn svg { width: 14px; height: 14px; }
-.say { padding: 8px 12px; font-size: 13px; border-bottom: 1px solid var(--sg-border); overflow-wrap: anywhere; }
+.say { max-height: 25vh; overflow-y: auto; padding: 8px 12px; font-size: 13px; border-bottom: 1px solid var(--sg-border); overflow-wrap: anywhere; }
 .say.bad { color: var(--sg-attn); }
 .tabs { padding: 10px 12px 0; }
 .vtabs { width: fit-content; }

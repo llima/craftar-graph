@@ -25,8 +25,8 @@ let snapshot: PanelSnapshot | null = null
 let readError: string | null = null
 let canvasNote: string | null = null
 let drawn = ''
-/** How many reads were asked for: only the newest one's answer is drawn. */
-let asked = 0
+/** How many reads were asked for, and which one is drawn: an older one never takes its place. */
+let asked = 0, shown = 0
 
 /** A button of the list, by what it is for: the one drawn in the place of another answers to the same. */
 function find(what: DOMStringMap): HTMLElement | null {
@@ -67,11 +67,12 @@ async function load(how: { fresh?: boolean; opened?: boolean } = {}): Promise<vo
   const mine = ++asked
   try {
     const answer = (await orca.plugin.request('graph.snapshot', { fresh: how.fresh === true, watching: true, ...(how.opened ? { opened: true } : {}) })) as PanelSnapshot
-    if (mine !== asked) return
+    if (mine < shown) return
+    shown = mine
     snapshot = answer
     readError = null
   } catch (e) {
-    if (mine !== asked) return
+    if (mine < shown) return
     readError = canvasErrorText(e)
   }
   draw()
@@ -84,7 +85,8 @@ async function once(button: HTMLButtonElement, work: () => Promise<void>): Promi
   button.disabled = true
   try { await work() } finally {
     button.disabled = false
-    if (held && (!document.activeElement || document.activeElement === document.body)) button.focus()
+    // Only with the page still in focus: the person may be typing in the Canvas or a terminal by now.
+    if (held && document.hasFocus() && (!document.activeElement || document.activeElement === document.body)) button.focus()
   }
 }
 
