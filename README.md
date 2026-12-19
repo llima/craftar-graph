@@ -57,7 +57,7 @@ One write, only when the person presses Send (or Enter) in a terminal agent's Ca
 
 Files it reads outside Orca, read only:
 
-- `coordinator.handle` and `agent-<N>.handle` of each craftar run (setting `craftarRunsDir`).
+- `coordinator.handle` and `agent-<N>.handle` of each Craftar run, in `~/.local/share/*/orchestration/runs`: the runs of **every** workspace on this computer, a client's included. It lists those folders and opens no other file in them, follows no link, and nothing read there leaves the machine. `craftarRunsDir` set to another folder makes it read only that one; `craftarRuns` off, none.
 - Antigravity's conversation files, `<id>.db` under `~/.gemini/antigravity/conversations` and `~/.gemini/antigravity-cli/conversations`: only the token counts and step times, never the conversation text; no link is followed and nothing is stored.
 - The plan file or folder of `planPath` (the Direction section).
 - The folder size walk of each Cleanup candidate (no content read, only sizes).
@@ -76,15 +76,21 @@ The actions it can take:
 
 0.4.4 fixes what real data showed in that view: a long project name ran out of its frame, a branch showed as `refs/heads/main`, one of a thing was counted as "1 worktrees", the top console line of a card could be cut in half, and a card or its drawer could show the tag a program puts around pasted text. It ran only in that browser, with `acme` data of the same shape, until its Canvas view was seen in the owner's Orca on 2026-12-19, by the coordinator of its work and by the owner, who opened a terminal agent's drawer there.
 
-0.5.0 gives each subagent a small card of its own, marks every state as Orca's sidebar does, shows a new state as soon as the worker has read it, and downloads the favicon of every project on the Canvas. It ran only in a headless browser with made-up `acme` data, and was not yet seen in Orca.
+0.5.0 gives each subagent a small card of its own, marks every state as Orca's sidebar does, shows a new state as soon as the worker has read it, and downloads the favicon of every project on the Canvas. Its state marks, favicons and a subagent's card were seen by the owner in the Canvas view of their Orca on 2026-12-19; Feed, Tasks, the dock and the drawer ran only in a headless browser with made-up `acme` data.
 
-0.5.1 fixes the panel's Today list: an agent that had finished in the last day and waited again gave it two rows with one key. Orca refuses to draw a panel with a repeated key, so in a test the panel stayed as it was before that.
+0.6.0 finds the coordinator of a Craftar run of any workspace on this computer, also of a run that left no `coordinator.handle` (see "How a Craftar run is linked"). It also fixes the panel's Today list: an agent that had finished in the last day and waited again gave it two rows with one key, and Orca refuses to draw a panel with a repeated key, so in a test the panel stayed as it was before that. 0.6.0 ran only in tests and a headless browser, with made-up `acme` data.
 
 Measured for 0.3.0 on 2026-12-18, on a build of its code before the Send again button, without its shortcut: in a real Orca, the worker's send of a two-line text to a throwaway Claude terminal arrived as one message with both lines, submitted once. Orca's own help for `terminal send` points to `orchestration send` for messaging another agent; the drawer uses `terminal send --enter` because it types what a person wrote into the terminal they opened. The drawer itself (Shift+Enter, Send, Enter, the Not confirmed line, the hold and Send again) ran only in a headless browser with made-up `acme` data, never inside Orca. Only Claude was measured.
 
 Not measured: whether a Kiro run started without a terminal tab appears in Orca's `worktree ps`.
 
-Measured on a live Orca (2026-12-18): a worker of a local `orchestration dispatch` is linked to the session that dispatched it by `parentPaneKey`, and `worker-list` leaves its `coordinatedFrom` empty (Orca fills that field only with a paired peer's label). The tree marks such an edge "Orca orchestration" and its parent as a coordinator. The mark assumes the session that opened the worker's pane is the one that dispatched it (the worker-list row names no dispatcher), it holds only while the worker's row is among the 100 rows `worker-list` returns (past that, the edge reads "Orca" again), and it stays after the dispatch has finished. Craftar runs are linked by their handle files, and subagents come from `worktree ps`.
+Measured on a live Orca (2026-12-18): a worker of a local `orchestration dispatch` is linked to the session that dispatched it by `parentPaneKey`, and `worker-list` leaves its `coordinatedFrom` empty (Orca fills that field only with a paired peer's label). The tree marks such an edge "Orca orchestration" and its parent as a coordinator. The mark assumes the session that opened the worker's pane is the one that dispatched it (the worker-list row names no dispatcher), it holds only while the worker's row is among the 100 rows `worker-list` returns (past that, the edge reads "Orca" again), and it stays after the dispatch has finished. Craftar runs are linked as the next section says, and subagents come from `worktree ps`.
+
+### How a Craftar run is linked
+
+A run's `agent-<N>.handle` files name its agents' terminals, and its `coordinator.handle` the coordinator's. A run with no `coordinator.handle` is led by the tab titled exactly `COORDENADOR` or `COORDINATOR` (a status glyph of Claude Code before it does not count) in the worktree where the run's live agents are, and only when nothing speaks against it: there is one such tab and no more in those worktrees, one agent runs in it, no run's file names it, and no other live run would take it too. Otherwise the agents stay without a coordinator.
+
+A `coordinator.handle` always wins, also one whose terminal is closed or that holds no handle: the run then has no coordinator on the Canvas until the file is written again or removed. A name may be any tab's, while the file is what the run itself says, so the plugin does not guess over it. Two runs with the same name in two workspaces stay apart.
 
 ## Canvas
 
