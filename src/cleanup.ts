@@ -12,7 +12,7 @@ import { lstatSync, readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { GitRunner } from './git'
 import type { CliRunner } from './sources'
-import { maskSecrets } from './console'
+import { maskSecrets, shortBranch } from './console'
 
 export type CleanupKeep = 'main' | 'folder' | 'pinned' | 'live' | 'terminal' | 'recent' | 'dirty' | 'unknown' | 'orca'
 export type CleanupMerge = 'merged' | 'pr-merged' | 'pr-closed' | 'ahead' | null
@@ -93,11 +93,6 @@ export function cachedSize(probe: SizeProbe = folderSize, ttlMs = 15 * 60_000): 
     cache.set(path, { v, at: Date.now() })
     return v
   }
-}
-
-export function shortBranch(b: string | null | undefined): string | null {
-  const s = (b ?? '').replace(/^refs\/heads\//, '').trim()
-  return s || null
 }
 
 export function firstLine(text: string | null | undefined, max = 140): string | null {

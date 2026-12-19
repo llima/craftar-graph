@@ -21,7 +21,7 @@ import type {
   TreeWorktree,
   TreeSubagent,
 } from './types'
-import { maskSecrets, shortCommand, shortPath } from './console'
+import { dropWrappers, maskSecrets, shortBranch, shortCommand, shortPath } from './console'
 import { t } from './i18n'
 
 export { type EdgeSource, type NodeState, type TreeAgent, type TreeProject, type TreeWorktree, type TreeSubagent, type Tree, type RunHandles } from './types'
@@ -174,11 +174,11 @@ function conversationMatchesWorkspace(b: Built): boolean {
 
 /** Title for an agent: taskTitle, displayName, conversationName (unless it matches the workspace), or the workspace label. */
 function agentTitle(b: Built): string {
-  const task = cleanText(masked(b.taskTitle))
+  const task = cleanText(masked(dropWrappers(b.taskTitle)))
   if (task) return task
-  const display = cleanText(masked(b.displayName))
+  const display = cleanText(masked(dropWrappers(b.displayName)))
   if (display) return display
-  const conversation = cleanText(masked(b.conversationName))
+  const conversation = cleanText(masked(dropWrappers(b.conversationName)))
   if (conversation && !conversationMatchesWorkspace(b)) return conversation
   return masked(b.worktreeLabel) ?? b.worktreeLabel
 }
@@ -217,7 +217,7 @@ export function buildTree(input: {
     const wtId = wt.worktreeId ?? 'unknown'
     const wtSelector = wt.address?.worktree ?? null
     const project = wt.repo ?? null
-    const branch = wt.branch ?? null
+    const branch = shortBranch(wt.branch)
     const path = wt.path ?? null
     const isMain = wt.isMainWorktree ?? false
     const bot = typeof wt.bot === 'string' ? wt.bot : null
@@ -230,7 +230,7 @@ export function buildTree(input: {
       const subagents: TreeSubagent[] = (a.subagents ?? []).map((s) => ({
         id: s.id,
         agentType: s.agentType,
-        description: cleanText(masked(s.description)),
+        description: cleanText(masked(dropWrappers(s.description))),
         state: mapState(s.state),
         startedAt: s.startedAt ?? null,
       }))
@@ -455,7 +455,7 @@ export function buildTree(input: {
   const agentsMap: Record<string, TreeAgent> = {}
   for (const b of agents) {
     const title = agentTitle(b)
-    const description = cleanText(masked(b.taskTitle)) ?? (b.prompt ? cleanText(masked(b.prompt.split('\n')[0])) : null)
+    const description = cleanText(masked(dropWrappers(b.taskTitle))) ?? cleanText(masked(dropWrappers(b.prompt).trimStart().split('\n')[0]))
 
     // Apply toolInput processing
     let toolInput: string | null = null
@@ -536,7 +536,7 @@ export function buildTree(input: {
     proj.worktrees.set(raw.worktreeId, {
       id: raw.worktreeId,
       label: masked(label) ?? label,
-      branch: masked(raw.branch),
+      branch: masked(shortBranch(raw.branch)),
       path: raw.path ?? null,
       isMain: raw.isMainWorktree ?? false,
       worktreeSelector: raw.address?.worktree ?? null,

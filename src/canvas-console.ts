@@ -9,7 +9,7 @@
 // `agent read --id <session> --limit 60`, local only, only while a Canvas is open, masked, kept in memory only.
 // Cut from Swarm Graph to the local machine and to Craftar Graph's tree.
 
-import { maskSecrets, shortCommand, shortPath } from './console'
+import { dropWrappers, maskSecrets, shortCommand, shortPath } from './console'
 import type { CliRunner } from './sources'
 import type { Tree, TreeAgent } from './types'
 
@@ -116,7 +116,7 @@ export function foldLines(lines: LogLine[]): LogLine[] {
  * Empty for Orca's own notes that say nothing about the work ("You have 1 orchestration message...").
  */
 export function promptLine(text: string | null | undefined): string {
-  const s = String(text ?? '')
+  const s = dropWrappers(text)
   const i = s.indexOf('=== TASK ===')
   if (i >= 0) return sayLine(s.slice(i + '=== TASK ==='.length))
   if (/^\s*(?:You have \d+ orchestration messages?\b|You are working inside Orca, a multi-agent IDE)/.test(s)) return ''
