@@ -43,7 +43,7 @@ test('a live project folds its other worktrees into the row, as the mockup draws
   const html = regionHtml(l.regions.find((r) => r.kind === 'idle')!)
   assert.match(html, /<span class="idlel" title="feat\/i1">No activity \u00b7 1<\/span>/)
   assert.match(html, /<span class="idlec" title="feat\/i1: no agent"><svg class="bell"[\s\S]*<b>feat\/i1<\/b><i>no agent<\/i><\/span>/)
-  assert.equal(frame(l, 'acme-shop').meta, '2 worktrees \u00b7 1 agents')
+  assert.equal(frame(l, 'acme-shop').meta, '2 worktrees \u00b7 1 agent')
 })
 
 test('the row\'s title escapes a branch name', () => {

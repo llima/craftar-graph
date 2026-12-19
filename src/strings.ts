@@ -71,7 +71,7 @@ export const STRINGS: Record<string, string> = {
   'cg.state.subagent': 'subagent',
 
   // Link texts (source labels)
-  'cg.link.coordinates': 'coordinates {n} agents',
+  'cg.link.coordinates': 'coordinates {n|# agent|# agents}',
   'cg.link.alsoClaimedBy': 'also claimed by {runs}',
   'cg.link.orcaOrchestration': 'Orca orchestration',
   'cg.link.craftarRun': 'craftar run',
@@ -100,7 +100,7 @@ export const STRINGS: Record<string, string> = {
   'cg.worker.agentNotFound': 'agent not found',
   'cg.worker.noHandle': 'agent has no terminal handle',
   'cg.worker.chatSession': 'This is a chat session with no terminal tab: open it from Orca.',
-  'cg.worker.refreshed': 'refreshed ({n} agents)',
+  'cg.worker.refreshed': 'refreshed ({n|# agent|# agents})',
 
   // Direction section
   'cg.direction.notSet': 'No plan file set',
@@ -110,7 +110,7 @@ export const STRINGS: Record<string, string> = {
 
   // Cost section
   'cg.cost.unavailable': 'Session history is not available',
-  'cg.cost.tokensFormat': '{n} tokens',
+  'cg.cost.tokensFormat': '{n|# token|# tokens}',
   'cg.cost.todaySince': 'Today, since {time}',
   'cg.cost.allTime': 'All time, every session the plugin reads',
 
@@ -123,17 +123,17 @@ export const STRINGS: Record<string, string> = {
   'cg.account.exhausted': 'exhausted',
   'cg.account.runsOutMin': 'runs out in {m} min',
   'cg.account.runsOutH': 'runs out in {h}h {m}m',
-  'cg.account.runsOutDays': 'runs out in {d} days',
+  'cg.account.runsOutDays': 'runs out in {d|# day|# days}',
   'cg.account.window.session': 'Session',
   'cg.account.window.fableWeek': 'Fable week',
   'cg.account.window.week': 'Week',
   'cg.account.window.month': 'Month',
 
   // Cleanup section
-  'cg.cleanup.idleDays': 'idle {d} days',
+  'cg.cleanup.idleDays': 'idle {d|# day|# days}',
   'cg.cleanup.detail.workspace': 'Workspace',
   'cg.cleanup.detail.idle': 'Idle',
-  'cg.cleanup.detail.days': '{n} days',
+  'cg.cleanup.detail.days': '{n|# day|# days}',
   'cg.cleanup.detail.merge': 'Merge',
   'cg.cleanup.detail.outcome': 'Outcome',
 
