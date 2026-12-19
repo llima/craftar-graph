@@ -66,9 +66,6 @@ export type Snapshot = {
   tree: Tree
   at: number | null
   error: string | null
-  cost: CostView
-  tokensToday: { total: number | null; since: number | null }
-  accounts: { list: Account[]; forecast: ForecastView | null; error: string | null }
   today?: { digest: Digest; entries: TodayEntry[] } | null
 }
 
@@ -419,13 +416,6 @@ export default function activate(orca: OrcaWorkerApi): void {
         tree: tree ? liveTree(tree) : { projects: [], agents: {} },
         at: treeAt,
         error: treeError,
-        cost,
-        tokensToday,
-        accounts: {
-          list: accountList,
-          forecast: accountList.length > 0 ? forecastView(sampleStore, accountList, Date.now()) : null,
-          error: accountError,
-        },
         today,
       } as Snapshot, orca.log, 'graph.snapshot')
     })
