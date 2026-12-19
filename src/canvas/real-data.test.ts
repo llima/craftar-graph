@@ -8,7 +8,7 @@ import type { RawAgent, RawWorktree } from '../types'
 import { DOCK_CSS } from './dock-styles'
 import { groupRows, groupsHtml } from './dock-views'
 import { layoutCanvas } from './model'
-import { cardHtml, regionHtml } from './render'
+import { cardHtml, kpisHtml, mstripHtml, regionHtml } from './render'
 import { feedCards, feedHtml, taskRows, tasksHtml } from './views'
 
 // What a real Orca gives and the short acme names of the other tests hid: a long project name, a branch as a full ref,
@@ -33,6 +33,11 @@ test('a frame says its whole name and counts in a title, and its header stays in
 test('a run\'s name gives way to the branch, and is whole in a title', () => {
   const html = regionHtml({ id: 'w', kind: 'wt', x: 0, y: 0, w: 1, h: 1, branch: 'feat/returns', run: '2026-12-01-acme-returns-flow' })
   assert.match(html, /<span class="runtag" title="2026-12-01-acme-returns-flow">2026-12-01-acme-returns-flow<\/span>/)
+  assert.match(html, /<b class="wtb" title="feat\/returns \u00b7 2026-12-01-acme-returns-flow">feat\/returns<\/b>/)
+  // The order in which a narrow header gives way: the run, the host, then the branch (measured in a browser).
+  assert.match(DOCK_CSS, /\.wthead \.runtag \{ flex: 0 1000000000 auto; min-width: 0;/)
+  assert.match(DOCK_CSS, /\.wthead \.hostchip \{ flex: 0 100000 auto; min-width: 0;/)
+  assert.match(DOCK_CSS, /\.wthead \.wtb \{ min-width: 0;/)
 })
 
 test('a branch shows its short name wherever the tree is drawn', () => {
@@ -53,6 +58,10 @@ test('a session named as its branch takes the workspace\'s name, as with a short
 })
 
 test('one of a thing is singular, on the Canvas and in the panel', () => {
+  const numbers = (n: number) => ({ working: 0, waiting: 0, tokensToday: n, busiest: null, totalTokens: n, cost: null })
+  assert.match(kpisHtml(numbers(1)), /<span>token today</)
+  assert.match(mstripHtml(numbers(1)), /<span>total token</)
+  assert.match(mstripHtml(numbers(2)), /<span>total tokens</)
   const meta = (...w: RawWorktree[]) => layoutCanvas(treeOf(...w), {}).regions.find((r) => r.kind === 'project')!.meta
   assert.equal(meta(wt([agent()])), '1 worktree \u00b7 1 agent')
   assert.equal(meta(wt([])), '1 worktree \u00b7 0 agents')
@@ -83,7 +92,8 @@ test('a wrapper tag around pasted text is dropped and the text inside stays', ()
   const note = '<task-notification>\n<task-id>ab12</task-id>\n<status>completed</status>\n<summary>acme tests done</summary>\n</task-notification>'
   assert.equal(what(note), 'acme tests done')
   assert.equal(promptLine(note), 'acme tests done')
-  assert.equal(what('<task-notification>\n<task-id>ab12</task-id>')!.includes('<'), false)
+  assert.equal(what('<task-notification> <task-id>ab12</task-id> <output-file>/tmp/acme/ab12'), null, 'cut before its summary')
+  assert.equal(what('<pasted_content id='), null)
   // The drawer shows what the person wrote, its lines kept; an agent's own text stays as it is.
   assert.deepEqual(toMessages([
     { kind: 'message', role: 'user', text: '<pasted_content id="1a">\nacme log\nline two\n</pasted_content>' },
@@ -91,6 +101,8 @@ test('a wrapper tag around pasted text is dropped and the text inside stays', ()
   ]).map((m) => m.text), ['acme log\nline two', 'The <pasted_content> tag'])
   // Text that only looks like a tag is the person's own.
   assert.equal(what('why does <pasted_content show up in the acme cards?'), 'why does <pasted_content show up in the acme cards?')
+  for (const own of ['why does <pasted_content show up when x > 3?', 'the <system-reminder handling breaks on a -> b']) assert.equal(what(own), own)
+  assert.equal(what('Fix how <task-notification> is drawn: use its <summary> as the text'), 'Fix how is drawn: use its <summary> as the text')
   assert.equal(what('Fix the <system-reminder handling'), 'Fix the <system-reminder handling')
   assert.equal(what('Fix <acme-button> and Map<string, number>'), 'Fix <acme-button> and Map<string, number>')
   assert.equal(treeOf(wt([agent({ conversationName: '<pasted_content id="1a2b"> acme refund' })])).agents.p1.title, 'acme refund')
@@ -108,4 +120,7 @@ test('a card\'s console keeps whole lines, the newest at the bottom', () => {
   // Drawn from the bottom up: a line that does not fit whole wraps out of sight (measured in a browser).
   assert.match(html, /<div class="nlines">[\s\S]*newest[\s\S]*older[\s\S]*<\/div>/)
   assert.match(DOCK_CSS, /\.nlines \{[^}]*flex-direction: column-reverse; flex-wrap: wrap/)
+  assert.match(DOCK_CSS, /\.nlog \{ container-type: size; \}/)
+  assert.match(DOCK_CSS, /@container \(height < 2lh\) \{[^}]*-webkit-line-clamp: 1/)
+  assert.match(DOCK_CSS, /\.nlines::before \{[^}]*height: 0/)
 })

@@ -186,7 +186,7 @@ export function regionHtml(region: Region): string {
     const runHtml = region.run ? `<span class="runtag" title="${esc(region.run)}">${esc(region.run)}</span>` : ''
     const stripHtml = region.agents && region.agents.length > 0 ? strip(region.agents) : ''
     return `<div class="wtframe${need ? ' need' : ''}" data-frame="${esc(region.id)}" style="left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px">
-<div class="wthead">${bellHtml}<b class="wtb" title="${esc(region.branch ?? '')}">${esc(region.branch ?? '')}</b><span class="hostchip">this computer</span>${runHtml}${stripHtml}</div>
+<div class="wthead">${bellHtml}<b class="wtb" title="${esc([region.branch, region.run].filter(Boolean).join(' \u00b7 '))}">${esc(region.branch ?? '')}</b><span class="hostchip">this computer</span>${runHtml}${stripHtml}</div>
 </div>`
   }
 
@@ -232,7 +232,7 @@ export function kpisHtml(h: HeaderNumbers): string {
 
 export function mstripHtml(h: HeaderNumbers): string {
   // Metric strip with total tokens and optional cost, using METRIC icons
-  const totalTokensMet = `<div class="met" title="Total tokens"><span class="mic">${METRIC['total tokens']}</span><b>${short(h.totalTokens)}</b><span>total tokens</span></div>`
+  const totalTokensMet = `<div class="met" title="Total tokens"><span class="mic">${METRIC['total tokens']}</span><b>${short(h.totalTokens)}</b><span>total ${h.totalTokens === 1 ? 'token' : 'tokens'}</span></div>`
   const costMet = h.cost !== null
     ? `<div class="met" title="Estimated cost"><span class="mic">${METRIC['est. cost']}</span><b>${esc(h.cost)}</b><span>est. cost</span></div>`
     : ''

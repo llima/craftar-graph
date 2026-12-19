@@ -17,9 +17,10 @@ export const DOCK_CSS: string = `
 .region.project .rhead { top: 0; height: 62px; flex-wrap: wrap; align-content: center; row-gap: 0; }
 .region.project .rname { max-width: calc(100% - 42px); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; }
 .region.project .rmeta { max-width: 100%; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; }
-/* A worktree's header: the run's name gives way first, then the branch; both are whole in a title. */
+/* A worktree's header: the run's name gives way first, then the host, then the branch, whose title says the run too. */
 .wthead .wtb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.wthead .runtag { flex: 0 1000 auto; min-width: 24px; overflow: hidden; text-overflow: ellipsis; }
+.wthead .runtag { flex: 0 1000000000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wthead .hostchip { flex: 0 100000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* A card's console, from the bottom up: a line that does not fit whole wraps into a column out of sight, never cut. The empty first item lets
    the newest line wrap too; with less than two rows of room a message takes one. */
 .nlog { container-type: size; }
@@ -31,7 +32,7 @@ export const DOCK_CSS: string = `
 .nlines .ln.run:first-child b { color: var(--sg-fg); animation: breathe 1.6s ease-in-out infinite; }
 /* A feed card's project and branch give way first, then who asks, never its time. */
 .c-top .c-type, .c-top .c-at { flex: none; }
-.c-top .c-where { flex-shrink: 1000; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.c-top .c-where { flex-shrink: 1000; min-width: 64px; overflow: hidden; text-overflow: ellipsis; }
 /* The No activity row: a name too long for it ends in an ellipsis inside its chip, and +N says what did not fit. */
 .idlec { min-width: 0; }
 .idlec b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
