@@ -31,7 +31,7 @@ test('the page draws a subagent\'s card, and a click on it opens the drawer of t
     const world = byId('world'), stage = byId('stage'), sub = cardOf(world, 'parent')
     assert.ok(sub, 'the card is on the page')
     assert.match(byId('edges').innerHTML, /agent to its subagent/)
-    assert.match(byId('edges').innerHTML, /class="run" d="M[-\d.]+,[-\d.]+ V/, 'the line to its agent goes round the subagent')
+    assert.match(byId('edges').innerHTML, /class="run" d="M[-\d.]+,[-\d.]+ C/, 'the line to its agent, which stands beside the subagent')
     world.querySelector = () => cardOf(world, 'id')
     const at = { button: 0, pointerId: 1, clientX: 5, clientY: 5, target: { closest: (s: string) => (s.includes('node') ? sub : null) } }
     stage.on.pointerdown(at)

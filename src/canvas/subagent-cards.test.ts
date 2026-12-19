@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { headerNumbers, layoutCanvas } from './model'
 import { groupRows } from './dock-views'
 import { cardHtml, subCardHtml } from './render'
+import { checkDrawing } from '../../test-support/canvas-check'
 import type { Tree, TreeAgent, TreeSubagent, TreeWorktree } from '../types'
 
 const sub = (id: string, over: Partial<TreeSubagent> = {}): TreeSubagent => ({ id, agentType: 'Explore', description: `acme search ${id}`, state: 'working', startedAt: 1, ...over })
@@ -36,20 +37,21 @@ test('every value of a subagent card goes in as text', () => {
   assert.doesNotMatch(subCardHtml({ ...l.subs[0], parent: EVIL, engine: EVIL }, 5), /<img/)
 })
 
-test('also below a nested child, a coordinator above its agents, and a bot', () => {
+test('also below a nested child, a coordinator beside its agents, and a bot', () => {
   const t = tree([wt('w'), wt('b', 'Acme Desk')], ag('c', { role: 'coordinator', subagents: subs(1, 'c') }), ag('a', { parentId: 'c', source: 'craftar-run' }), kid('k', 'a'), kid('k2', 'k', { subagents: subs(2, 'k') }), ag('d', { worktreeId: 'b', subagents: subs(1, 'd') }))
   const l = layoutCanvas(t, {}), n = Object.fromEntries(l.nodes.map((x) => [x.card.id, x]))
   const of = (id: string) => l.subs.filter((s) => s.parent === id)
   assert.deepEqual([of('c').length, of('k2').length, of('d').length], [1, 2, 1])
-  assert.ok(of('c')[0].y > n.c.y + n.c.h && of('c')[0].y + of('c')[0].h < n.a.y)
+  assert.ok(of('c')[0].y > n.c.y + n.c.h && of('c')[0].y === n.a.y)
   assert.ok(of('k2').every((s) => s.y > n.k2.y + n.k2.h))
   assert.deepEqual([of('d')[0].frame, of('c')[0].frame], ['bots', 'project-acme-shop'])
 })
 
-test('a coordinator\'s line to its agent goes round its subagents, not behind them', () => {
+test('a coordinator\'s agent stands beside its subagents, and a line to one elsewhere goes round them', () => {
   const l = layoutCanvas(tree([wt('w')], ag('c', { role: 'coordinator', subagents: subs(1) }), ag('a', { parentId: 'c', source: 'craftar-run' })), {})
-  const s = l.subs[0], out = Number(/ H([-\d.]+) /.exec(l.edges[0].path!)![1])
-  assert.ok(out < s.x, 'out to the left of the subagent before it goes down')
+  const s = l.subs[0], a = l.nodes.find((x) => x.card.id === 'a')!
+  assert.deepEqual([s.y, l.edges[0].path], [a.y, undefined], 'in one row, with the mockup\'s curve')
+  checkDrawing(tree([wt('w')], ag('c', { role: 'coordinator', subagents: subs(1) }), ag('a', { parentId: 'c', source: 'craftar-run' })), l)
   // A craftar run's agents stand in other worktrees: below, beside, or in another project; a bot may start one too
   const run = (worktreeId: string, project = 'acme-shop') => ag('a', { parentId: 'c', source: 'craftar-run', worktreeId, project })
   const c = (over: Partial<TreeAgent> = {}) => ag('c', { role: 'coordinator', subagents: subs(5), ...over })

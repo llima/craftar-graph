@@ -1,22 +1,30 @@
-// The way of a line from an agent to one that stands elsewhere, when a row of what the agent started stands below it: a
-// straight curve would pass behind that row and read as if one of its cards had started the other agent. The line keeps
-// to the gaps and margins the layout leaves empty.
+// The way of a line from an agent to one that stands elsewhere and not in the row below it: a straight curve would pass
+// behind other cards and read as if one of them had started the other agent. The line keeps to the gaps and margins the
+// layout leaves empty.
 
 type Box = { x: number; y: number; w: number; h: number }
 type Area = Box & { kind: string }
+/** How a line leaves a card: to the strip below the card's level, in a grid down the gutter at its left. */
+export type Leave = { bottom: number; gutter?: number }
 
 const holds = (a: Box, b: Box): boolean => b.x >= a.x && b.x + b.w <= a.x + a.w && b.y >= a.y && b.y + b.h <= a.y + a.h
 const LANE = 12 // the middle of the gap between two worktrees, and of a project's margin
 
-/** An SVG path, or undefined when the target stands in no worktree (the Bots region). */
-export function routeAround(from: Box, to: Box, regions: readonly Area[]): string | undefined {
+/** An SVG path, or undefined when the target stands in no worktree and not in the Bots region. */
+export function routeAround(from: Box, to: Box, regions: readonly Area[], leaves: Leave): string | undefined {
   const holder = (b: Box, kind: string): Area | undefined => regions.find((r) => r.kind === kind && holds(r, b))
-  const target = holder(to, 'wt'), project = holder(to, 'project')
-  if (!target || !project) return undefined
+  const target = holder(to, 'wt'), project = holder(to, 'project'), bots = holder(to, 'bots')
   const source = holder(from, 'wt'), home = holder(from, 'project') ?? holder(from, 'bots')
   const bottom = from.y + from.h
-  const start = `M${from.x + from.w / 2},${bottom} V${bottom + LANE}`
+  const aside = leaves.gutter === undefined ? '' : `V${bottom + 8} H${leaves.gutter} `
+  const start = `M${from.x + from.w / 2},${bottom} ${aside}V${leaves.bottom + LANE}`
   const end = `V${to.y - 8} H${to.x + to.w / 2} V${to.y}`
+  if (bots && home) {
+    // Into the Bots region: up its left edge, from a project along the strip above every project
+    const up = source ? `H${source.x - LANE} V${source.y - LANE} H${home.x + LANE} V${home.y - 20} ` : ''
+    return `${start} ${up}H${bots.x + 8} ${end}`
+  }
+  if (!target || !project) return undefined
   if (source === target) return `${start} H${target.x + 10} ${end}`
 
   const lane = target.y - LANE // above the target's row
