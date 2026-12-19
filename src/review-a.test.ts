@@ -96,7 +96,7 @@ test('Antigravity unreadable is the fixed sentence', async () => {
     return {}
   })
   const w = await mountWorker(main, { host: mockHost({ settings: { craftarRuns: false, refreshSeconds: 20 }, results: { 'agent.listSessions': () => ({ sessions: [], truncated: false }) } as never }) })
-  const s = (await w.request('graph.snapshot', { fresh: true })) as { cost: { note: string | null } }
+  const s = (await w.request('graph.canvas', { fresh: true })) as { cost: { note: string | null } }
   assert.equal(s.cost.note, 'An Antigravity conversation could not be read')
   assert.ok(!JSON.stringify([s, w.logs]).includes('broken-acme'))
   main.setHomeForTests(null)

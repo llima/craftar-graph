@@ -17,7 +17,7 @@ test('id, profile, floor, one editor, no hook, and not Swarm Graph\'s key', () =
   assert.equal(m.contributes.customEditors.length, 1)
   assert.equal(m.contributes.hooks, undefined)
   assert.equal(m.contributes.panels.length, 1)
-  assert.equal(m.contributes.panels[0].ui, 'components')
+  assert.equal(m.contributes.panels[0].ui, 'html')
   for (const k of m.contributes.keybindings) assert.notEqual(k.key, 'Mod+Shift+G')
   assert.deepEqual(m.contributes.events.map((e: { on: string }) => e.on).sort(),
     ['agent.status.changed', 'workspace.created', 'workspace.removed'])

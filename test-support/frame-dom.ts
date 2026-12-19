@@ -9,6 +9,10 @@ export class El {
   innerHTML = ''
   clientWidth = 0
   clientHeight = 0
+  scrollTop = 0
+  hidden = false
+  disabled = false
+  onclick: (() => void) | null = null
   classList = { add: () => {}, remove: () => {}, toggle: () => false, contains: () => false }
   on: Record<string, (e: unknown) => void> = {}
   get firstChild(): El | null { return this.kids[0] ?? null }
@@ -35,6 +39,7 @@ export class El {
   removeChild(k: El): El { this.kids = this.kids.filter((x) => x !== k); return k }
   setAttribute(): void {}
   getAttribute(): string | null { return null }
+  contains(): boolean { return false }
   addEventListener(name: string, f: (e: unknown) => void): void { this.on[name] = f }
   setPointerCapture(): void {}
   releasePointerCapture(): void {}
@@ -71,7 +76,15 @@ export async function withFrame(request: (name: string, input: unknown) => Promi
     if (!found.has(id)) found.set(id, new El())
     return found.get(id)!
   }
-  g.document = { head, body, createElement: () => new El(), createTextNode: () => new El(), querySelector: () => null, getElementById, getAnimations: () => animations }
+  // Only `[data-name]`, and the same elements each time.
+  const marked = new Map<string, El[]>()
+  const querySelectorAll = (selector: string): El[] => {
+    const name = /^\[data-(\w+)\]$/.exec(selector)?.[1]
+    if (!name) return []
+    if (!marked.has(name)) marked.set(name, [...body.innerHTML.matchAll(new RegExp(`data-${name}="([^"]*)"`, 'g'))].map((m) => Object.assign(new El(), { dataset: { [name]: m[1] } })))
+    return marked.get(name)!
+  }
+  g.document = { head, body, activeElement: null, querySelectorAll, createElement: () => new El(), createTextNode: () => new El(), querySelector: () => null, getElementById, getAnimations: () => animations }
   g.CSS = { escape: (x: string) => x }
   g.window = { setInterval: (f: () => void, ms: number) => timers.push({ run: f, ms }), addEventListener: () => {} }
   g.orca = { plugin: { request, on: (event: string, f: () => void) => { on.push([event, f]); return () => {} } } }

@@ -41,7 +41,7 @@ import { costView, type CostView, type CostSession } from './cost'
 import { parsePrice } from './price'
 import { matchSessions, updateDay, todayTotal, type RawSession, type TokenDay } from './tokens'
 import { collectAccounts, type Account } from './accounts'
-import { recordSamples, forecastView, type SampleStore, type ForecastView } from './forecast'
+import { recordSamples, forecastView, type SampleStore } from './forecast'
 import { agyDirs, nodeSqliteOpener, readAntigravity, type AgyCache, type OpenAgyDb } from './agy'
 import { detectStuck, noteAction, stuckSettings, STUCK_DEFAULTS, type StuckSettings, type TrailStep } from './stuck'
 import { fileURLToPath } from 'node:url'
@@ -66,9 +66,6 @@ export type Snapshot = {
   tree: Tree
   at: number | null
   error: string | null
-  cost: CostView
-  tokensToday: { total: number | null; since: number | null }
-  accounts: { list: Account[]; forecast: ForecastView | null; error: string | null }
   today?: { digest: Digest; entries: TodayEntry[] } | null
 }
 
@@ -419,13 +416,6 @@ export default function activate(orca: OrcaWorkerApi): void {
         tree: tree ? liveTree(tree) : { projects: [], agents: {} },
         at: treeAt,
         error: treeError,
-        cost,
-        tokensToday,
-        accounts: {
-          list: accountList,
-          forecast: accountList.length > 0 ? forecastView(sampleStore, accountList, Date.now()) : null,
-          error: accountError,
-        },
         today,
       } as Snapshot, orca.log, 'graph.snapshot')
     })

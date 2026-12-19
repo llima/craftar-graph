@@ -12,7 +12,6 @@ import type { Tree } from './types'
 import type { Account } from './accounts'
 import { maskSecrets } from './console'
 import { stuckText } from './stuck'
-import { formatTime } from './views'
 import { t } from './i18n'
 
 /** How many items to show in the digest list. */
@@ -86,26 +85,6 @@ export function buildDigest(i: { tree: Tree; tokensToday: { total: number | null
   }
 }
 
-function formatTokens(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`
-  return String(n)
-}
-
-/** The digest as short pairs; a number that is not known, or nobody stuck, has none. */
-export function digestPairs(d: Digest): { label: string; value: string }[] {
-  const { working, waiting, done } = d.workers
-  const pairs = [
-    { label: t('cg.today.working'), value: String(working) },
-    { label: t('cg.today.waiting'), value: String(waiting) },
-  ]
-  if (d.stuck > 0) pairs.push({ label: t('cg.today.stuck'), value: String(d.stuck) })
-  pairs.push({ label: t('cg.today.doneSince', { time: formatTime(d.since) }), value: String(done) })
-  if (d.tokens.spent !== null) pairs.push({ label: t(d.tokens.partial ? 'cg.today.tokensTodayPartial' : 'cg.today.tokensToday'), value: formatTokens(d.tokens.spent) })
-  if (d.tightest) pairs.push({ label: t('cg.today.tightest'), value: `${d.tightest.label} ${d.tightest.used}%` })
-  return pairs
-}
-
 function entryOf(kind: TodayKind, id: string, at: number, title: string, line: string, agentId: string | null): TodayEntry {
   return { kind, id, at, title: maskSecrets(title), line: maskSecrets(line), agentId }
 }
@@ -158,18 +137,4 @@ export function todayEntries(i: { tree: Tree; mem: TodayMemory; accounts: Accoun
 
   // At most MAX_ENTRIES
   return entries.slice(0, MAX_ENTRIES)
-}
-
-/**
- * A key for each entry, in their order. One agent may have several (finished an hour ago, waiting now), and two accounts
- * may share an id; Orca draws nothing of a panel where a list repeats a key.
- */
-export function todayKeys(entries: readonly TodayEntry[]): string[] {
-  const seen = new Map<string, number>()
-  return entries.map((e) => {
-    const key = `${e.kind}:${e.id}`
-    const n = (seen.get(key) ?? 0) + 1
-    seen.set(key, n)
-    return n === 1 ? key : `${key}#${n}`
-  })
 }

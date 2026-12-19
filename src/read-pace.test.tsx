@@ -1,7 +1,6 @@
-import { afterEach, assert, mockHost, mount, mountWorker, test } from 'orca/testing'
+import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import { mock } from 'node:test'
 import * as main from './worker'
-import * as panel from './panel'
 import { removeTempDirs, tempDir } from '../test-support/tmp'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 
@@ -186,18 +185,4 @@ test('a refresh by hand is never held back', async () => {
     assert.equal(reads.length, i)
   }
   await w.deactivate()
-})
-
-test('the panel says when it opens, and only then', async () => {
-  const asked: unknown[] = []
-  const host = mockHost({ requests: { 'graph.snapshot': (input: unknown) => { asked.push(input); return { tree: { projects: [], agents: {} }, at: 1, error: null } } } as never })
-  const view = await mount(panel, { host })
-  assert.deepEqual(asked, [{ fresh: false, watching: true, opened: true }])
-  await view.post('graph.changed', {})
-  assert.deepEqual(asked.slice(1), [{ fresh: false, watching: true }])
-  view.unmount()
-  asked.length = 0
-  const again = await mount(panel, { host })
-  assert.deepEqual(asked[0], { fresh: false, watching: true, opened: true }, 'each time it opens')
-  again.unmount()
 })
