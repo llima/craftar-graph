@@ -88,7 +88,7 @@ test('Groups counts the cards a frame draws, also a worker row wider than its ti
   }
   const l = layoutCanvas(tree, {})
   const frame = l.regions.find((r) => r.id === 'project-acme-shop')!
-  assert.ok(l.nodes.some((n) => n.x + 1 < frame.x || n.x >= frame.x + frame.w), 'a worker card is drawn past the frame')
+  for (const n of l.nodes.filter((x) => x.frame === frame.id)) assert.ok(n.x >= frame.x && n.x + n.w <= frame.x + frame.w, 'the frame is as wide as its worker row')
   assert.deepEqual(groupRows(l).map((r) => [r.name, r.agents, r.needs]), [['acme-shop', 5, ['WORKER 3']], ['acme-zed', 1, []]])
 })
 
