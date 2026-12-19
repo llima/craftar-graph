@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { layoutCanvas } from './model'
 import { buildTree } from '../model'
-import { viewItems, type ViewItem } from '../view'
 import type { RawDispatch, RawTerminal, RunHandles, Tree, TreeAgent, TreeWorktree } from '../types'
 import { agent, terminal, worktree } from '../../test-support/fixtures/acme'
 import { by, checkDrawing, drawn } from '../../test-support/canvas-check'
@@ -53,16 +52,6 @@ test('the drawing does not depend on the order worktree ps lists the agents in',
   for (const runs of [[RUN], []]) {
     const first = drawn(layoutCanvas(real(ORDERS[0], runs), {}))
     for (const order of ORDERS) assert.deepEqual(drawn(layoutCanvas(real(order, runs), {})), first, `${runs.length} ${order}`)
-  }
-})
-
-test('the panel lists the same tree: the coordinator, its agents below it, and the workers below theirs', () => {
-  const under = (items: ViewItem[]): unknown[] => items.map((i) => [i.label, under(i.children ?? [])])
-  for (const order of ORDERS) {
-    const text = JSON.stringify(under(viewItems(real(order, [RUN]))))
-    const places = ['COORDENADOR', '[AGENT 16] cart', 'cart taxes', 'cart tests', 'cart totals', '[AGENT 17] refunds', '[AGENT 18] coupons', 'coupon codes'].map((x) => text.indexOf(x))
-    assert.deepEqual(places, [...places].sort((a, b) => a - b), text)
-    assert.ok(places.every((p) => p >= 0))
   }
 })
 

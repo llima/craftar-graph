@@ -37,7 +37,7 @@ test('Today: two accounts with one key, or two workspaces with one id, still hav
   distinct(entries)
 })
 
-test('the panel draws both entries, says nothing of a repeated key, and takes down the one that is over', async () => {
+test('Feed says who waits once, keeps what that agent finished, says nothing of a repeated key, and takes down an entry that is over', async () => {
   const said: string[] = []
   const before = { error: console.error, warn: console.warn }
   console.error = (...a: unknown[]) => { said.push(a.join(' ')) }
@@ -48,23 +48,21 @@ test('the panel draws both entries, says nothing of a repeated key, and takes do
     view = await mount(panel, { host: mockHost({ requests: {
       // JSON only, as the worker's answer is
       'graph.snapshot': () => JSON.parse(JSON.stringify({ tree: tree('waiting'), at: 1, error: null, today: { digest, entries } })),
-      'graph.collapsed.get': () => ({}),
-      'graph.collapsed.set': () => ({ ok: true }),
     } as never }) })
     const rows = () => {
       const lines: unknown[] = []
       const walk = (n: TreeSnapshot | string | null): void => {
         if (!n || typeof n === 'string') return
-        if (n.type === 'ListItem') lines.push(n.props?.description)
+        if (n.type === 'Badge') lines.push(n.children?.join(''))
         n.children?.forEach(walk)
       }
       walk(view!.tree())
       return lines.sort()
     }
-    assert.deepEqual(rows(), ['finished', 'waiting for you'])
-    entries = entries.filter((e) => e.kind === 'done')
+    assert.deepEqual(rows(), ['finished', 'needs you'])
+    entries = entries.filter((e) => e.kind !== 'done')
     await view.post('graph.changed', {})
-    assert.deepEqual(rows(), ['finished'])
+    assert.deepEqual(rows(), ['needs you'])
     assert.deepEqual([...said, ...view.errors.map((e) => JSON.stringify(e)), ...view.warnings].filter((x) => /key/i.test(x)), [])
   } finally {
     Object.assign(console, before)

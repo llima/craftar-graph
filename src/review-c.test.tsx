@@ -1,11 +1,10 @@
-import { afterEach, mockHost, mount, mountWorker, test, type TestPanel } from 'orca/testing'
+import { mockHost, mountWorker, test } from 'orca/testing'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as main from './worker'
-import * as panel from './panel'
 import { realGit } from './git'
 import { buildTree } from './model'
 import { stuckText } from './stuck'
@@ -15,55 +14,11 @@ import { t } from './i18n'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 
 main.setAntigravityForTests({ open: null })
-let view: TestPanel | undefined
-afterEach(() => view?.unmount())
 
 const T = buildTree({
   worktrees: [worktree({ repo: 'acme-portal', agents: [agent({ paneKey: 'tA:l', address: 'term_a', taskTitle: 'Build acme' })] })],
   terminals: [terminal('term_a', 'tA', 'l')], dispatches: [], runs: [],
 })
-function host(extra: Record<string, unknown> = {}) {
-  return mockHost({ requests: {
-    'graph.snapshot': () => ({ tree: T, at: 1, error: null, ...extra }),
-    'graph.collapsed.get': () => ({}),
-    'graph.collapsed.set': () => ({ ok: true }),
-    'graph.cleanup.scan': () => ({ rows: [], at: 1, error: null }),
-    'graph.open': () => ({ ok: true }),
-  } as never })
-}
-
-test('the Antigravity unreadable sentence is drawn in Cost', async () => {
-  view = await mount(panel, { host: host({ cost: { workspaces: [], tasks: [], price: null, money: {}, error: null, note: 'An Antigravity conversation could not be read' }, tokensToday: { total: null, since: null } }) })
-  assert.ok(view.find({ text: /An Antigravity conversation could not be read/ }))
-})
-
-test('a project collapses and stays collapsed', async () => {
-  view = await mount(panel, { host: host() })
-  const tree = view.find({ label: 'Agents' })!
-  assert.ok(view.find({ text: /Build acme/ }))
-  // Verify project is in expanded initially
-  assert.ok(view.expandedOf(tree).includes('project:acme-portal'))
-  await view.collapse(tree, 'project:acme-portal')
-  // After collapse, project should not be in expanded
-  assert.ok(!view.expandedOf(tree).includes('project:acme-portal'))
-})
-
-test('choosing a Today workspace entry shows that workspace and runs nothing', async () => {
-  const opened: string[] = []
-  const h = mockHost({ requests: {
-    'graph.snapshot': () => ({ tree: T, at: 1, error: null, today: { digest: { since: 1, workers: { working: 1, waiting: 0, done: 0 }, stuck: 0, tokens: { spent: null, partial: false }, tightest: null },
-      entries: [{ kind: 'cleanup', id: 'wt-old', at: 1, title: 'feat/acme-old', line: 'ready to remove', agentId: null, worktreeKey: 'wt:wt-old' }] } }),
-    'graph.collapsed.get': () => ({ 'section:cleanup': false }),
-    'graph.collapsed.set': () => ({ ok: true }),
-    'graph.cleanup.scan': () => ({ rows: [{ id: 'wt-old', worktreeId: 'wt-old', project: 'acme-portal', name: 'feat/acme-old', keep: null, lastActive: Date.now() - 20 * 86_400_000, merge: 'merged', outcome: null }], at: 1, error: null }),
-    'graph.open': (i: unknown) => { opened.push(String((i as { id: string }).id)); return { ok: true } },
-  } as never })
-  view = await mount(panel, { host: h })
-  await view.press({ text: /ready to remove/ })
-  assert.ok(view.find({ text: /Idle/ }), 'the workspace details show')
-  assert.deepEqual(opened, [])
-})
-
 test('stuck minutes read in hours past sixty; Today keeps four limits; Direction says a fixed sentence', () => {
   assert.equal(stuckText({ kind: 'idle', minutes: 90 }), 'no activity for 1 h 30 min')
   const windows = [80, 81, 82, 83, 84, 85].map((used, i) => ({ label: `W${i}`, used, resetsAt: null }))

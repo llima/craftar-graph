@@ -77,8 +77,6 @@ test('one of a thing is singular, on the Canvas and in the panel', () => {
   assert.deepEqual([1, 2].map((n) => t('cg.worker.refreshed', { n })), ['refreshed (1 agent)', 'refreshed (2 agents)'])
   assert.deepEqual([1, 2].map((d) => t('cg.cleanup.idleDays', { d })), ['idle 1 day', 'idle 2 days'])
   assert.deepEqual([1, 2].map((n) => t('cg.cleanup.detail.days', { n })), ['1 day', '2 days'])
-  assert.deepEqual([1, 2].map((d) => t('cg.account.runsOutDays', { d })), ['runs out in 1 day', 'runs out in 2 days'])
-  assert.deepEqual(['1', '12.3M'].map((n) => t('cg.cost.tokensFormat', { n })), ['1 token', '12.3M tokens'])
 })
 
 test('a wrapper tag around pasted text is dropped and the text inside stays', () => {

@@ -16,14 +16,6 @@ export const STRINGS: Record<string, string> = {
   'ab.permission': 'waiting on a permission request for {m}',
   'ab.loop': 'going in circles: the same thing {n|# time|# times}{what}',
 
-  // --- Filter (from SG addonb-panel.tsx) ---
-  'ab.filterAll': 'All',
-  'ab.filterNeeds': 'Waiting',
-  'ab.filterStuck': 'Stuck',
-  'ab.filterLabel': 'Show',
-  'ab.noneStuck': 'Nobody is stuck',
-  'ab.noneNeeds': 'Nobody is waiting for you',
-
   // --- Time formats (from SG panel.tsx) ---
   'ab.min': '{m} min',
   'ab.h': '{h} h',
@@ -36,17 +28,13 @@ export const STRINGS: Record<string, string> = {
   // Panel sections
   'cg.section.today': 'Today',
   'cg.section.direction': 'Direction',
-  'cg.section.cost': 'Cost',
-  'cg.section.account': 'Account',
   'cg.section.cleanup': 'Cleanup',
-  'cg.section.agents': 'Agents',
 
   // Empty states
   'cg.empty.noPlans': 'No plans found',
   'cg.empty.noTokenData': 'No token data',
   'cg.empty.noAccounts': 'No accounts',
   'cg.empty.scanning': 'Scanning...',
-  'cg.canvasHint': "The Canvas also opens from Orca's + menu or the command palette: Craftar Graph Canvas.",
   'cg.empty.noWorkspaces': 'No workspaces',
   'cg.empty.noAgents': 'No agents running in Orca',
 
@@ -58,13 +46,24 @@ export const STRINGS: Record<string, string> = {
   'cg.canvasOpen.noWorkspace': "No Canvas file here, and none was created: use Orca's + menu, Craftar Graph Canvas.",
   'cg.canvasOpen.notShown': 'Not confirmed that the Canvas opened. Its file is at the root of this workspace: if you do not see it, open it from the file list.',
   'cg.tabs.label': 'Views',
-  'cg.tabs.overview': 'Overview',
   'cg.tabs.feed': 'Feed',
   'cg.tabs.feedCount': 'Feed ({n})',
   'cg.tabs.tasks': 'Tasks',
-  'cg.feed.waiting': 'Waiting for you',
+  'cg.feed.waiting': '{n|# agent waits|# agents wait} for you',
   'cg.feed.none': 'Nothing waits for you',
-  'cg.tasks.progress': '{n}% done',
+  'cg.feed.waitingList': 'Agents that wait for you',
+  'cg.feed.stuckList': 'Agents that look stuck',
+  'cg.tasks.group': '{label} ({n})',
+  'cg.tasks.more': '{label}, continued',
+  'cg.tasks.needs': 'Needs you',
+  'cg.tasks.working': 'Working',
+  'cg.tasks.waits': 'Waits for workers',
+  'cg.tasks.done': 'Finished',
+  'cg.row.needs': 'needs you',
+  'cg.row.working': 'working',
+  'cg.row.waits': 'waits',
+  'cg.row.done': 'finished',
+  'cg.row.limit': 'limit',
 
   // Notes
   'cg.cleanup.note': 'Removes nothing: remove a workspace in Orca yourself.',
@@ -81,7 +80,6 @@ export const STRINGS: Record<string, string> = {
   // State texts
   'cg.state.since': '{state} since {m} min',
   'cg.state.stuck': 'stuck',
-  'cg.state.subagent': 'subagent',
 
   // Link texts (source labels)
   'cg.link.coordinates': 'coordinates {n|# agent|# agents}',
@@ -91,17 +89,15 @@ export const STRINGS: Record<string, string> = {
   'cg.link.noLink': 'no recorded link',
 
   // View texts
-  'cg.view.waiting': 'Waiting: {title}',
-  'cg.view.in': 'in {worktree}',
 
   // Today section
-  'cg.today.working': '{n} working',
-  'cg.today.waiting': '{n} waiting',
-  'cg.today.stuck': '{n} stuck',
-  'cg.today.doneSince': '{n} done since the plugin started at {time}',
-  'cg.today.tokensToday': '{tokens|# token|# tokens} today',
-  'cg.today.tokensTodayPartial': '{tokens|# token|# tokens} today (partial)',
-  'cg.today.tightest': 'tightest {label} {pct}%',
+  'cg.today.working': 'Working',
+  'cg.today.waiting': 'Waiting',
+  'cg.today.stuck': 'Stuck',
+  'cg.today.doneSince': 'Finished since {time}',
+  'cg.today.tokensToday': 'Tokens today',
+  'cg.today.tokensTodayPartial': 'Tokens today (partial)',
+  'cg.today.tightest': 'Tightest limit',
   'cg.today.waitingForYou': 'waiting for you',
   'cg.today.finished': 'finished',
   'cg.today.staleWorkspace': 'stale workspace',
@@ -123,20 +119,10 @@ export const STRINGS: Record<string, string> = {
 
   // Cost section
   'cg.cost.unavailable': 'Session history is not available',
-  'cg.cost.tokensFormat': '{n|# token|# tokens}',
-  'cg.cost.todaySince': 'Today, since {time}',
-  'cg.cost.allTime': 'All time, every session the plugin reads',
 
   // Account section
   'cg.account.active': 'active',
   'cg.account.inactive': 'inactive',
-  'cg.account.left': '{left}% left',
-  'cg.account.resets': 'resets {time}',
-  'cg.account.runsOut': 'runs out in {time}',
-  'cg.account.exhausted': 'exhausted',
-  'cg.account.runsOutMin': 'runs out in {m} min',
-  'cg.account.runsOutH': 'runs out in {h}h {m}m',
-  'cg.account.runsOutDays': 'runs out in {d|# day|# days}',
   'cg.account.window.session': 'Session',
   'cg.account.window.fableWeek': 'Fable week',
   'cg.account.window.week': 'Week',
@@ -155,8 +141,6 @@ export const STRINGS: Record<string, string> = {
 
   // Callout titles
   'cg.callout.direction': 'Plan not shown',
-  'cg.callout.cost': 'Cost not available',
-  'cg.callout.account': 'Accounts not available',
   'cg.callout.cleanup': 'Cleanup not available',
   'cg.callout.snapshot': 'Orca not readable',
 

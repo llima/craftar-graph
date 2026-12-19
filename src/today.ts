@@ -8,11 +8,12 @@
 // The Today section: the digest computed on demand from buildDigest of digest.ts.
 // No cards, no store, no ledger, no schedule, no model retell. English only, no dash, every text masked.
 
-import type { Tree, TreeAgent } from './types'
+import type { Tree } from './types'
 import type { Account } from './accounts'
 import type { CleanupRow, CleanupMerge } from './cleanup'
 import { maskSecrets } from './console'
 import { stuckText } from './stuck'
+import { formatTime } from './views'
 import { t } from './i18n'
 
 /** How many items to show in the digest list. */
@@ -93,39 +94,18 @@ function formatTokens(n: number): string {
   return String(n)
 }
 
-export function digestLine(d: Digest): string {
-  const date = new Date(d.since)
-  const hh = String(date.getHours()).padStart(2, '0')
-  const mm = String(date.getMinutes()).padStart(2, '0')
-  const parts: string[] = []
-
-  // Workers summary
+/** The digest as short pairs; a number that is not known, or nobody stuck, has none. */
+export function digestPairs(d: Digest): { label: string; value: string }[] {
   const { working, waiting, done } = d.workers
-  parts.push(t('cg.today.working', { n: working }))
-  parts.push(t('cg.today.waiting', { n: waiting }))
-  // Stuck only when > 0
-  if (d.stuck > 0) {
-    parts.push(t('cg.today.stuck', { n: d.stuck }))
-  }
-  // Done since the plugin started counting
-  parts.push(t('cg.today.doneSince', { n: done, time: `${hh}:${mm}` }))
-
-  // Tokens
-  if (d.tokens.spent !== null) {
-    const tokens = formatTokens(d.tokens.spent)
-    if (d.tokens.partial) {
-      parts.push(t('cg.today.tokensTodayPartial', { tokens }))
-    } else {
-      parts.push(t('cg.today.tokensToday', { tokens }))
-    }
-  }
-
-  // Tightest limit
-  if (d.tightest) {
-    parts.push(t('cg.today.tightest', { label: d.tightest.label, pct: d.tightest.used }))
-  }
-
-  return parts.join(', ')
+  const pairs = [
+    { label: t('cg.today.working'), value: String(working) },
+    { label: t('cg.today.waiting'), value: String(waiting) },
+  ]
+  if (d.stuck > 0) pairs.push({ label: t('cg.today.stuck'), value: String(d.stuck) })
+  pairs.push({ label: t('cg.today.doneSince', { time: formatTime(d.since) }), value: String(done) })
+  if (d.tokens.spent !== null) pairs.push({ label: t(d.tokens.partial ? 'cg.today.tokensTodayPartial' : 'cg.today.tokensToday'), value: formatTokens(d.tokens.spent) })
+  if (d.tightest) pairs.push({ label: t('cg.today.tightest'), value: `${d.tightest.label} ${d.tightest.used}%` })
+  return pairs
 }
 
 function entryOf(kind: TodayKind, id: string, at: number, title: string, line: string, agentId: string | null, worktreeKey?: string, row?: CleanupRowSummary): TodayEntry {

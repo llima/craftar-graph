@@ -1,17 +1,12 @@
-import { afterEach, mockHost, mount, mountWorker, test, type TestPanel } from 'orca/testing'
+import { mockHost, mountWorker, test } from 'orca/testing'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as main from './worker'
-import * as panel from './panel'
 import { STRINGS } from './strings'
 import { t } from './i18n'
-import { buildTree } from './model'
-import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 
 main.setAntigravityForTests({ open: null })
-let view: TestPanel | undefined
-afterEach(() => view?.unmount())
 
 test('storage keeps only section keys, never a worktree id or a path', async () => {
   main.setCliRunnerForTests(async (args) => (args[0] === 'worktree' ? { worktrees: [] } : args[0] === 'terminal' ? { terminals: [] } : {}))
@@ -24,45 +19,7 @@ test('storage keeps only section keys, never a worktree id or a path', async () 
   await w.deactivate()
 })
 
-const T = buildTree({
-  worktrees: [worktree({ agents: [
-    agent({ paneKey: 'tC:l', address: 'term_c', taskTitle: null, displayName: 'Coordinate acme', prompt: 'Plan the acme rollout across two agents' }),
-    agent({ paneKey: 'tK:l', address: 'term_k', taskTitle: 'Build acme child', parentPaneKey: 'tC:l' }),
-  ] })],
-  terminals: [terminal('term_c', 'tC', 'l'), terminal('term_k', 'tK', 'l')], dispatches: [], runs: [],
-})
-
-function host(tree = T) {
-  return mockHost({ requests: {
-    'graph.snapshot': () => ({ tree, at: 1, error: null }),
-    'graph.collapsed.get': () => ({}),
-    'graph.collapsed.set': () => ({ ok: true }),
-    'graph.open': () => ({ ok: true }),
-  } as never })
-}
-
-test('a coordinator expands to its children, and the selected one shows its description', async () => {
-  view = await mount(panel, { host: host() })
-  const tree = view.find({ label: t('cg.section.agents') })!
-  await view.expand(tree, 'tC:l')
-  assert.ok(view.find({ text: /Build acme child/ }), 'child drawn once the coordinator is open')
-  await view.selectItem(tree, 'tC:l')
-  assert.ok(view.find({ text: /Plan the acme rollout/ }), 'description drawn')
-  assert.deepEqual(view.warnings, [])
-})
-
-test('the Show filter appears only while an agent is stuck', async () => {
-  view = await mount(panel, { host: host() })
-  assert.equal(view.find({ label: 'Show' }), null)
-  view.unmount()
-  const stuck = structuredClone(T)
-  stuck.agents['tK:l'].stuck = { kind: 'idle', minutes: 40 }
-  view = await mount(panel, { host: host(stuck) })
-  assert.ok(view.find({ label: 'Show' }))
-})
-
 test('every text the panel shows comes from the dictionary', () => {
-  assert.equal(t('ab.filterStuck'), 'Stuck')
   assert.equal(t('ab.min', { m: 5 }), '5 min')
   const src = readFileSync(join(import.meta.dirname, 'panel.tsx'), 'utf8')
   // No visible literal: no JSX text child, and no title=, label=, placeholder= given as a string literal.
@@ -84,13 +41,7 @@ test('no shown sentence outside the dictionary in the modules that build panel t
     'agy.ts:agy:',
     'cleanup.ts:refs/heads/',
     'cost.ts:task:',
-    'panel.tsx:: ${reset ? ',
-    'panel.tsx:cg.cleanup.keep.',
-    'panel.tsx:cg.cleanup.merge.',
-    'panel.tsx:project:',
-    'view.ts:project:',
-    'view.ts:sub::',
-    'view.ts:waiting:',
+    'panel.tsx:cg.tasks.',
   ])
   const bad: string[] = []
   for (const f of files) {

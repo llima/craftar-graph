@@ -190,7 +190,7 @@ test('a refresh by hand is never held back', async () => {
 
 test('the panel says when it opens, and only then', async () => {
   const asked: unknown[] = []
-  const host = mockHost({ requests: { 'graph.snapshot': (input: unknown) => { asked.push(input); return { tree: { projects: [], agents: {} }, at: 1, error: null } }, 'graph.collapsed.get': () => ({}) } as never })
+  const host = mockHost({ requests: { 'graph.snapshot': (input: unknown) => { asked.push(input); return { tree: { projects: [], agents: {} }, at: 1, error: null } } } as never })
   const view = await mount(panel, { host })
   assert.deepEqual(asked, [{ fresh: false, watching: true, opened: true }])
   await view.post('graph.changed', {})
