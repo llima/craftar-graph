@@ -16,7 +16,7 @@ const tree = (): Tree => ({ projects: [{ name: 'acme-shop', worktrees: [wt('wt-a
 
 test('Feed: a waiting card is the mockup\'s: project and branch in one span, then the from chip', () => {
   const html = feedHtml(feedCards(tree()), null, [])
-  assert.match(html, /<span>acme-shop \u00b7 feat\/coupons<\/span><span class="c-from"><svg[\s\S]*?<\/svg><b>AGENT 3 acme coupon api<\/b><span>this computer<\/span><\/span><time class="c-at">/)
+  assert.match(html, /<span class="c-where" title="acme-shop \u00b7 feat\/coupons">acme-shop \u00b7 feat\/coupons<\/span><span class="c-from"><svg[\s\S]*?<\/svg><b>AGENT 3 acme coupon api<\/b><span>this computer<\/span><\/span><time class="c-at">/)
 })
 
 test('Feed: a Today entry is the mockup\'s row: time, engine icon, one div with who and what', () => {

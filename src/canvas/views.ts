@@ -213,7 +213,7 @@ export function feedHtml(cards: FeedCard[], digest: Digest | null, entries: Toda
     const fromChip = `<span class="c-from">${icon(card.engine)}<b>${esc(card.agent)}</b><span>this computer</span></span>`
     const whyHtml = card.why ? `<p class="c-note">${esc(card.why)}</p>` : ''
     parts.push(`<article class="card needs">
-<header class="c-top"><span class="c-type ${typeClass}">${esc(card.type)}</span><span>${esc(card.project)} \u00b7 ${esc(card.branch)}</span>${fromChip}${card.at === null ? '' : `<time class="c-at">${formatTime(card.at)}</time>`}</header>
+<header class="c-top"><span class="c-type ${typeClass}">${esc(card.type)}</span><span class="c-where" title="${esc(card.project)} \u00b7 ${esc(card.branch)}">${esc(card.project)} \u00b7 ${esc(card.branch)}</span>${fromChip}${card.at === null ? '' : `<time class="c-at">${formatTime(card.at)}</time>`}</header>
 <h3 class="c-title">${esc(card.title)}</h3>${whyHtml}
 </article>`)
   }

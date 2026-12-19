@@ -90,7 +90,8 @@ export function cardHtml(node: CanvasNode): string {
       }).join('')}</div>`
     : ''
 
-  const logHtml = node.log.map(lineHtml).join('')
+  // Newest first: the styles draw the lines from the bottom up, and one that does not fit whole is not shown.
+  const logHtml = node.log.map(lineHtml).reverse().join('')
 
   // Icon: avatar for bots, else engine icon (the mockup has no letter avatar)
   let iconHtml: string
@@ -109,7 +110,7 @@ export function cardHtml(node: CanvasNode): string {
   if (foot) {
     const footParts: string[] = []
     if (foot.left) footParts.push(`<span>${esc(foot.left)}</span>`)
-    if (foot.ws) footParts.push(`<span class="ws">${esc(foot.ws)}</span>`)
+    if (foot.ws) footParts.push(`<span class="ws" title="${esc(foot.ws)}">${esc(foot.ws)}</span>`)
     footParts.push(`<span class="host">${esc(foot.host)}</span>`)
     if (foot.tok !== null) footParts.push(`<span class="tok">${esc(short(foot.tok))}</span>`)
     if (foot.age !== null) footParts.push(`<span>${esc(shortAge(foot.age, Date.now()))}</span>`)
@@ -119,7 +120,7 @@ export function cardHtml(node: CanvasNode): string {
   return `<div class="node ${stateClass}${needsClass}${workerClass}${sizeClass}" data-id="${esc(c.id)}" style="left:${node.x}px;top:${node.y}px">
 ${wof}<div class="ntop">${iconHtml}<div class="ntitle" title="${esc(c.name)}">${esc(c.name)}</div></div>
 <div class="nsub"><span class="mark"></span><span class="state">${esc(stateLabel)}</span>${node.what ? `<span class="what" title="${esc(node.what)}">${esc(node.what)}</span>` : ''}</div>
-${subsHtml}<div class="nlog">${logHtml}</div>
+${subsHtml}<div class="nlog"><div class="nlines">${logHtml}</div></div>
 ${footHtml}
 </div>`
 }
@@ -171,11 +172,11 @@ export function regionHtml(region: Region): string {
   if (region.kind === 'project') {
     // Escape meta, then highlight "need you" part if present
     let metaHtml = esc(region.meta ?? '')
-    // If meta contains "N need you", wrap it in attn span
-    metaHtml = metaHtml.replace(/(\d+) need you/, '<span class="attn">$1 need you</span>')
+    // If meta contains "N need you" or "1 needs you", wrap it in attn span
+    metaHtml = metaHtml.replace(/\d+ needs? you/, '<span class="attn">$&</span>')
     const iconHtml = projIcon(region.name ?? '', region.icon)
     return `<div class="region project" data-frame="${esc(region.id)}" style="left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px">
-<div class="rhead">${iconHtml}<span class="rname">${esc(region.name ?? '')}</span><span class="rmeta">${metaHtml}</span></div>
+<div class="rhead" title="${esc([region.name, region.meta].filter(Boolean).join(' \u00b7 '))}">${iconHtml}<span class="rname">${esc(region.name ?? '')}</span><span class="rmeta">${metaHtml}</span></div>
 </div>`
   }
 
@@ -185,7 +186,7 @@ export function regionHtml(region: Region): string {
     const runHtml = region.run ? `<span class="runtag">${esc(region.run)}</span>` : ''
     const stripHtml = region.agents && region.agents.length > 0 ? strip(region.agents) : ''
     return `<div class="wtframe${need ? ' need' : ''}" data-frame="${esc(region.id)}" style="left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px">
-<div class="wthead">${bellHtml}<b class="wtb">${esc(region.branch ?? '')}</b><span class="hostchip">this computer</span>${runHtml}${stripHtml}</div>
+<div class="wthead">${bellHtml}<b class="wtb" title="${esc(region.branch ?? '')}">${esc(region.branch ?? '')}</b><span class="hostchip">this computer</span>${runHtml}${stripHtml}</div>
 </div>`
   }
 

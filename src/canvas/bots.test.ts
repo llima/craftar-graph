@@ -102,7 +102,7 @@ test('the card foot is the mockup\'s: branch, host, tokens when known, age', () 
   const c = l.nodes.find((n) => n.card.id === 'c')!
   const h = cardHtml(c)
   assert.match(h, /<div class="nmeta">/)
-  assert.match(h, /<span class="ws">wt-a<\/span>/)
+  assert.match(h, /<span class="ws" title="wt-a">wt-a<\/span>/)
   assert.match(h, /<span class="host">this computer<\/span>/)
   assert.match(h, /<span class="tok">3\.4M<\/span>/)
 })

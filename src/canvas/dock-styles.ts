@@ -13,6 +13,19 @@ export const DOCK_CSS: string = `
 .kpis { flex-wrap: wrap; gap: 12px 32px; height: 27px; overflow: hidden; }
 .navs, .acts, .vtabs { flex: none; }
 @media (max-width: 760px) { .bar { gap: 16px; } }
+/* A project frame's header: the mockup's one line, in the 62px above its tiles; counts that do not fit beside the name go below it. */
+.region.project .rhead { top: 0; height: 62px; flex-wrap: wrap; align-content: center; row-gap: 0; }
+.region.project .rname { max-width: calc(100% - 42px); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; }
+.region.project .rmeta { max-width: 100%; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; }
+.wthead .wtb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* A card's console, from the bottom up: a line that does not fit whole wraps into a column out of sight, never cut. */
+.nlines { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column-reverse; flex-wrap: wrap; align-content: flex-start; row-gap: 2px; }
+.nlines .ln { width: 100%; margin-top: 0 !important; }
+.nlines .ln.run:last-child b { color: var(--sg-muted-fg); animation: none; }
+.nlines .ln.run:first-child b { color: var(--sg-fg); animation: breathe 1.6s ease-in-out infinite; }
+/* A feed card's project and branch give way before its time does. */
+.c-top .c-type, .c-top .c-at { flex: none; }
+.c-top .c-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* The No activity row: a name too long for it ends in an ellipsis inside its chip, and +N says what did not fit. */
 .idlec { min-width: 0; }
 .idlec b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
