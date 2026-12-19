@@ -18,8 +18,9 @@ orca-ide plugin install llima/craftar-graph
 ```
 
 You need Orca 1.4.312 or later. On Windows and macOS the CLI is `orca`. Orca installs it as `llima.craftar-graph` and asks you to
-approve its access first. It installs from the newest of the repository's `v<version>` tags. An install made from `main`
-before there was a tag keeps following `main` when you update it.
+approve its access first. It installs from the newest of the repository's `v<version>` tags. An install that names the
+branch, `llima/craftar-graph@main`, follows `main` when you update it. One that named no version before there was a tag stays on
+its commit until you install again.
 
 ## Releases
 
