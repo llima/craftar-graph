@@ -202,11 +202,25 @@ const runKey = (run: RunHandles): string => run.dir ?? run.run
 /**
  * The coordinator's terminal of each run that holds no coordinator.handle, by run: the one tab so named in a worktree of
  * the run's live agents. A guess is made only when nothing speaks against it: one such tab and no more, one agent in it,
- * no run's file that names it, and no second run that would take it too.
+ * no run's file that names it, no second run that would take it too, and no run with a live agent there that has lost
+ * the coordinator its file names (the tab may well be that run's own coordinator, opened again).
  */
 function coordinatorsByTab(runs: RunHandles[], terminals: RawTerminal[], agentAt: (handle: string) => { worktreeId: string } | undefined): Map<string, string> {
   const named = new Set(runs.flatMap((r) => [...(r.coordinator ? [r.coordinator] : []), ...r.agents]))
   const tabs = terminals.filter((t) => COORDINATOR_TAB.test(t.title.trim()))
+  // For runs that lost their coordinator (file exists but coordinator is not live), track which worktrees hold their
+  // live agents: a tab in such a worktree is contested even if no file names it.
+  const contested = new Set<string>()
+  for (const run of runs) {
+    if (!run.coordinatorFile) continue
+    // A run "lost its coordinator" when its file exists but the coordinator is not a live agent
+    const coordLive = run.coordinator && agentAt(run.coordinator)
+    if (coordLive) continue
+    for (const h of run.agents) {
+      const wt = agentAt(h)?.worktreeId
+      if (wt) contested.add(wt)
+    }
+  }
   const picked = new Map<string, string>()
   for (const run of tabs.length > 0 ? runs : []) {
     if (run.coordinator || run.coordinatorFile) continue
@@ -214,6 +228,8 @@ function coordinatorsByTab(runs: RunHandles[], terminals: RawTerminal[], agentAt
     const here = tabs.filter((t) => worktrees.has(agentAt(t.handle)?.worktreeId ?? t.worktreeId ?? ''))
     const panes = here.filter((t) => agentAt(t.handle))
     if (new Set(here.map((t) => t.tabId)).size !== 1 || panes.length !== 1 || named.has(panes[0].handle)) continue
+    const tabWt = agentAt(panes[0].handle)?.worktreeId ?? ''
+    if (contested.has(tabWt)) continue
     picked.set(runKey(run), panes[0].handle)
   }
   const takers = [...picked.values()]
@@ -392,8 +408,8 @@ export function buildTree(input: {
   const sortedRuns = [...input.runs].sort((a, b) => order(a.run, b.run) || order(runKey(a), runKey(b)))
   const byTab = coordinatorsByTab(sortedRuns, input.terminals, (handle) => byPaneKey.get(handleToPane.get(handle) ?? ''))
 
-  // Track claims for alsoClaimedBy
-  const claims = new Map<string, { key: string; run: string; coordId: string }[]>()
+  // Track claims for alsoClaimedBy: file-backed claims beat name-based ones
+  const claims = new Map<string, { key: string; run: string; coordId: string; byFile: boolean }[]>()
 
   for (const run of sortedRuns) {
     // Find coordinator
@@ -406,6 +422,7 @@ export function buildTree(input: {
 
     // Set run name on coordinator
     coordinator.run = run.run
+    const byFile = !!run.coordinator || !!run.coordinatorFile
 
     // Process agent handles
     for (const handle of run.agents) {
@@ -416,20 +433,21 @@ export function buildTree(input: {
 
       // Track claim
       const existing = claims.get(agent.id) ?? []
-      existing.push({ key: runKey(run), run: run.run, coordId: coordinator.id })
+      existing.push({ key: runKey(run), run: run.run, coordId: coordinator.id, byFile })
       claims.set(agent.id, existing)
     }
   }
 
-  // Apply claims: last run wins
+  // Apply claims: a file-backed claim beats one by name; among claims of the same kind the last run wins
   for (const [agentId, agentClaims] of claims) {
     const agent = byPaneKey.get(agentId)
     if (!agent) continue
     // Skip if already has parent
     if (agent.parentId) continue
 
-    // Last claim wins (runs were sorted by name)
-    const winner = agentClaims[agentClaims.length - 1]
+    // File-backed claims take precedence; among same kind, last wins (runs sorted by name)
+    const fileClaims = agentClaims.filter((c) => c.byFile)
+    const winner = fileClaims.length > 0 ? fileClaims[fileClaims.length - 1] : agentClaims[agentClaims.length - 1]
     const coordinator = byPaneKey.get(winner.coordId)
     if (!coordinator || coordinator === agent) continue
     if (createsCycle(agent.id, coordinator.id, getParent)) continue

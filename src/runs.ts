@@ -37,7 +37,12 @@ export const nodeRunFs: RunFs = {
   },
   readFile: (path: string) => readFileSync(path, 'utf8'),
   stamp: (path: string) => {
-    const s = lstatSync(path, { throwIfNoEntry: false })
+    let s
+    try {
+      s = lstatSync(path, { throwIfNoEntry: false })
+    } catch {
+      return null
+    }
     if (!s || Date.now() - Math.max(s.mtimeMs, s.ctimeMs) < FRESH_MS) return null
     return `${s.mode}:${s.dev}:${s.ino}:${s.size}:${s.mtimeMs}:${s.ctimeMs}`
   },
@@ -57,7 +62,8 @@ const OLD_DEFAULT = '~/.local/share/craftar/orchestration/runs'
 
 /** The runs folders a setting names: every workspace's for the default, else the one folder written there. */
 function runsDirs(setting: string, home: string, fs: RunFs): string[] {
-  if (setting !== ALL_RUNS && setting !== OLD_DEFAULT) return [expandHome(setting, home)]
+  const trimmed = setting.replace(/\/+$/, '').trim()
+  if (trimmed && trimmed !== ALL_RUNS && trimmed !== OLD_DEFAULT) return [expandHome(trimmed, home)]
   const share = join(home, '.local', 'share')
   let names: string[]
   try {

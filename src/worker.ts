@@ -227,9 +227,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       refreshSeconds = clampRefresh(s.refreshSeconds)
       currentRefreshForTests = refreshSeconds
       craftarRuns = s.craftarRuns !== false
-      if (typeof s.craftarRunsDir === 'string' && s.craftarRunsDir.trim()) {
-        craftarRunsDir = s.craftarRunsDir.trim()
-      }
+      craftarRunsDir = typeof s.craftarRunsDir === 'string' && s.craftarRunsDir.trim() ? s.craftarRunsDir.trim() : ALL_RUNS
       planPath = typeof s.planPath === 'string' ? s.planPath.trim() : ''
       pricePerMillion = typeof s.pricePerMillion === 'string' ? s.pricePerMillion.trim() : ''
       cliPath = findOrcaCli(typeof s.orcaCli === 'string' ? s.orcaCli : '', process.env.PATH ?? '')
