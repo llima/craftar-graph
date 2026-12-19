@@ -78,6 +78,8 @@ The actions it can take:
 
 0.5.0 gives each subagent a small card of its own, marks every state as Orca's sidebar does, shows a new state as soon as the worker has read it, and downloads the favicon of every project on the Canvas. It ran only in a headless browser with made-up `acme` data, and was not yet seen in Orca.
 
+0.5.1 fixes the panel's Today list: an agent that had finished in the last day and waited again gave it two rows with one key. Orca refuses to draw a panel with a repeated key, so in a test the panel stayed as it was before that.
+
 Measured for 0.3.0 on 2026-12-18, on a build of its code before the Send again button, without its shortcut: in a real Orca, the worker's send of a two-line text to a throwaway Claude terminal arrived as one message with both lines, submitted once. Orca's own help for `terminal send` points to `orchestration send` for messaging another agent; the drawer uses `terminal send --enter` because it types what a person wrote into the terminal they opened. The drawer itself (Shift+Enter, Send, Enter, the Not confirmed line, the hold and Send again) ran only in a headless browser with made-up `acme` data, never inside Orca. Only Claude was measured.
 
 Not measured: whether a Kiro run started without a terminal tab appears in Orca's `worktree ps`.
