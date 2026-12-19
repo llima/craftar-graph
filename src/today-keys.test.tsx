@@ -21,6 +21,11 @@ function finishedAndWaiting(): TodayEntry[] {
   noteStates(mem, t, now)
   return todayEntries({ tree: t, mem, accounts: [], now })
 }
+/** Two accounts that share one key, each close to its limit. */
+function oneKeyTwice(): TodayEntry[] {
+  const account = { key: '8a1b2c3d4e5f', provider: 'claude', label: 'Claude 8a1b2c', active: true, plan: null, note: null, windows: [{ label: 'Week', used: 82, resetsAt: null }] }
+  return todayEntries({ tree: tree('working'), mem: newTodayMemory(now), accounts: [account, { ...account, active: false }], now })
+}
 const distinct = (entries: TodayEntry[]) => assert.equal(new Set(todayKeys(entries)).size, entries.length, todayKeys(entries).join(' '))
 
 test('Today: an agent that finished and waits again has both entries, each with a key of its own', () => {
@@ -30,8 +35,7 @@ test('Today: an agent that finished and waits again has both entries, each with 
 })
 
 test('Today: two accounts with one key still have distinct keys', () => {
-  const account = { key: '8a1b2c3d4e5f', provider: 'claude', label: 'Claude 8a1b2c', active: true, plan: null, note: null, windows: [{ label: 'Week', used: 82, resetsAt: null }] }
-  const entries = todayEntries({ tree: tree('working'), mem: newTodayMemory(now), accounts: [account, { ...account, active: false }], now })
+  const entries = oneKeyTwice()
   assert.equal(entries.length, 2)
   distinct(entries)
 })
@@ -42,7 +46,7 @@ test('Feed says who waits once, keeps what that agent finished, says nothing of 
   console.error = (...a: unknown[]) => { said.push(a.join(' ')) }
   console.warn = console.error
   try {
-    let entries = finishedAndWaiting()
+    let entries = [...finishedAndWaiting(), ...oneKeyTwice()]
     const digest = { since: 1, workers: { working: 0, waiting: 1, done: 0 }, stuck: 0, tokens: { spent: null, partial: false }, tightest: null }
     view = await mount(panel, { host: mockHost({ requests: {
       // JSON only, as the worker's answer is
@@ -58,10 +62,10 @@ test('Feed says who waits once, keeps what that agent finished, says nothing of 
       walk(view!.tree())
       return lines.sort()
     }
-    assert.deepEqual(rows(), ['finished', 'needs you'])
+    assert.deepEqual(rows(), ['finished', 'limit', 'limit', 'needs you'])
     entries = entries.filter((e) => e.kind !== 'done')
     await view.post('graph.changed', {})
-    assert.deepEqual(rows(), ['needs you'])
+    assert.deepEqual(rows(), ['limit', 'limit', 'needs you'])
     assert.deepEqual([...said, ...view.errors.map((e) => JSON.stringify(e)), ...view.warnings].filter((x) => /key/i.test(x)), [])
   } finally {
     Object.assign(console, before)
