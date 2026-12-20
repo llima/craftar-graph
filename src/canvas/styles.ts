@@ -94,7 +94,7 @@ ${TABS_CSS}
 .chat .send:disabled { opacity: .45; cursor: default; }
 .stage { position: relative; overflow: hidden; cursor: grab; }
 .stage.drag { cursor: grabbing; }
-.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; -webkit-user-select: none; user-select: none; }
 .edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 1; }
 .edges path { fill: none; stroke: var(--sg-line); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .edges path.run { stroke: var(--cg-run); stroke-width: 1.8; }

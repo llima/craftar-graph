@@ -34,6 +34,8 @@ Open the Canvas from Orca's `+` menu or the command palette ("Craftar Graph Canv
 
 Or press **Open Canvas** at the top of the side panel. It looks for plain `.cgcanvas` files (not a link or a folder with that ending) at the root of the workspace in focus, no deeper, and opens `untitled.cgcanvas`, or else the first by name. When there is none it creates an empty `untitled.cgcanvas` there, the same file the `+` menu leaves, and opens it. A link or a folder under that name is not followed, opened nor replaced. With no workspace in focus, one on another computer (SSH, WSL or a paired Orca server) or a folder it cannot write, it writes nothing and says to use the `+` menu.
 
+Drag the Canvas to move it, and use the wheel or the zoom buttons to zoom. The board's text cannot be selected, so a drag highlights nothing, and neither does a double click on a card; the drawer's conversation, the Feed and Tasks keep their text selectable, to copy from.
+
 The header numbers show working and waiting agent counts, tokens today, and the busiest account window (when it runs out at this pace and when it resets). The console lines on each card come from `agent read`, masked and kept in memory only, read only while a Canvas is open, on a pass every 15 s, sooner while a session is still unread (1.5 s) and 200 ms after the Canvas asks (8 sessions a pass, 3 at once, not again within 25 s). The Canvas counts as open until 20 s after its last request; it asks every 5 s.
 
 ### Side panel
@@ -166,7 +168,7 @@ The worker's log (`orca plugin logs`) says when history could not be read, when 
 
 ## Status
 
-1.0.0 is the content of 0.9.6. Its owner reports using it in Orca on Linux: the Canvas and its drawer, the side panel since 0.9.2, its Worktrees tab, and the drawer's messages drawn as Markdown.
+1.0.1 is 1.0.0 with one change: dragging the Canvas moves it and no longer selects the text of the cards it crosses (a card's text cannot be selected at all now). Text in the drawer, the Feed and Tasks can still be selected and copied. 1.0.0 is the content of 0.9.6. Its owner reports using it in Orca on Linux: the Canvas and its drawer, the side panel since 0.9.2, its Worktrees tab, and the drawer's messages drawn as Markdown.
 
 Measured in Orca 1.4.314 with throwaway Claude Code terminals and made-up text: the worker's send of a reply, and the code that reads a question and sends its answer, run outside the plugin.
 
