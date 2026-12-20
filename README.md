@@ -168,6 +168,8 @@ The worker's log (`orca plugin logs`) says when history could not be read, when 
 
 ## Status
 
+1.1.1 reads a long question whose rows hold a dash, an arrow, a bullet or a check mark: when `worktree ps` cut it at 400 characters, the drawer showed only the question's text before. A soft hyphen in such a question now gives no form, since a terminal draws it in no cell. Not yet run in Orca.
+
 1.1.0 makes each Waiting for you card of the side panel's Feed open that agent's terminal in Orca, on a click, Enter or Space, as Open session does in Tasks. A chat's card says to open it from Orca. If the agent or its terminal is gone, the panel says so and reads the list again, and Open session in Tasks now says a refusal too, which it dropped before. Not yet run in Orca.
 
 1.0.2 reads the question form of a Claude Code session started with a name (`claude --name`), whose drawer showed only the question's text before. 1.0.1 is 1.0.0 with one change: dragging the Canvas moves it and no longer selects the text of the cards it crosses (a card's text cannot be selected at all now). Text in the drawer, the Feed and Tasks can still be selected and copied. 1.0.0 is the content of 0.9.6. Its owner reports using it in Orca on Linux: the Canvas and its drawer, the side panel since 0.9.2, its Worktrees tab, and the drawer's messages drawn as Markdown.
