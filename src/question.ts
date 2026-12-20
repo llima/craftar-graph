@@ -25,8 +25,9 @@ const ROW = /^ {2}(?:❯| ) (\d+)\. (?:\[([ ✔])\] )?(.*)$/
 const FOOTER = /enter to (?:select|submit)|space to toggle/
 /** A short pane: the line that says how many rows of the form scrolled out of sight. */
 const SCROLLED = /^\s*[↑↓] \d+ more lines?$/
-/** A session with a name (`claude --name`): Claude Code draws it in one more rule, below the footer. */
-const NAMED_RULE = /^\s*─{8,} \S.* ─+$/
+/** A session with a name (`claude --name`): Claude Code draws it in one more rule below the footer, from the first
+ * column, the name closed by one rule character. */
+const NAMED_RULE = /^─{8,} \S.* ─$/
 
 /** An open question, as worktree ps gives it: its text, or null when none is open. */
 export function askedText(a: RawAgent): string | null {

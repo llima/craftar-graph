@@ -102,7 +102,7 @@ export const MANY = {
 
 /** A session started with a name (`claude --name acme-coord`): Claude Code draws the name in one more rule below the
  * footer. Measured in a real Claude Code 2.1.353 terminal on 2026-12-20 (Orca 1.4.314), acme text only. */
-export const NAMED_RULE = `${'─'.repeat(203)} acme-coord ─`
+export const NAMED_RULE = `${'─'.repeat(120)} acme-coord ─`
 const NAMED_Q = 'Para o portal da Acme (docs.acme.test), como organizar as páginas de referência? Hoje: guias = 12 arquivos (formato: markdown com front-matter); exemplos = curtos (estilo: código e saída); glossário = alfabético (ordem: termo, definição, links relacionados).'
 export const NAMED = {
   question: NAMED_Q,
