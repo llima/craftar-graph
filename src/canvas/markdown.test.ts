@@ -116,7 +116,7 @@ test('a message built to be slow or deep draws in time, keeps its words, and nev
 
 test('the drawer draws a message of the conversation as Markdown, falls back to its text, and leaves what was sent as typed', () => {
   const src = readFileSync(join(import.meta.dirname, 'drawer.ts'), 'utf8')
-  assert.match(src, /msgDiv\.className = `msg md \$\{item\.role === 'user' \? 'u' : 'a'\}`\n\s+try \{\n\s+drawMarkdown\(msgDiv, item\.text\)\n\s+\} catch \{[^}]*msgDiv\.textContent = item\.text/)
+  assert.match(src, /msgDiv\.className = `msg md \$\{item\.role === 'user' \? 'u' : 'a'\}`\n\s+try \{\n\s+drawMarkdown\(msgDiv, item\.text\)\n\s+\} catch \{[^}]*msgDiv\.classList\.remove\('md'\)\n\s+msgDiv\.textContent = item\.text/)
   assert.match(src, /sentDiv\.textContent = s\.text/)
   assert.equal(src.match(/drawMarkdown\(/g)!.length, 1)
 })

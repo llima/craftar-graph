@@ -185,6 +185,7 @@ export function createDrawer(
           drawMarkdown(msgDiv, item.text)
         } catch {
           // Whatever the Markdown could not draw is shown as the text it is.
+          msgDiv.classList.remove('md')
           msgDiv.textContent = item.text
         }
         conv.appendChild(msgDiv)
