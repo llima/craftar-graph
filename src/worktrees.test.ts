@@ -140,8 +140,8 @@ test('at most 200 worktrees are shown, those with work not committed first; the 
   assert.equal(view.rows.length, 200)
   assert.equal(view.more, 30)
   assert.equal(reads, 230, 'one status each, to rank them')
-  assert.ok(view.rows.some((r) => r.fullPath === '/home/acme/w229'), 'the last one, with a file not committed, is shown')
-  assert.ok(view.rows.some((r) => r.fullPath === '/home/acme/w0'), 'and the main checkout')
+  assert.ok(view.rows.some((r) => r.fullPath === '~/w229'), 'the last one, with a file not committed, is shown')
+  assert.ok(view.rows.some((r) => r.fullPath === '~/w0'), 'and the main checkout')
 })
 
 test('names, branches and paths are masked, and the home folder is ~', async () => {
@@ -169,4 +169,15 @@ test('in a bare repository no worktree is the main checkout, and a main checkout
   assert.equal(by['/home/acme/wt-a'].group, 'ready', 'a linked worktree of a bare repository is no main checkout')
   assert.equal(by['/home/acme/real/api'].inOrca, true)
   assert.equal(by['/home/acme/real/api'].group, 'active', 'its agent is found')
+})
+
+test('item 11: no row carries the home folder: the key is opaque and stable, the title is the path with ~', async () => {
+  const allowed = new Set<string>()
+  const git: GitRunner = async (_c, args) => (args[0] === 'worktree' ? { code: 0, out: Z('worktree /home/acme/shop', 'HEAD a', 'branch refs/heads/main', '', 'worktree /home/acme/shop/.worktrees/feat/a', 'HEAD b', 'branch refs/heads/feat/a', '') } : { code: 0, out: '' })
+  const read = () => readWorktreeView({ git, allowed, orca: [wt({ path: '/home/acme/shop', repo: 'acme-shop', agents: [] })], now: NOW, exists: () => true, platform: 'linux' })
+  const a = await read(), b = await read()
+  assert.ok(!JSON.stringify(a).includes('/home/acme'), JSON.stringify(a.rows.map((r) => [r.id, r.fullPath])))
+  assert.deepEqual(a.rows.map((r) => r.fullPath).sort(), ['~/shop', '~/shop/.worktrees/feat/a'])
+  assert.deepEqual(a.rows.map((r) => r.id), b.rows.map((r) => r.id))
+  assert.equal(new Set(a.rows.map((r) => r.id)).size, 2)
 })
