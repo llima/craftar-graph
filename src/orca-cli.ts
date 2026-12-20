@@ -28,22 +28,19 @@ export function findOrcaCli(
   }
 
   // Search PATH for the CLI.
-  const name = platform === 'win32' ? 'orca.exe' : orcaCliName(platform)
-  const sep = platform === 'win32' ? ';' : ':'
-  const entries = pathEnv.split(sep)
+  return findOnPath(platform === 'win32' ? 'orca.exe' : orcaCliName(platform), pathEnv, platform)
+}
 
-  for (const entry of entries) {
-    // Skip relative entries.
+/** A program of this name in an absolute entry of `pathEnv`, never a relative one. Git is found the same way. */
+export function findOnPath(name: string, pathEnv: string, platform: NodeJS.Platform = process.platform): string | null {
+  for (const entry of pathEnv.split(platform === 'win32' ? ';' : ':')) {
     if (!isAbsolute(entry)) continue
     const candidate = join(entry, name)
     try {
-      if (existsSync(candidate) && statSync(candidate).isFile()) {
-        return candidate
-      }
+      if (existsSync(candidate) && statSync(candidate).isFile()) return candidate
     } catch {
       // Skip entries we cannot stat.
     }
   }
-
   return null
 }
