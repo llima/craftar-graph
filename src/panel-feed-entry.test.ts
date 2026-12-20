@@ -11,10 +11,11 @@ const tree = buildTree({
   worktrees: [worktree({ agents: [agent({ paneKey: 'tA:l', address: 'term_a', conversationName: 'acme a', state: 'waiting' })] })],
   terminals: [terminal('term_a', 'tA', 'l')], dispatches: [], runs: [],
 })
-/** An event on an element of the list: `closest` finds a card only for a selector that names one. */
-const on = (dataset: Record<string, string>, extra: object = {}) => {
+/** An event on an element of the list: `closest` finds it only for a selector that matches its tag and data-open. */
+const on = (dataset: Record<string, string>, extra: object = {}, tag = 'article') => {
   let prevented = 0
-  const e = { target: { closest: (s: string) => (s.includes('data-open') ? { dataset } : null) }, preventDefault: () => { prevented++ }, ...extra }
+  const hits = (s: string) => s.split(',').map((x) => x.trim()).some((x) => x === '[data-open]' || x === `${tag}[data-open]`)
+  const e = { target: { closest: (s: string) => (hits(s) ? { dataset } : null) }, preventDefault: () => { prevented++ }, ...extra }
   return { e, prevented: () => prevented }
 }
 
@@ -74,5 +75,10 @@ test('a press on a Feed card opens that terminal; a refusal is said and the list
     list.on.click(on({ open: 'tA:l' }).e)
     await settle()
     assert.equal(say.hidden, true, 'an opening that worked clears the line')
+
+    open = new Error('')
+    list.on.click(on({ open: 'tA:l' }).e)
+    await settle()
+    assert.equal(say.textContent, 'Not confirmed that the terminal opened. Open it from Tasks, or in Orca.', 'a failed request says what is not known')
   })
 })
