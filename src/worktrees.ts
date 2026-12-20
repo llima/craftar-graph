@@ -14,6 +14,8 @@ const DAY = 86_400_000
 const RISK_AFTER = 2 * DAY
 const ACTIVE_WITHIN = DAY
 const MAX_ROWS = 200
+/** How many worktrees get the one cheap read that ranks them before the cap. */
+const MAX_STATUS = 500
 const AT_ONCE = 4
 
 export type WtEntry = { path: string; isMain?: boolean; branch: string | null; detached: boolean; bare: boolean; prunable: boolean; locked: boolean }
@@ -140,9 +142,19 @@ export async function readWorktreeView(d: WtDeps): Promise<WorktreesView> {
     repos.push({ name, cwd: p, entries })
   }
 
-  // Past the cap, every main checkout first: a repository is never left out whole
+  // Each worktree's status first, so that past the cap the ones with work not committed, or a folder gone, come first,
+  // then every main checkout, so that a repository is never left out whole
   const all = repos.flatMap((r) => r.entries.map((e) => ({ r, e, isMain: e.isMain === true })))
-  const shown = [...all.filter((x) => x.isMain), ...all.filter((x) => !x.isMain)].slice(0, MAX_ROWS)
+  const STATUS = ['status', '--porcelain=v2', '--branch', '--untracked-files=normal', '--ignore-submodules=all', '-z']
+  const read = await pool([...all.filter((x) => x.isMain), ...all.filter((x) => !x.isMain)].slice(0, MAX_STATUS), AT_ONCE, async (x) => {
+    const missing = x.e.prunable || !d.exists(x.e.path)
+    return { ...x, missing, st: missing ? null : await git(x.e.path, STATUS) }
+  })
+  const rank = (x: (typeof read)[number]) => {
+    const st = x.st?.code === 0 ? parseStatus(x.st.out) : null
+    return x.missing || (st && st.changed + st.untracked > 0) ? 0 : x.isMain ? 1 : 2
+  }
+  const shown = read.map((x, i) => ({ x, i })).sort((a, b) => rank(a.x) - rank(b.x) || a.i - b.i).map(({ x }) => x).slice(0, MAX_ROWS)
   const repoInfo = new Map<Repo, Promise<{ defaultBranch: string | null; hasRemote: boolean }>>()
   const info = (r: Repo) => {
     if (!repoInfo.has(r)) repoInfo.set(r, (async () => {
@@ -159,14 +171,12 @@ export async function readWorktreeView(d: WtDeps): Promise<WorktreesView> {
     return repoInfo.get(r)!
   }
 
-  const rows = await pool(shown, AT_ONCE, async ({ r, e, isMain }): Promise<WtRow> => {
+  const rows = await pool(shown, AT_ONCE, async ({ r, e, isMain, missing, st }): Promise<WtRow> => {
     const { defaultBranch, hasRemote } = await info(r)
     const w = orcaBy.get(key(e.path))
-    const missing = e.prunable || !d.exists(e.path)
     const f: WtFacts = { repo: r.name, path: e.path, branch: e.branch, defaultBranch, inOrca: !!w, isMain, missing, status: null, unpushed: null, hasRemote, merged: null, lastCommit: null, unreadable: false,
       agents: (w?.agents ?? []).map((a) => maskSecrets(String(a.displayName || a.agentType || 'agent'))) }
     if (!missing) {
-      const st = await git(e.path, ['status', '--porcelain=v2', '--branch', '--untracked-files=normal', '--ignore-submodules=all', '-z'])
       if (!st || st.code !== 0) f.unreadable = true
       else {
         f.status = parseStatus(st.out)

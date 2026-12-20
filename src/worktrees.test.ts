@@ -126,20 +126,22 @@ test('a repository whose list fails says so, and the rest still reads', async ()
   assert.ok(view.rows.length >= 4)
 })
 
-test('at most 200 worktrees are read; the rest are counted', async () => {
+test('at most 200 worktrees are shown, those with work not committed first; the rest are counted', async () => {
   const many = Array.from({ length: 230 }, (_, i) => `worktree /home/acme/w${i}\0HEAD a\0branch refs/heads/feat/w${i}\0`).join('\0') + '\0'
   const allowed = new Set<string>()
   let reads = 0
   const git: GitRunner = async (cwd, args) => {
     assert.ok(allowed.has(cwd))
     if (args[0] === 'worktree') return { code: 0, out: many }
-    if (args[0] === 'status') reads++
+    if (args[0] === 'status') { reads++; return { code: 0, out: cwd === '/home/acme/w229' ? Z('# branch.head feat/w229', '? lost') : '' } }
     return { code: 0, out: args[0] === 'remote' ? 'origin\n' : args[0] === 'rev-list' ? '0\n' : '' }
   }
-  const view = await readWorktreeView({ git, allowed, orca: [wt({ path: '/home/acme/w0', repo: 'acme', hostId: 'local', agents: [] })], now: NOW, exists: () => true, platform: 'linux' })
+  const view = await readWorktreeView({ git, allowed, orca: [wt({ path: '/home/acme/w0', repo: 'acme', agents: [] })], now: NOW, exists: () => true, platform: 'linux' })
   assert.equal(view.rows.length, 200)
   assert.equal(view.more, 30)
-  assert.equal(reads, 200)
+  assert.equal(reads, 230, 'one status each, to rank them')
+  assert.ok(view.rows.some((r) => r.fullPath === '/home/acme/w229'), 'the last one, with a file not committed, is shown')
+  assert.ok(view.rows.some((r) => r.fullPath === '/home/acme/w0'), 'and the main checkout')
 })
 
 test('names, branches and paths are masked, and the home folder is ~', async () => {
