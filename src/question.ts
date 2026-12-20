@@ -18,6 +18,8 @@ const INPUT_CUT = 160
 const RULE = /^\s*─{8,}\s*$/
 const ROW = /^ {2}(?:❯| ) (\d+)\. (?:\[([ ✔])\] )?(.*)$/
 const FOOTER = /enter to (?:select|submit)|space to toggle/
+/** A short pane: the line that says how many rows of the form scrolled out of sight. */
+const SCROLLED = /^\s*[↑↓] \d+ more lines?$/
 
 /** An open question, as worktree ps gives it: its text, or null when none is open. */
 export function askedText(a: RawAgent): string | null {
@@ -35,7 +37,7 @@ export function readForm(screen: unknown, a: RawAgent): Form | null {
   if (said === null || a.toolName !== 'AskUserQuestion' || typeof a.toolInput !== 'string') return null
   if (!s || s.source !== 'screen' || s.truncated || s.limited || !Array.isArray(s.tail)) return null
   const all = s.tail.map((l) => String(l).replace(/\u00a0/g, ' ').trimEnd())
-  const lines = all.slice(all.map((l) => RULE.test(l)).lastIndexOf(true) + 1).filter((l) => l !== '')
+  const lines = all.slice(all.map((l) => RULE.test(l)).lastIndexOf(true) + 1).filter((l) => l !== '' && !SCROLLED.test(l))
   const footer = lines.pop() ?? ''
   if (!footer.endsWith('esc to cancel') || !FOOTER.test(footer)) return null
 
@@ -52,13 +54,19 @@ export function readForm(screen: unknown, a: RawAgent): Form | null {
   if (first < 1) return null
   const question = flat(lines.slice(0, first).map((l) => l.replace(/^ {2}│ /, '')).join(' '))
 
-  const rows: { box: string | undefined; text: string[] }[] = []
+  const rows: { box: string | undefined; text: string[]; first: number }[] = []
+  // The widest row drawn: no line of the options is wider than where Claude Code wraps them
+  let width = 0
   for (const l of lines.slice(first)) {
     const row = l.match(ROW)
     if (row) {
       if (Number(row[1]) !== rows.length + 1) return null
-      rows.push({ box: row[2], text: [row[3].trim()] })
-    } else if (/^ {5,}\S/.test(l) || /^ {2}❯ {4}\S/.test(l)) rows[rows.length - 1].text.push(l.replace('❯', ' ').trim())
+      rows.push({ box: row[2], text: [row[3].trim()], first: l.length })
+      width = Math.max(width, l.length)
+    } else if (/^ {5,}\S/.test(l) || /^ {2}❯ {4}\S/.test(l)) {
+      rows[rows.length - 1].text.push(l.replace('❯', ' ').trim())
+      width = Math.max(width, l.length)
+    }
     else return null
   }
   const multi = rows[0].box !== undefined
@@ -69,19 +77,32 @@ export function readForm(screen: unknown, a: RawAgent): Form | null {
 
   // The labels, one by one, along what worktree ps says; the rest of a row is its description
   const before = `${question} (`
-  if (!said.startsWith(before) || !said.endsWith(')')) return null
-  let rest = said.slice(before.length, -1)
   const options: AskedOption[] = []
-  for (const [i, r] of rows.entries()) {
-    const end = i === rows.length - 1
-    const n = r.text.findIndex((_, k) => {
-      const label = flat(r.text.slice(0, k + 1).join(' '))
-      return label !== '' && (end ? rest === label : rest.startsWith(`${label} · `))
-    })
-    if (n < 0) return null
-    const label = flat(r.text.slice(0, n + 1).join(' '))
-    options.push({ label, description: flat(r.text.slice(n + 1).join(' ')) })
-    rest = rest.slice(label.length + 3)
+  if (said.startsWith(before) && said.endsWith(')')) {
+    let rest = said.slice(before.length, -1)
+    for (const [i, r] of rows.entries()) {
+      const end = i === rows.length - 1
+      const n = r.text.findIndex((_, k) => {
+        const label = flat(r.text.slice(0, k + 1).join(' '))
+        return label !== '' && (end ? rest === label : rest.startsWith(`${label} · `))
+      })
+      if (n < 0) return null
+      const label = flat(r.text.slice(0, n + 1).join(' '))
+      options.push({ label, description: flat(r.text.slice(n + 1).join(' ')) })
+      rest = rest.slice(label.length + 3)
+    }
+  } else {
+    // worktree ps cuts the message at 400 characters and marks it: the labels are then the screen's, each its row's
+    // first line, and only when the next line's first word would have fit on it, so that the label cannot have wrapped
+    const stem = said.endsWith('…') ? said.slice(0, -1).trimEnd() : ''
+    if (stem === '') return null
+    for (const r of rows) {
+      const next = r.text[1]?.split(' ')[0]
+      if (next !== undefined && r.first + 1 + next.length > width) return null
+      options.push({ label: r.text[0], description: flat(r.text.slice(1).join(' ')) })
+    }
+    // What worktree ps kept must be the start of what the screen says
+    if (!`${question} (${options.map((o) => o.label).join(' · ')})`.startsWith(stem)) return null
   }
 
   const input = flat(a.toolInput)
