@@ -11,7 +11,7 @@ import { canOpenSession, details } from './view'
 import { stuckText } from './stuck'
 import { feedCards, plainLine, shortAge, taskRows, type Look, type TaskRow } from './views'
 import { t } from './i18n'
-import { WT_GROUPS, type WorktreesView, type WtGroup } from './worktrees-types'
+import { WT_GROUPS, formatBytes, groupSize, type WorktreesView, type WtGroup, type WtSize } from './worktrees-types'
 
 export type PanelSnapshot = {
   tree: Tree
@@ -86,7 +86,14 @@ export function listHtml(s: PanelSnapshot, choice: Choice, now: number): string 
 }
 
 /** The Worktrees tab's state in the page: its last answer, whether a read runs, and why one failed. */
-export type WorktreesState = { view: WorktreesView | null; reading: boolean; error: string | null }
+export type WorktreesState = { view: WorktreesView | null; reading: boolean; error: string | null; /** Each row's size by its key, once the worker has summed them; null while it sums; undefined when none could be. */ sizes?: Record<string, WtSize> | null }
+
+/** A row's size, with what it counts: node_modules (what removing frees), and what it leaves out. */
+function sizeLine(s: WtSize | null): string {
+  if (!s) return t('cg.wt.sizing')
+  const n = s.cut ? t('cg.wt.size.atLeast', { size: formatBytes(s.bytes) }) : formatBytes(s.bytes)
+  return [n, ...(s.nodeModules ? [t('cg.wt.size.nodeModules')] : []), ...(s.skipped ? [t('cg.wt.size.skipped')] : [])].join(', ')
+}
 
 /** Worktrees: one card for each group, most urgent first; a press on a row shows its git facts and removes nothing. */
 export function worktreesHtml(w: WorktreesState, choice: Choice, now: number): string {
@@ -98,13 +105,15 @@ export function worktreesHtml(w: WorktreesState, choice: Choice, now: number): s
     const of = v.rows.filter((r) => r.group === g)
     if (of.length === 0) return ''
     const open = choice.wtOpen?.[g] ?? true
-    const sec = `<button class="sec" type="button" data-wgroup="${g}" aria-expanded="${open}">${esc(t(`cg.wt.${g}`))} <span class="${g === 'risk' ? 'n' : ''}">${of.length}</span></button>`
+    const sized = v.read === undefined || w.sizes === undefined ? null : groupSize(of.map((r) => w.sizes?.[r.id] ?? null)) ?? t('cg.wt.sizing')
+    const sec = `<button class="sec" type="button" data-wgroup="${g}" aria-expanded="${open}">${esc(t(`cg.wt.${g}`))} <span class="${g === 'risk' ? 'n' : ''}">${of.length}</span>${sized === null ? '' : `<span class="wsize">\u00b7 ${esc(sized)}</span>`}</button>`
     if (!open) return sec
     const note = g === 'ready' ? `<p class="wnote">${esc(t('cg.wt.stale'))}</p>` : ''
     return `${sec}${note}<div class="card">${of.map((r) => {
       const chosen = r.id === choice.worktree
       const row = `<button class="entry wt" type="button" data-wt="${esc(r.id)}" aria-pressed="${chosen}"><time>${esc(shortAge(r.since, now))}</time><span class="sicon wdot ${g}" aria-hidden="true"></span><span class="txt"><span class="who" title="${esc(r.fullPath)}">${esc(r.branch)}${r.inOrca ? '' : ` <span class="tag">${esc(t('cg.wt.notInOrca'))}</span>`}</span><span class="muted why${g === 'risk' ? ' held' : ''}">${esc(r.reason)}</span><span class="muted path">${esc(r.repo)} \u00b7 ${esc(r.path)}</span></span></button>`
-      return chosen ? `${row}<div class="more"><dl>${r.facts.map((f) => `<dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd>`).join('')}</dl></div>` : row
+      const facts = v.read === undefined || w.sizes === undefined ? r.facts : [...r.facts, { label: t('cg.wt.f.size'), value: sizeLine(w.sizes?.[r.id] ?? null) }]
+      return chosen ? `${row}<div class="more"><dl>${facts.map((f) => `<dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd>`).join('')}</dl></div>` : row
     }).join('')}</div>`
   }).join('')
 }

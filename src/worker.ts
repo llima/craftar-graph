@@ -903,7 +903,8 @@ export default function activate(orca: OrcaWorkerApi): void {
       for (let x = queue.shift(); x; x = queue.shift()) {
         if (disposed || sizeTargets?.read !== read) return
         const s = x.missing ? { bytes: 0, cut: false, nodeModules: false } : await sizeOf(x.path, { skip: x.skip })
-        sizes[x.id] = { ...s, skipped: x.skip.length > 0 }
+        // Said when other worktrees inside it were left out (a main checkout's .git always is)
+        sizes[x.id] = { ...s, skipped: x.skip.some((p) => !/[\\/]\.git$/.test(p)) }
       }
     }
     await Promise.all([one(), one()])

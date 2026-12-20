@@ -23,7 +23,7 @@ const choice: Choice = { tab: 'feed', selected: null, open: {} }
 /** Where each tab was scrolled to. */
 const scrolled: Record<PanelTab, number> = { feed: 0, tasks: 0, worktrees: 0 }
 /** The Worktrees tab: read with git only when it opens or on Read again there, and kept in this page only. */
-const wt: WorktreesState = { view: null, reading: false, error: null }
+const wt: WorktreesState = { view: null, reading: false, error: null, sizes: null }
 let snapshot: PanelSnapshot | null = null
 let readError: string | null = null
 let canvasNote: string | null = null
@@ -115,7 +115,10 @@ async function readWorktrees(): Promise<void> {
     const answer = (await orca.plugin.request('graph.worktrees', {})) as WorktreesState['view'] | { error: string }
     if (choice.tab === 'worktrees') {
       if (answer && 'error' in answer) wt.error = answer.error
-      else wt.view = answer
+      else {
+        wt.view = answer
+        wt.sizes = null
+      }
     }
   } catch (e) {
     if (choice.tab === 'worktrees') wt.error = canvasErrorText(e)
@@ -123,6 +126,24 @@ async function readWorktrees(): Promise<void> {
     wt.reading = false
   }
   draw()
+  const read = wt.view?.read
+  if (typeof read === 'number' && wt.sizes === null) void readSizes(read)
+}
+
+/** The rows' sizes, asked once the rows show; an answer for an older read than the one shown is dropped. */
+async function readSizes(read: number): Promise<void> {
+  try {
+    const answer = (await orca.plugin.request('graph.worktrees.sizes', { read })) as { read?: number; sizes?: WorktreesState['sizes'] }
+    if (wt.view?.read !== read || answer?.read !== read || !answer.sizes) return
+    wt.sizes = answer.sizes
+    draw()
+  } catch {
+    // The sizes are extra: the rows stand without them, and no longer say sizing
+    if (wt.view?.read === read) {
+      wt.sizes = undefined
+      draw()
+    }
+  }
 }
 
 readAgain.onclick = () => void once(readAgain, () => (choice.tab === 'worktrees' ? readWorktrees() : load({ fresh: true })))
