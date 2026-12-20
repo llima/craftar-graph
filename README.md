@@ -168,7 +168,7 @@ The worker's log (`orca plugin logs`) says when history could not be read, when 
 
 ## Status
 
-1.0.1 is 1.0.0 with one change: dragging the Canvas moves it and no longer selects the text of the cards it crosses (a card's text cannot be selected at all now). Text in the drawer, the Feed and Tasks can still be selected and copied. 1.0.0 is the content of 0.9.6. Its owner reports using it in Orca on Linux: the Canvas and its drawer, the side panel since 0.9.2, its Worktrees tab, and the drawer's messages drawn as Markdown.
+1.0.2 reads the question form of a Claude Code session started with a name (`claude --name`), whose drawer showed only the question's text before. 1.0.1 is 1.0.0 with one change: dragging the Canvas moves it and no longer selects the text of the cards it crosses (a card's text cannot be selected at all now). Text in the drawer, the Feed and Tasks can still be selected and copied. 1.0.0 is the content of 0.9.6. Its owner reports using it in Orca on Linux: the Canvas and its drawer, the side panel since 0.9.2, its Worktrees tab, and the drawer's messages drawn as Markdown.
 
 Measured in Orca 1.4.314 with throwaway Claude Code terminals and made-up text: the worker's send of a reply, and the code that reads a question and sends its answer, run outside the plugin.
 
