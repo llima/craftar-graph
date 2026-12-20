@@ -95,3 +95,29 @@ test('a short pane: the line that says rows scrolled out is not part of the form
   assert.ok(readForm(screen(SHORT_ROWS.map((r) => r.replace('↑ 1 more line', '↓ 2 more lines'))), SHORT))
   assert.equal(readForm(screen(SHORT_ROWS.map((r) => r.replace('↑ 1 more line', '↑ 1 more line of acme'))), SHORT), null)
 })
+
+// Measured on 2026-12-20, same terminal: worktree ps cut the input at 160 characters right after a space, a label in
+// parentheses, accented text and long descriptions. Only the space mattered: the cut must be seen before it is trimmed.
+const SPACE_Q = 'The acme café team wants to move the weekly stock count from Friday afternoon to Monday morning, because the vans now arrive on Saturday and the Friday numbers are already old when anybody reads them; at the same time accounting closes the month on the last Friday. Which way do we go next quarter?'
+const SPACE_ROWS = [
+  '  Ask · Decision',
+  '  │ The acme café team wants to move the weekly stock count from Friday afternoon to Monday morning, because the vans',
+  '  │ now arrive on Saturday and the Friday numbers are already old when anybody reads them; at the same time accounting',
+  '  │ closes the month on the last Friday. Which way do we go next quarter?',
+  '  ❯ 1. Move to Monday (Recommended)',
+  '       The numbers are right for the warehouse, and accounting gets one extra count on the last Friday of each month.',
+  '    2. Keep Friday',
+  '       Nothing changes for accounting, but the warehouse keeps working with old numbers over the whole weekend.',
+  '    3. Type something else',
+  '  ↑/↓ to navigate · enter to select · esc to cancel',
+]
+
+test('an input cut right after a space is still a cut input', () => {
+  assert.equal(SPACE_Q.slice(0, 160).at(-1), ' ')
+  const a = asking(SPACE_Q.slice(0, 160), `answer: ${SPACE_Q} (Move to Monday (Recommended) · Keep Friday)`)
+  const form = readForm(screen([RULE, ...SPACE_ROWS]), a)
+  assert.deepEqual(form?.questions[0].options.map((o) => o.label), ['Move to Monday (Recommended)', 'Keep Friday'])
+  assert.equal(form?.questions[0].question, SPACE_Q)
+  // A short input that ends in a space is not cut: it must be the whole question
+  assert.equal(readForm(screen([RULE, ...SPACE_ROWS]), asking('The acme café team ', a.programStatus!.message!)), null)
+})
