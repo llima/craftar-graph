@@ -374,7 +374,7 @@ export function startApp(orca: OrcaFrameApi): void {
   }, { passive: false })
 
   // Pan and select
-  let drag: { x: number; y: number; tx: number; ty: number; moved: boolean; node: HTMLElement | null } | null = null
+  let drag: { x: number; y: number; tx: number; ty: number; moved: boolean; node: HTMLElement | null; ask?: boolean } | null = null
 
   stage.addEventListener('pointerdown', (e) => {
     if (view !== 'canvas' || e.button !== 0) return
@@ -386,6 +386,8 @@ export function startApp(orca: OrcaFrameApi): void {
       ty,
       moved: false,
       node: (e.target as HTMLElement).closest('.node'),
+      // A chosen card's Close terminal chip: the drawer opens at the question
+      ask: (e.target as HTMLElement).closest('.cclose') !== null,
     }
     stage.classList.add('drag')
     stage.setPointerCapture(e.pointerId)
@@ -423,6 +425,7 @@ export function startApp(orca: OrcaFrameApi): void {
           if (agent) {
             // A bot's card (its worktree's first agent) opens the same drawer, with no Open in Orca
             drawer.open({ ...cardOf(snapshot.tree, agent), handle: agent.handle ?? null, session: agent.orcaSessionId ?? null, ...(card.classList.contains('z-bot') ? { bot: true } : {}) }, card.querySelector('.sicon'))
+            if (drag.ask) drawer.askClose()
           }
         }
       }

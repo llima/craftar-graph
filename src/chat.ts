@@ -159,11 +159,11 @@ export function readAtLabel(at: number | null): string {
  * card is on another session now). Send again: only after a send Orca did not confirm. The line that says why sits
  * outside the reply box.
  */
-export function shownActions(s: { card: ChatCard; moved?: boolean; unconfirmed?: boolean; question?: unknown }): { send: boolean; sendAgain: boolean; openInOrca: boolean } {
+export function shownActions(s: { card: ChatCard; moved?: boolean; unconfirmed?: boolean; question?: unknown }): { send: boolean; sendAgain: boolean; openInOrca: boolean; close: boolean } {
   const can = drawerActions(s.card)
   // The question's form has its own button; Orca refuses a message while a question is open
   const send = can.send && !s.moved && !s.question
-  return { send, sendAgain: send && s.unconfirmed === true, openInOrca: can.openInOrca && !s.moved }
+  return { send, sendAgain: send && s.unconfirmed === true, openInOrca: can.openInOrca && !s.moved, close: can.close && !s.moved }
 }
 
 /**

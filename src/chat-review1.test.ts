@@ -161,10 +161,10 @@ test('G14: a moved drawer does not focus the terminal of the new session', async
 })
 
 test('G14: a moved drawer offers neither Send nor Open in Orca, so its line is the one thing left to read', () => {
-  assert.deepEqual(shownActions({ card: term, moved: true }), { send: false, sendAgain: false, openInOrca: false })
-  assert.deepEqual(shownActions({ card: { ...term, engine: 'unknown' }, moved: true }), { send: false, sendAgain: false, openInOrca: false })
-  assert.deepEqual(shownActions({ card: term }), { send: true, sendAgain: false, openInOrca: true })
-  assert.deepEqual(shownActions({ card: { ...term, engine: 'unknown', bot: true } }), { send: false, sendAgain: false, openInOrca: false })
+  assert.deepEqual(shownActions({ card: term, moved: true }), { send: false, sendAgain: false, openInOrca: false, close: false })
+  assert.deepEqual(shownActions({ card: { ...term, engine: 'unknown' }, moved: true }), { send: false, sendAgain: false, openInOrca: false, close: false })
+  assert.deepEqual(shownActions({ card: term }), { send: true, sendAgain: false, openInOrca: true, close: true })
+  assert.deepEqual(shownActions({ card: { ...term, engine: 'unknown', bot: true } }), { send: false, sendAgain: false, openInOrca: false, close: false })
 })
 
 test('G14: a drawer that cannot send says why as soon as it opens, and keeps saying it', async () => {

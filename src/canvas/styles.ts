@@ -114,6 +114,8 @@ ${TABS_CSS}
 .node { position: absolute; z-index: 2; width: 400px; height: 316px; padding: 12px 14px 10px; border-radius: 12px; background: var(--sg-card); border: 1px solid var(--sg-border); cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
 .node:hover { border-color: var(--sg-muted-fg); }
 .node.sel { border-color: var(--sg-fg); }
+.node .cclose { display: none; position: absolute; top: -13px; right: 12px; height: 24px; padding: 0 10px; border-radius: 999px; border: 1px solid #b5484a; background: var(--sg-card); color: var(--sg-fg); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.node.sel .cclose { display: inline-flex; align-items: center; }
 .node.needs { border-color: var(--sg-attn); box-shadow: 0 0 0 1px var(--sg-attn); }
 .ntop { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: none; }
 ${ICON_CSS}

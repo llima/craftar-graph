@@ -111,3 +111,15 @@ test('close: the question lapses after 30 s', async () => {
     assert.notEqual(last()?.closing, 'ask')
   } finally { Date.now = t0 }
 })
+
+test('close: a terminal agent\'s card carries the Close terminal chip (shown when chosen); a chat\'s or a bot\'s does not', async () => {
+  const { cardHtml } = await import('./canvas/render')
+  const node = (kind: 'terminal' | 'chat', size: 'agent' | 'worker' | 'bot') => ({ card: { id: 'a', name: 'AGENT 3', engine: 'claude', state: 'done' as const, project: 'acme', branch: 'main', kind }, size, look: 'done' as const, what: null, log: [], workerOf: null, since: null, x: 0, y: 0, w: 320, h: 210 })
+  assert.match(cardHtml(node('terminal', 'agent')), /<button class="cclose" type="button" tabindex="-1">Close terminal<\/button>/)
+  assert.match(cardHtml(node('terminal', 'worker')), /class="cclose"/)
+  assert.ok(!/cclose/.test(cardHtml(node('chat', 'agent'))))
+  assert.ok(!/cclose/.test(cardHtml(node('terminal', 'bot'))))
+  const { CSS: CANVAS_CSS } = await import('./canvas/styles')
+  assert.match(CANVAS_CSS, /\.node \.cclose \{ display: none;/)
+  assert.match(CANVAS_CSS, /\.node\.sel \.cclose \{ display: inline-flex;/)
+})

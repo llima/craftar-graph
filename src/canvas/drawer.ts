@@ -10,7 +10,7 @@
 
 import { drawMarkdown } from './markdown'
 import { createDrawerController, type DrawerState } from './drawer-controller'
-import { askId, headerOf, composeOf, readAtLabel, shownActions, convKey } from '../chat'
+import { askId, closeAsk, headerOf, composeOf, readAtLabel, shownActions, convKey } from '../chat'
 import { checkSendText } from '../send-text'
 import { createQuestionForm } from './question-form'
 import { cardOf, type CanvasCard } from './model'
@@ -25,6 +25,8 @@ export type DrawerCard = CanvasCard & { bot?: boolean; handle?: string | null; s
 export type Drawer = {
   /** mark: the icon the card shows on the Canvas (its engine's, or the bot's avatar); the drawer draws a copy. */
   open(card: DrawerCard, mark?: Element | null): void
+  /** A card's Close terminal chip: the drawer asks the question; only its own second press closes. */
+  askClose(): void
   update(s: CanvasSnapshot): void
   close(): void
 }
@@ -77,8 +79,33 @@ export function createDrawer(
   closeBtn.setAttribute('aria-label', 'Close')
   closeBtn.textContent = '\u00D7'
 
+  // Close terminal: named for the terminal, apart from the x that closes the drawer
+  const closeTermBtn = document.createElement('button')
+  closeTermBtn.className = 'tbtn endbtn'
+  closeTermBtn.textContent = 'Close terminal'
+
+  // Its question, asked on the first press; only the second press closes
+  const askDiv = document.createElement('div')
+  askDiv.className = 'closeask'
+  const askTitle = document.createElement('b')
+  const askLines = document.createElement('div')
+  const askRow = document.createElement('div')
+  askRow.className = 'row'
+  const askCancel = document.createElement('button')
+  askCancel.className = 'tbtn'
+  askCancel.textContent = 'Cancel'
+  const askYes = document.createElement('button')
+  askYes.className = 'tbtn danger'
+  askYes.textContent = 'Close terminal'
+  askRow.appendChild(askCancel)
+  askRow.appendChild(askYes)
+  askDiv.appendChild(askTitle)
+  askDiv.appendChild(askLines)
+  askDiv.appendChild(askRow)
+
   header.appendChild(iconSlot)
   header.appendChild(who)
+  header.appendChild(closeTermBtn)
   header.appendChild(openInOrcaBtn)
   header.appendChild(closeBtn)
 
@@ -129,6 +156,7 @@ export function createDrawer(
   })
 
   aside.appendChild(header)
+  aside.appendChild(askDiv)
   aside.appendChild(conv)
   aside.appendChild(readAtDiv)
   aside.appendChild(form.el)
@@ -151,6 +179,22 @@ export function createDrawer(
 
   openInOrcaBtn.addEventListener('click', () => {
     controller.openInOrca()
+  })
+
+  closeTermBtn.addEventListener('click', () => {
+    controller.askClose()
+  })
+
+  askCancel.addEventListener('click', () => {
+    controller.cancelClose()
+  })
+
+  askYes.addEventListener('click', () => {
+    controller.confirmClose()
+  })
+
+  askDiv.addEventListener('keydown', (e) => {
+    if ((e as KeyboardEvent).key === 'Escape') controller.cancelClose()
   })
 
   textarea.addEventListener('input', () => {
@@ -258,6 +302,24 @@ export function createDrawer(
       const info = composeOf()
       const can = shownActions({ card: state.card, moved: state.moved, unconfirmed: state.unconfirmed, question: state.question })
       openInOrcaBtn.style.display = can.openInOrca ? '' : 'none'
+      // Close terminal and its question
+      const closing = state.closing ?? null
+      closeTermBtn.style.display = can.close && closing === null ? '' : 'none'
+      askDiv.style.display = closing === null ? 'none' : ''
+      if (closing === 'ask' || closing === 'closing') {
+        const q = closeAsk(state.card)
+        askTitle.textContent = q.title
+        askLines.replaceChildren(...q.lines.map((line) => { const p = document.createElement('p'); p.textContent = line; return p }))
+        askRow.style.display = ''
+        askYes.disabled = closing === 'closing'
+        askCancel.disabled = closing === 'closing'
+      } else if (closing === 'closed') {
+        askTitle.textContent = 'Closed.'
+        const p = document.createElement('p')
+        p.textContent = 'The card goes at the next read.'
+        askLines.replaceChildren(p)
+        askRow.style.display = 'none'
+      }
       compose.style.display = can.send ? '' : 'none'
       form.render({ question: state.question ?? null, asks: state.moved || state.closedAsk === askId(state.card) ? null : state.card.asks ?? null, noForm: state.noForm === true, held: state.inFlight || state.moved === true, busy: state.inFlight, openInOrca: can.openInOrca })
       againBtn.style.display = can.sendAgain ? '' : 'none'
@@ -306,6 +368,9 @@ export function createDrawer(
     open(card: DrawerCard, mark?: Element | null): void {
       iconSlot.replaceChildren(...(mark ? [mark.cloneNode(true)] : []))
       controller.open(card)
+    },
+    askClose(): void {
+      controller.askClose()
     },
     update(snapshot: CanvasSnapshot): void {
       const open = controller.state().card

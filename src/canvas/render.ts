@@ -97,7 +97,7 @@ export function cardHtml(node: CanvasNode): string {
 ${wof}<div class="ntop">${mark(node.paused ? 'idle' : look)}${iconHtml}<div class="ntitle" title="${esc(c.name)}">${esc(c.name)}</div></div>
 <div class="nsub"><span class="state">${esc(stateLabel)}</span>${node.what ? `<span class="what" title="${esc(node.what)}">${esc(node.what)}</span>` : ''}</div>
 <div class="nlog"><div class="nlines">${logHtml}</div></div>
-${footHtml}
+${footHtml}${c.kind === 'terminal' && node.size !== 'bot' ? '<button class="cclose" type="button" tabindex="-1">Close terminal</button>' : ''}
 </div>`
 }
 
