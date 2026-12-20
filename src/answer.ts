@@ -18,6 +18,8 @@ export type Outcome = { ok: true } | { ok: false; why: string; closed?: true; un
 /** How long the agent has to come back to its prompt after the Esc, and the pause between two looks. */
 export const IDLE_MS = 5_000
 const LOOK_MS = 150
+/** How long after the Esc a question open for minutes may report its idle with no tool named: measured at the Esc itself. */
+const ESC_LANDS_MS = 2_000
 
 /** Tells one open question from another, also from the same one asked again. */
 export function keyOf(form: Form, a: RawAgent): string {
@@ -63,6 +65,7 @@ export async function answerQuestion(
   if (reason !== null) return no(reason)
   if (!sendAdmitted(t.handle, text)) return no('cg.chat.notAdmitted')
 
+  const escAt = clock.now()
   try {
     await closeQuestion(run, t.handle)
   } catch {
@@ -74,12 +77,20 @@ export async function answerQuestion(
   let why = 'cg.ask.notIdle'
   // Closed only once a look shows something else than this question waiting
   let open = true
+  // Anything but this question or idle seen after the Esc: an idle with no tool named is then another turn's
+  let strayed = false
   for (;;) {
     const now = await orNull(look(run, t))
     if (now) open = now.programStatus?.state === 'blocked' && now.programStatus.kind === 'question' && now.toolInput === a.toolInput && now.stateStartedAt === a.stateStartedAt
     if (now?.programStatus?.kind === 'permission') return closed('cg.ask.notIdle')
-    // Still this question, now closed: idle after anything else is not the prompt this answer was for
-    if (now?.programStatus?.state === 'idle' && now.toolName === a.toolName && now.toolInput === a.toolInput) {
+    if (now && !open && now.programStatus?.state !== 'idle') strayed = true
+    // Still this question, now closed: idle after anything else is not the prompt this answer was for. Measured: a
+    // question open some minutes comes back with no tool named, its state started at the Esc. stateStartedAt is Orca's
+    // epoch milliseconds, read on this machine, as clock.now() is
+    const same = now?.toolName === a.toolName && now?.toolInput === a.toolInput
+    const at = now?.stateStartedAt
+    const bare = !strayed && now?.toolName == null && now?.toolInput == null && typeof at === 'number' && at >= escAt && at <= escAt + ESC_LANDS_MS
+    if (now?.programStatus?.state === 'idle' && (same || bare)) {
       const s = (await orNull(readScreen(run, t.handle))) as { source?: unknown; draft?: unknown; tail?: unknown } | null
       // What was typed in the terminal before would stick to the message
       if (s?.source === 'screen' && s.draft) return closed('cg.ask.draft')

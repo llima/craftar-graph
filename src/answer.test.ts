@@ -15,11 +15,11 @@ const IDLE: RawAgent = { ...ONE.agent, programStatus: { state: 'idle', observedA
 const PERMISSION: RawAgent = { ...ONE.agent, toolName: 'Bash', toolInput: 'touch acme.txt', programStatus: { state: 'blocked', kind: 'permission', message: 'approve Bash: touch acme.txt', observedAt: 2000 } }
 const PROMPT = ['❯', RULE, '  manual mode on']
 
-type World = { slowLook?: number; agent?: RawAgent | null; after?: (look: number) => RawAgent | null; screen?: unknown; prompt?: unknown; fail?: (args: string[]) => unknown }
+type World = { start?: number; slowLook?: number; agent?: RawAgent | null; after?: (look: number) => RawAgent | null; screen?: unknown; prompt?: unknown; fail?: (args: string[]) => unknown }
 /** A terminal that asks until its Esc; records what reached it. Every command goes through the real allow list. */
 async function answer(world: World = {}, key: unknown = KEY, given: unknown = GREEN) {
   const calls: string[] = [], sent: string[][] = []
-  let closed = false, looks = 0, now = 0
+  let closed = false, looks = 0, now = world.start ?? 0
   const run = async (args: string[]): Promise<unknown> => {
     assertAllowed(args)
     const isEsc = args[1] === 'send' && args[5] === ESC
@@ -37,7 +37,7 @@ async function answer(world: World = {}, key: unknown = KEY, given: unknown = GR
     return { accepted: true }
   }
   const outcome = await answerQuestion(run, T, key, given, { now: () => now, wait: async (ms) => { now += ms } })
-  return { outcome, calls, sent, waited: now }
+  return { outcome, calls, sent, waited: now - (world.start ?? 0) }
 }
 
 test('an answer is one look, the screen, one Esc, the prompt seen empty, and one message', async () => {
@@ -88,6 +88,8 @@ test('after the Esc the message waits for the prompt, and only for this question
     ['a permission request came', { after: () => PERMISSION }, 'cg.ask.notIdle'],
     ['idle after something else', { after: () => ({ ...IDLE, toolName: 'Bash', toolInput: 'touch acme.txt' }) }, 'cg.ask.notIdle'],
     ['idle after another question', { after: () => ({ ...IDLE, toolInput: 'Which acme door?' }) }, 'cg.ask.notIdle'],
+    ['idle with no tool, from before the Esc', { start: 5000, after: () => ({ ...IDLE, toolName: undefined, toolInput: undefined }) }, 'cg.ask.notIdle'],
+    ['idle with no tool, and no time', { after: () => ({ ...IDLE, toolName: undefined, toolInput: undefined, stateStartedAt: undefined }) }, 'cg.ask.notIdle'],
     ['text at the prompt that Orca does not name', { prompt: screenOf(['❯ an older acme message', RULE, '❯ teal', RULE]) }, 'cg.ask.draft'],
     ['no prompt on screen', { prompt: screenOf([RULE]) }, 'cg.ask.notIdle'],
     ['text left at the prompt', { prompt: screenOf(PROMPT, { draft: 'teal' }) }, 'cg.ask.draft'],
@@ -107,6 +109,21 @@ test('a question drawn at another width is the same question', () => {
   const wrapped = { ...form, questions: form.questions.map((q) => ({ ...q, options: q.options.map((o) => ({ ...o, description: o.description.replace(' ', '  ') })) })) }
   assert.equal(keyOf(wrapped, ONE.agent), KEY)
   assert.notEqual(keyOf({ ...form, questions: form.questions.map((q) => ({ ...q, options: q.options.slice(1) })) }, ONE.agent), KEY)
+})
+
+// Measured: a question open some minutes comes back idle after its Esc with no tool named, its state started at the Esc
+test('a question open long comes back idle with no tool named: that is still its own prompt', async () => {
+  const esc = 9000
+  const long = await answer({ start: esc, after: () => ({ ...IDLE, toolName: undefined, toolInput: undefined, stateStartedAt: esc + 40 }) })
+  assert.deepEqual([long.outcome, long.sent.length], [{ ok: true }, 2])
+  const at = await answer({ start: esc, after: () => ({ ...IDLE, toolName: undefined, toolInput: undefined, stateStartedAt: esc }) })
+  assert.deepEqual(at.outcome, { ok: true }, 'started at the Esc itself')
+  const bare = { ...IDLE, toolName: undefined, toolInput: undefined }
+  const never: [string, World][] = [
+    ['it worked on something first', { start: esc, after: (n) => (n < 2 ? { ...ONE.agent, toolName: undefined, toolInput: undefined, state: 'working', programStatus: { state: 'working' }, stateStartedAt: esc + 10 } : { ...bare, stateStartedAt: esc + 300 }) }],
+    ['its idle began well after the Esc', { start: esc, after: () => ({ ...bare, stateStartedAt: esc + 3000 }) }],
+  ]
+  for (const [what, world] of never) assert.deepEqual((await answer(world)).outcome, { ok: false, why: 'cg.ask.notIdle', closed: true }, what)
 })
 
 test('a prompt seen after the five seconds gets no message', async () => {

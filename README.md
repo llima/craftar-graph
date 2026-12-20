@@ -61,7 +61,7 @@ The second, on Send answer in the form of a Claude Code question: `terminal send
 
 Orca refuses a message of either kind when another prompt stands in the terminal. It checks before it types the text and again before the Enter, and says the same both times, so after a refusal the text may stand typed in the terminal. The drawer says so and holds Send and Enter, as after any send it could not confirm; the plugin clears nothing there. Look at the terminal before you press Send again.
 
-Two things to know: the terminal shows the question as declined, and if you answer in the terminal at the same moment, the Esc can reach what the agent does next. There it stops the work it has begun, or declines a permission request; it approves nothing.
+Two things to know: the terminal shows the question as declined, and if you answer in the terminal at the same moment, the Esc can reach what the agent does next. There it stops the work it has begun, or declines a permission request; it approves nothing. When that work ends at once with an empty prompt, the answer's message can follow it, and the agent then reads two answers.
 
 Files it reads outside Orca, read only:
 
@@ -120,6 +120,8 @@ The one file it writes, only when you press Open Canvas in the panel: an empty `
 0.9.3 draws the messages of the Canvas's drawer as Markdown, with a parser of its own, no dependency. It ran in tests and, with made-up data, in a headless browser at 440 and 320 px. It was not seen in a real Orca.
 
 0.9.4 adds the side panel's Worktrees tab, which runs git again, read only, for that tab alone, and keeps Today on disk with `storage:own`, asked for again, so Orca asks for approval again. It ran in tests and, with made-up data, in a headless browser at 220, 320 and 600 px. It was not seen in a real Orca.
+
+0.9.5 makes the drawer's question form read three questions it gave up on: one whose text Orca's agent list cuts before its options, one in a pane too short for the whole form, and one whose cut input ends on a space; and Send answer now sends to a question left open for minutes, which Orca reports after its Esc with no tool named. Each was measured with `acme` questions on throwaway Claude Code terminals, the worker's code run from the branch: the long question and the one cut on a space, left open for minutes, were answered and the answer arrived once; the short pane's form was read, not answered. The drawer itself was not seen in a real Orca.
 
 Measured for 0.3.0 on 2026-12-18, on a build of its code before the Send again button, without its shortcut: in a real Orca, the worker's send of a two-line text to a throwaway Claude terminal arrived as one message with both lines, submitted once. Orca's own help for `terminal send` points to `orchestration send` for messaging another agent; the drawer uses `terminal send --enter` because it types what a person wrote into the terminal they opened. The drawer itself (Shift+Enter, Send, Enter, the Not confirmed line, the hold and Send again) ran only in a headless browser with made-up `acme` data, never inside Orca. Only Claude was measured.
 
