@@ -69,8 +69,8 @@ test('a stored record keeps the last 24 hours, at most 20 entries, newest first'
 test('a damaged or old shaped record is dropped, and a bad entry in a good one too, never a crash', () => {
   for (const bad of [null, 'x', 3, [], {}, { v: 2, since: NOW, entries: [] }, { v: 1, since: 'x', entries: [] }, { v: 1, since: NOW, entries: 'x' }, { section: { feed: true } }]) assert.equal(readRecord(bad, NOW), null, JSON.stringify(bad))
   const rec = readRecord({ v: 1, since: NOW - H, entries: [entry(), entry({ kind: 'nope' }), entry({ at: 'x' }), entry({ title: 3 }), 'x', null, entry({ id: 'b', agentId: 'b', extra: 'drop me' })] }, NOW)!
-  assert.deepEqual(rec.entries.map((e) => e.id), ['tA:l', 'b'])
-  assert.ok(!('extra' in rec.entries[1]))
+  assert.deepEqual(rec.entries.map((e) => e.id).sort(), ['b', 'tA:l'])
+  assert.ok(rec.entries.every((e) => !('extra' in e)))
 })
 
 test('a damaged record on disk leaves the worker running, with a Today of its own', async () => {
@@ -85,5 +85,5 @@ test('it writes on a change, not more than once in five seconds', () => {
   const src = readFileSync(join(import.meta.dirname, 'worker.ts'), 'utf8')
   assert.match(src, /TODAY_WRITE_MS = 5_000/)
   assert.equal((src.match(/orca\.storage\.set\(/g) ?? []).length, 1, 'one place writes')
-  assert.doesNotMatch(src, /orca\.storage\.(delete|keys)\(/)
+  assert.ok(!/orca\.storage\.(delete|keys)\(/.test(src))
 })

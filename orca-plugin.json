@@ -186,6 +186,9 @@
       "kind": "settings:own"
     },
     {
+      "kind": "storage:own"
+    },
+    {
       "kind": "terminal:send"
     }
   ]

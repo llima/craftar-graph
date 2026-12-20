@@ -42,7 +42,7 @@ async function ready() {
 
 test('criterion 22: the drawer reads the conversation from memory, masked, with no CLI call and nothing stored', async () => {
   const w = await ready()
-  const before = JSON.stringify(w.host.data().storage)
+  const before = JSON.stringify({ ...w.host.data().storage, today: undefined })
   const r = (await w.request('graph.chat.read', { id: 'tA:l' })) as { ok: boolean; at: number | null; messages: { role: string; text: string }[] }
   assert.equal(r.ok, true)
   assert.equal(r.at, 1_766_000_000_000)
@@ -52,7 +52,7 @@ test('criterion 22: the drawer reads the conversation from memory, masked, with 
   assert.ok(!all.includes('ops@acme.example'), 'the address is masked')
   assert.deepEqual(prioritized, ['sa'])
   assert.deepEqual(calls, [])
-  assert.equal(JSON.stringify(w.host.data().storage), before)
+  assert.equal(JSON.stringify({ ...w.host.data().storage, today: undefined }), before)
   assert.ok(!JSON.stringify(w.host.calls).includes('Read the acme brief'))
   await w.deactivate()
 })

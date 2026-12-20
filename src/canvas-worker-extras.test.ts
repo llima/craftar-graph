@@ -43,7 +43,7 @@ test('G17 G19: the panel never reads repos or bots and never downloads a favicon
 test('G17 G19: the Canvas reads repos and bots once per refreshSeconds, downloads each favicon once, and keeps no path', async () => {
   main.setHomeForTests(tempDir())
   const w = await mountWorker(main, { host: host() })
-  const before = JSON.stringify(w.host.data().storage)
+  const before = JSON.stringify({ ...w.host.data().storage, today: undefined })
   await w.request('graph.canvas', { fresh: true })
   await settle()
   await w.request('graph.canvas', {})
@@ -56,6 +56,6 @@ test('G17 G19: the Canvas reads repos and bots once per refreshSeconds, download
   assert.equal(s.extras.projects['acme-shop'].icon, `data:image/png;base64,${PNG.toString('base64')}`)
   assert.deepEqual(s.extras.bots.map((b) => [b.name, b.chats, b.avatar]), [['Acme Desk', 1, null]])
   assert.ok(!/home\/acme\/acme-shop|acme-dev|icons\.acme\.example/.test(JSON.stringify(s)))
-  assert.equal(JSON.stringify(w.host.data().storage), before)
+  assert.equal(JSON.stringify({ ...w.host.data().storage, today: undefined }), before)
   await w.deactivate()
 })

@@ -24,7 +24,7 @@ test('the Canvas\'s answer carries Cost, the side panel\'s does not, and nothing
   const s = (await w.request('graph.canvas', { fresh: true })) as main.Snapshot & { cost: { workspaces: { tokens: number }[] } }
   assert.equal(s.cost.workspaces[0].tokens, 1234)
   assert.deepEqual(Object.keys((await w.request('graph.snapshot', { fresh: true })) as object).sort(), ['at', 'error', 'today', 'tree'], 'the side panel gets only what it draws')
-  assert.deepEqual(Object.keys(w.host.data().storage), [])
+  assert.ok(Object.keys(w.host.data().storage).every((k) => k === 'today'))
   assert.deepEqual(w.refusals, [])
   await w.deactivate()
 })

@@ -13,7 +13,7 @@ main.setCliRunnerForTests(async (args) => {
   return {}
 })
 
-test('Today lives in worker memory: a finish seen between refreshes is listed, masked, and only Today's record is stored', async () => {
+test('Today lives in worker memory: a finish seen between refreshes is listed, masked, and only the Today record is stored', async () => {
   const w = await mountWorker(main, { host: mockHost({ settings: { craftarRuns: false, refreshSeconds: 20 } }) })
   await w.request('graph.snapshot', { fresh: true })
   state = 'done'
