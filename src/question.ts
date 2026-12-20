@@ -19,8 +19,8 @@ const MESSAGE_CUT = 400
 /** A character a terminal draws one cell wide, for sure: the wrap check counts characters, so a row holding any other
  * (two cell East Asian or emoji, or a combining mark or a zero width one that draws nothing) gives no cut form. The
  * dashes, the bullet, the four arrows and the two check marks were measured one cell each, both in Orca's terminal and
- * where Claude Code wraps a row; each is named, never a range around it. */
-const ONE_CELL = /^[\x20-\x7e\u00a0-\u024f\u2013\u2014\u2018-\u201f\u2022\u2026\u2190-\u2193\u2713\u2714]*$/
+ * where Claude Code wraps a row; each is named, never a range around it. The soft hyphen, drawn in no cell, is left out. */
+const ONE_CELL = /^[\x20-\x7e\u00a0-\u00ac\u00ae-\u024f\u2013\u2014\u2018-\u201f\u2022\u2026\u2190-\u2193\u2713\u2714]*$/
 
 const RULE = /^\s*─{8,}\s*$/
 const ROW = /^ {2}(?:❯| ) (\d+)\. (?:\[([ ✔])\] )?(.*)$/
