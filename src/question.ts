@@ -14,6 +14,10 @@ export type Answer = { picks: number[]; text: string }
 const flat = (s: string): string => s.replace(/\s+/g, ' ').trim()
 /** worktree ps cuts a tool's input at 160 characters. */
 const INPUT_CUT = 160
+/** and a question's message at 400, its last character then the mark. */
+const MESSAGE_CUT = 400
+/** A character a terminal draws two cells wide (East Asian wide and full width, emoji): the wrap check counts characters. */
+const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6\u{1f300}-\u{1faff}\u{20000}-\u{3fffd}]/u
 
 const RULE = /^\s*─{8,}\s*$/
 const ROW = /^ {2}(?:❯| ) (\d+)\. (?:\[([ ✔])\] )?(.*)$/
@@ -29,7 +33,9 @@ export function askedText(a: RawAgent): string | null {
 
 /**
  * The form on a terminal's screen; null unless all of it is understood. The question and every label must also be, word
- * for word, what worktree ps says, so a half drawn or wrapped screen never gives an option another name.
+ * for word, what worktree ps says, so a half drawn or wrapped screen never gives an option another name. When worktree
+ * ps cut its message, what it kept must start what the screen says, and each label is its row's first line, only when
+ * that line cannot have wrapped and no row can hide below.
  */
 export function readForm(screen: unknown, a: RawAgent): Form | null {
   const s = screen as { source?: unknown; tail?: unknown; truncated?: unknown; limited?: unknown } | null
@@ -37,7 +43,9 @@ export function readForm(screen: unknown, a: RawAgent): Form | null {
   if (said === null || a.toolName !== 'AskUserQuestion' || typeof a.toolInput !== 'string') return null
   if (!s || s.source !== 'screen' || s.truncated || s.limited || !Array.isArray(s.tail)) return null
   const all = s.tail.map((l) => String(l).replace(/\u00a0/g, ' ').trimEnd())
-  const lines = all.slice(all.map((l) => RULE.test(l)).lastIndexOf(true) + 1).filter((l) => l !== '' && !SCROLLED.test(l))
+  const drawn = all.slice(all.map((l) => RULE.test(l)).lastIndexOf(true) + 1)
+  const below = drawn.some((l) => SCROLLED.test(l) && l.trim().startsWith('↓'))
+  const lines = drawn.filter((l) => l !== '' && !SCROLLED.test(l))
   const footer = lines.pop() ?? ''
   if (!footer.endsWith('esc to cancel') || !FOOTER.test(footer)) return null
 
@@ -94,12 +102,13 @@ export function readForm(screen: unknown, a: RawAgent): Form | null {
   } else {
     // worktree ps cuts the message at 400 characters and marks it: the labels are then the screen's, each its row's
     // first line, and only when the next line's first word would have fit on it, so that the label cannot have wrapped
-    const stem = said.endsWith('…') ? said.slice(0, -1).trimEnd() : ''
-    if (stem === '') return null
+    const stem = said.endsWith('…') && (a.programStatus?.message ?? '').length >= MESSAGE_CUT ? said.slice(0, -1).trimEnd() : ''
+    if (stem === '' || below) return null
     for (const r of rows) {
+      if (r.text.some((l) => WIDE.test(l))) return null
       const next = r.text[1]?.split(' ')[0]
       if (next !== undefined && r.first + 1 + next.length > width) return null
-      options.push({ label: r.text[0], description: flat(r.text.slice(1).join(' ')) })
+      options.push({ label: flat(r.text[0]), description: flat(r.text.slice(1).join(' ')) })
     }
     // What worktree ps kept must be the start of what the screen says
     if (!`${question} (${options.map((o) => o.label).join(' · ')})`.startsWith(stem)) return null

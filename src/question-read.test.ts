@@ -84,7 +84,8 @@ test('a cut message still has to agree with the screen, and a label that may hav
 
 test('a cut message gives no form when rows may hide below, or when a label holds wide characters', () => {
   // Rows below out of sight: the last row seen is an option, not the free text one
-  const hidden = CUT_ROWS.filter((r) => !r.includes('4. Type something else')).toSpliced(-1, 0, ' ↓ 2 more lines')
+  const seen = CUT_ROWS.filter((r) => !r.includes('4. Type something else'))
+  const hidden = [...seen.slice(0, -1), ' ↓ 2 more lines', ...seen.slice(-1)]
   assert.equal(readForm(screen(['● Earlier acme words', RULE, ...hidden]), CUT), null, 'rows hidden below')
   // Each of these characters takes two cells: the line is full on screen though short in characters
   const wide = `  ❯ 1. Monday count, with ${'東京大阪名古屋札幌福岡神戸京都横浜'.repeat(2).slice(0, 36)}`
