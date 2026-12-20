@@ -5,7 +5,8 @@
 import { canvasErrorText } from './canvas/app-text'
 import { keepPhase } from './canvas/marks'
 import { PANEL_CSS } from './panel-styles'
-import { isOpen, listHtml, shellHtml, type Choice, type PanelSnapshot, type PanelTab } from './panel-view'
+import { isOpen, listHtml, shellHtml, worktreesHtml, type Choice, type PanelSnapshot, type PanelTab, type WorktreesState } from './panel-view'
+import type { WtGroup } from './worktrees'
 import { feedCards, lookOf, waitingCount, type Look } from './views'
 import { t } from './i18n'
 
@@ -20,7 +21,9 @@ const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-tab]')]
 
 const choice: Choice = { tab: 'feed', selected: null, open: {} }
 /** Where each tab was scrolled to. */
-const scrolled: Record<PanelTab, number> = { feed: 0, tasks: 0 }
+const scrolled: Record<PanelTab, number> = { feed: 0, tasks: 0, worktrees: 0 }
+/** The Worktrees tab: read with git only when it opens or on Read again there, and kept in this page only. */
+const wt: WorktreesState = { view: null, reading: false, error: null }
 let snapshot: PanelSnapshot | null = null
 let readError: string | null = null
 let canvasNote: string | null = null
@@ -30,12 +33,12 @@ let asked = 0, shown = 0
 
 /** A button of the list, by what it is for: the one drawn in the place of another answers to the same. */
 function find(what: DOMStringMap): HTMLElement | null {
-  for (const k of ['agent', 'group', 'open']) if (what[k]) return list.querySelector<HTMLElement>(`[data-${k}="${CSS.escape(what[k]!)}"]`)
+  for (const k of ['agent', 'group', 'open', 'wt', 'wgroup']) if (what[k]) return list.querySelector<HTMLElement>(`[data-${k}="${CSS.escape(what[k]!)}"]`)
   return null
 }
 
 function draw(): void {
-  for (const [line, text] of [[fault, readError ?? canvasErrorText(snapshot?.error)], [say, canvasNote]] as const) {
+  for (const [line, text] of [[fault, choice.tab === 'worktrees' ? wt.error : readError ?? canvasErrorText(snapshot?.error)], [say, canvasNote]] as const) {
     line.textContent = text ?? ''
     line.hidden = !text
   }
@@ -48,15 +51,16 @@ function draw(): void {
     b.textContent = waits > 0 ? `${t('cg.tabs.feed')} ` : t('cg.tabs.feed')
     if (waits > 0) b.appendChild(document.createElement('i')).textContent = String(waits)
   }
-  if (!snapshot) return
-  const html = listHtml(snapshot, choice, Date.now())
+  const onWorktrees = choice.tab === 'worktrees'
+  if (!snapshot && !onWorktrees) return
+  const html = onWorktrees ? worktreesHtml(wt, choice, Date.now()) : listHtml(snapshot!, choice, Date.now())
   if (html === drawn) return
   const at = document.activeElement as HTMLElement | null
   const focused = at && list.contains(at) ? { ...at.dataset } : null, top = list.scrollTop
   list.innerHTML = drawn = html
   list.scrollTop = top
   if (focused) {
-    const moved = snapshot.tree.agents[focused.agent ?? focused.open ?? '']
+    const moved = snapshot?.tree.agents[focused.agent ?? focused.open ?? '']
     const to = find(focused) ?? (moved ? find({ group: lookOf(moved) }) : null) // a row in a group that is closed
     to?.focus({ preventScroll: true })
   }
@@ -101,19 +105,42 @@ openCanvas.onclick = () => void once(openCanvas, async () => {
   }
   draw()
 })
-readAgain.onclick = () => void once(readAgain, () => load({ fresh: true }))
+/** Reads the worktrees anew; an answer that comes after the person left the tab is not drawn. */
+async function readWorktrees(): Promise<void> {
+  if (wt.reading) return
+  wt.reading = true
+  wt.error = null
+  draw()
+  try {
+    const answer = (await orca.plugin.request('graph.worktrees', {})) as WorktreesState['view'] | { error: string }
+    if (choice.tab === 'worktrees') {
+      if (answer && 'error' in answer) wt.error = answer.error
+      else wt.view = answer
+    }
+  } catch (e) {
+    if (choice.tab === 'worktrees') wt.error = canvasErrorText(e)
+  } finally {
+    wt.reading = false
+  }
+  draw()
+}
+
+readAgain.onclick = () => void once(readAgain, () => (choice.tab === 'worktrees' ? readWorktrees() : load({ fresh: true })))
 
 for (const b of tabs) b.onclick = () => {
   scrolled[choice.tab] = list.scrollTop
   choice.tab = b.dataset.tab as PanelTab
   draw()
   list.scrollTop = scrolled[choice.tab]
+  if (choice.tab === 'worktrees') void readWorktrees()
 }
 
 list.addEventListener('click', (e) => {
-  const at = (e.target as HTMLElement).closest<HTMLElement>('[data-agent], [data-group], [data-open]')
+  const at = (e.target as HTMLElement).closest<HTMLElement>('[data-agent], [data-group], [data-open], [data-wt], [data-wgroup]')
   if (!at) return
-  const { agent, group, open } = at.dataset
+  const { agent, group, open, wt: row, wgroup } = at.dataset
+  if (row !== undefined) choice.worktree = choice.worktree === row ? null : row
+  if (wgroup) choice.wtOpen = { ...choice.wtOpen, [wgroup]: !(choice.wtOpen?.[wgroup as WtGroup] ?? true) }
   if (open) return void orca.plugin.request('graph.open', { id: open }).catch(() => {})
   if (agent) choice.selected = agent
   if (group) choice.open[group as Look] = !isOpen(group as Look, choice.open)

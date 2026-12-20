@@ -11,6 +11,7 @@ import { canOpenSession, details } from './view'
 import { stuckText } from './stuck'
 import { feedCards, plainLine, shortAge, taskRows, type Look, type TaskRow } from './views'
 import { t } from './i18n'
+import { WT_GROUPS, type WorktreesView, type WtGroup } from './worktrees'
 
 export type PanelSnapshot = {
   tree: Tree
@@ -18,9 +19,9 @@ export type PanelSnapshot = {
   error: string | null
   today?: { digest: Digest; entries: TodayEntry[] } | null
 }
-export type PanelTab = 'feed' | 'tasks'
+export type PanelTab = 'feed' | 'tasks' | 'worktrees'
 /** What the person chose, in the page's memory only. */
-export type Choice = { tab: PanelTab; selected: string | null; open: Partial<Record<Look, boolean>> }
+export type Choice = { tab: PanelTab; selected: string | null; open: Partial<Record<Look, boolean>>; worktree?: string | null; wtOpen?: Partial<Record<WtGroup, boolean>> }
 
 /** One node above, joined to two below. The manifest's icon for the side bar is the same path. */
 export const GRAPH_PATH = 'M9 3h6v6H9zM3 15h6v6H3zM15 15h6v6h-6zM12 9v3M6 15v-3h12v3'
@@ -38,7 +39,7 @@ export function shellHtml(): string {
 <header>${LOGO}<h1 title="${esc(t('cg.panel.name'))}">${esc(t('cg.panel.name'))}</h1>${iconButton('openCanvas', t('cg.action.openCanvas'), GRAPH)}${iconButton('readAgain', t('cg.action.readAgain'), BAR['Read again'])}</header>
 <div class="say bad" id="fault" role="status" hidden></div>
 <div class="say" id="say" role="status" hidden></div>
-<nav class="tabs" aria-label="${esc(t('cg.tabs.label'))}"><div class="vtabs">${tab('feed', t('cg.tabs.feed'))}${tab('tasks', t('cg.tabs.tasks'))}</div></nav>
+<nav class="tabs" aria-label="${esc(t('cg.tabs.label'))}"><div class="vtabs">${tab('feed', t('cg.tabs.feed'))}${tab('tasks', t('cg.tabs.tasks'))}${tab('worktrees', t('cg.tabs.worktrees'))}</div></nav>
 <div class="list" id="list"></div>
 </main>`
 }
@@ -82,4 +83,28 @@ function moreHtml(id: string, tree: Tree, now: number): string {
 export function listHtml(s: PanelSnapshot, choice: Choice, now: number): string {
   if (Object.keys(s.tree.agents).length === 0) return s.error ? '' : `<p class="none">${esc(t('cg.empty.noAgents'))}</p>`
   return choice.tab === 'feed' ? feedHtml(feedCards(s.tree), s.today?.digest ?? null, s.today?.entries ?? [], s.tree) : tasksListHtml(s.tree, choice, now)
+}
+
+/** The Worktrees tab's state in the page: its last answer, whether a read runs, and why one failed. */
+export type WorktreesState = { view: WorktreesView | null; reading: boolean; error: string | null }
+
+/** Worktrees: one card for each group, most urgent first; a press on a row shows its git facts and removes nothing. */
+export function worktreesHtml(w: WorktreesState, choice: Choice, now: number): string {
+  if (!w.view) return w.reading ? `<p class="none">${esc(t('cg.wt.reading'))}</p>` : ''
+  const v = w.view
+  const head = [...v.problems.map((p) => `<p class="wnote">${esc(p)}</p>`), v.more > 0 ? `<p class="wnote">${esc(t('cg.wt.more', { n: v.more }))}</p>` : ''].join('')
+  if (v.rows.length === 0) return `${head}<p class="none">${esc(t('cg.wt.none'))}</p>`
+  return head + WT_GROUPS.map((g) => {
+    const of = v.rows.filter((r) => r.group === g)
+    if (of.length === 0) return ''
+    const open = choice.wtOpen?.[g] ?? true
+    const sec = `<button class="sec" type="button" data-wgroup="${g}" aria-expanded="${open}">${esc(t(`cg.wt.${g}`))} <span class="${g === 'risk' ? 'n' : ''}">${of.length}</span></button>`
+    if (!open) return sec
+    const note = g === 'ready' ? `<p class="wnote">${esc(t('cg.wt.stale'))}</p>` : ''
+    return `${sec}${note}<div class="card">${of.map((r) => {
+      const chosen = r.id === choice.worktree
+      const row = `<button class="entry wt" type="button" data-wt="${esc(r.id)}" aria-pressed="${chosen}"><time>${esc(shortAge(r.since, now))}</time><span class="sicon wdot ${g}" aria-hidden="true"></span><span class="txt"><span class="who" title="${esc(r.fullPath)}">${esc(r.branch)}${r.inOrca ? '' : ` <span class="tag">${esc(t('cg.wt.notInOrca'))}</span>`}</span><span class="muted why${g === 'risk' ? ' held' : ''}">${esc(r.reason)}</span><span class="muted path">${esc(r.repo)} \u00b7 ${esc(r.path)}</span></span></button>`
+      return chosen ? `${row}<div class="more"><dl>${r.facts.map((f) => `<dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd>`).join('')}</dl></div>` : row
+    }).join('')}</div>`
+  }).join('')
 }

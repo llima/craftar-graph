@@ -38,7 +38,7 @@ test('the panel, as Orca loads it: what it asks, what a click does, and what a f
 
     const list = byId('list'), say = byId('say'), fault = byId('fault'), open = byId('openCanvas')
     const doc = (globalThis as unknown as { document: { activeElement: El | null; body: El; hasFocus: () => boolean; querySelectorAll(s: string): El[] } }).document
-    const tabs = doc.querySelectorAll('[data-tab]'), on = [true, false], pressed = ['', '']
+    const tabs = doc.querySelectorAll('[data-tab]'), on = [true, false, false], pressed = ['', '', '']
     tabs.forEach((b, i) => {
       b.classList.toggle = ((_: string, to: boolean) => (on[i] = to)) as never
       b.setAttribute = ((_: string, to: string) => { pressed[i] = to }) as never
@@ -54,7 +54,7 @@ test('the panel, as Orca loads it: what it asks, what a click does, and what a f
     list.scrollTop = 30
     tabs[1].onclick!()
     assert.match(list.innerHTML, /data-agent="tA:l" aria-pressed="false"/)
-    assert.deepEqual([on, pressed, list.scrollTop], [[false, true], ['false', 'true'], 0])
+    assert.deepEqual([on, pressed, list.scrollTop], [[false, true, false], ['false', 'true', 'false'], 0])
     tabs[0].onclick!()
     assert.equal(list.scrollTop, 30, 'each tab keeps its place')
     tabs[1].onclick!()
