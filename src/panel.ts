@@ -162,13 +162,43 @@ for (const b of tabs) b.onclick = () => {
   if (choice.tab === 'worktrees') void readWorktrees()
 }
 
+/** Open session and a Feed card: the worker's terminal switch. A refusal is said under the header, and the list read again. */
+async function openSession(id: string): Promise<void> {
+  let r: { ok?: boolean; message?: string } | null
+  try {
+    r = (await orca.plugin.request('graph.open', { id })) as { ok?: boolean; message?: string } | null
+  } catch (e) {
+    r = { ok: false, message: canvasErrorText(e) ?? t('cg.canvasOpen.notShown') }
+  }
+  if (r?.ok) {
+    if (canvasNote !== null) {
+      canvasNote = null
+      draw()
+    }
+    return
+  }
+  canvasNote = r?.message === t('cg.worker.agentNotFound') ? t('cg.feed.gone') : r?.message || t('cg.feed.gone')
+  draw()
+  void load({ fresh: true })
+}
+
+// Enter and Space on a Feed card; a button (Open session) already answers them with a click
+list.addEventListener('keydown', (e) => {
+  const k = e as KeyboardEvent
+  if (!/^(?:Enter| )$/.test(k.key)) return
+  const at = (k.target as HTMLElement).closest<HTMLElement>('article[data-open]')
+  if (!at?.dataset.open) return
+  k.preventDefault()
+  void openSession(at.dataset.open)
+})
+
 list.addEventListener('click', (e) => {
   const at = (e.target as HTMLElement).closest<HTMLElement>('[data-agent], [data-group], [data-open], [data-wt], [data-wgroup]')
   if (!at) return
   const { agent, group, open, wt: row, wgroup } = at.dataset
   if (row !== undefined) choice.worktree = choice.worktree === row ? null : row
   if (wgroup) choice.wtOpen = { ...choice.wtOpen, [wgroup]: !(choice.wtOpen?.[wgroup as WtGroup] ?? true) }
-  if (open) return void orca.plugin.request('graph.open', { id: open }).catch(() => {})
+  if (open) return void openSession(open)
   if (agent) choice.selected = agent
   if (group) choice.open[group as Look] = !isOpen(group as Look, choice.open)
   draw()

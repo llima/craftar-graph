@@ -82,7 +82,7 @@ function moreHtml(id: string, tree: Tree, now: number): string {
 /** What stands below the tabs. */
 export function listHtml(s: PanelSnapshot, choice: Choice, now: number): string {
   if (Object.keys(s.tree.agents).length === 0) return s.error ? '' : `<p class="none">${esc(t('cg.empty.noAgents'))}</p>`
-  return choice.tab === 'feed' ? feedHtml(feedCards(s.tree), s.today?.digest ?? null, s.today?.entries ?? [], s.tree) : tasksListHtml(s.tree, choice, now)
+  return choice.tab === 'feed' ? feedHtml(feedCards(s.tree), s.today?.digest ?? null, s.today?.entries ?? [], s.tree, (id) => canOpenSession(id, s.tree)) : tasksListHtml(s.tree, choice, now)
 }
 
 /** The Worktrees tab's state in the page: its last answer, whether a read runs, and why one failed. */

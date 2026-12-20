@@ -6,6 +6,7 @@ import { formatTime, shortAge, waitingCount, type FeedCard, type TaskRow } from 
 import { icon } from './icons'
 import { esc, short } from './render'
 import { mark } from './marks'
+import { t } from '../i18n'
 
 export { feedCards, parseProgress, taskRows, waitingCount, type FeedCard, type TaskRow } from '../views'
 
@@ -33,7 +34,8 @@ export function tasksHtml(rows: TaskRow[], now: number): string {
  * tree is optional for looking up agent engine by id.
  * Does NOT include: c-opt (option chips), "test run" card, "deferred" card.
  */
-export function feedHtml(cards: FeedCard[], digest: Digest | null, entries: TodayEntry[], tree?: Tree): string {
+/** opens: given by the side panel only, true for a card whose agent has a terminal that a press opens (graph.open). */
+export function feedHtml(cards: FeedCard[], digest: Digest | null, entries: TodayEntry[], tree?: Tree, opens?: (id: string) => boolean): string {
   const parts: string[] = []
 
   // Waiting for you section
@@ -43,10 +45,12 @@ export function feedHtml(cards: FeedCard[], digest: Digest | null, entries: Toda
     // Build the from chip: icon + agent name + "this computer"
     const fromChip = `<span class="c-from">${icon(card.engine)}<b>${esc(card.agent)}</b><span>this computer</span></span>`
     const whyHtml = card.why ? `<p class="c-note">${esc(card.why)}</p>` : ''
-    parts.push(`<article class="card needs">
+    const go = opens?.(card.id)
+    const open = go ? ` go" data-open="${esc(card.id)}" role="button" tabindex="0" title="${esc(t('cg.feed.openTitle'))}` : ''
+    const foot = go === undefined ? '' : go ? `<p class="c-go">${esc(t('cg.feed.openTerminal'))}</p>` : `<p class="c-go off">${esc(t('cg.feed.chatOnly'))}</p>`
+    parts.push(`<article class="card needs${open}">
 <header class="c-top"><span class="c-type ${typeClass}">${mark(card.look)}${esc(card.type)}</span><span class="c-where" title="${esc(card.project)} \u00b7 ${esc(card.branch)}">${esc(card.project)} \u00b7 ${esc(card.branch)}</span>${fromChip}${card.at === null ? '' : `<time class="c-at">${formatTime(card.at)}</time>`}</header>
-<h3 class="c-title">${esc(card.title)}</h3>${whyHtml}
-</article>`)
+<h3 class="c-title">${esc(card.title)}</h3>${whyHtml}${foot}</article>`)
   }
 
   // Digest section (when given)
