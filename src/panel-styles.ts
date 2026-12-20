@@ -109,4 +109,11 @@ button.sec[aria-expanded="true"]::after { transform: translateY(-2px) rotate(45d
   .entry .who { flex: 0 1 auto; max-width: 60%; }
   .entry .muted { flex: 1 1 0; min-width: 0; font-size: 14px; }
 }
+/* A Waiting for you card that opens its agent's terminal, and the line of one that cannot */
+.card.go { cursor: pointer; transition: border-color .12s, background .12s; }
+.card.go:hover { border-color: color-mix(in oklab, var(--sg-attn) 55%, var(--sg-border)); background: color-mix(in oklab, var(--sg-attn) 6%, transparent); }
+.card.go:focus-visible { outline: 2px solid var(--sg-ring); outline-offset: 2px; }
+.card .c-go { margin: 6px 0 0; font-size: 12px; color: var(--sg-muted-fg); }
+.card.go:hover .c-go, .card.go:focus-visible .c-go { color: var(--sg-attn); }
+@media (prefers-reduced-motion: reduce) { .card.go { transition: none; } }
 `

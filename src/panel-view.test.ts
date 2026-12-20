@@ -10,6 +10,7 @@ import { feedHtml } from './canvas/views'
 import { buildTree } from './model'
 import { buildDigest, newTodayMemory, todayEntries } from './today'
 import { feedCards, plainLine } from './views'
+import { canOpenSession } from './view'
 import type { RawWorktree, Tree } from './types'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 
@@ -33,9 +34,9 @@ test('the header has the name and two named buttons, Open Canvas with the icon o
   assert.deepEqual([...html.matchAll(/data-tab="(\w+)"/g)].map((m) => m[1]), ['feed', 'tasks', 'worktrees'])
 })
 
-test('Feed is the Canvas\'s own markup, and both sheets hold the same styles for it', () => {
+test('Feed is the Canvas\'s own markup, with the panel\'s cards that open a terminal, and both sheets hold the same styles for it', () => {
   const t = build([worktree({ agents: [ag('t1', { state: 'waiting', lastAssistantMessage: 'Which colour?' }), ag('t2')] })]), s = snap(t)
-  assert.equal(listHtml(s, feed, now), feedHtml(feedCards(t), s.today!.digest, s.today!.entries, t))
+  assert.equal(listHtml(s, feed, now), feedHtml(feedCards(t), s.today!.digest, s.today!.entries, t, (id) => canOpenSession(id, t)))
   for (const piece of [FEED_CSS, ICON_CSS, TABS_CSS]) for (const sheet of [CSS, PANEL_CSS]) assert.ok(sheet.includes(piece))
 })
 
