@@ -56,6 +56,8 @@ Open in Orca focuses a terminal agent's terminal. A bot's terminal card sends th
 
 ### Cards and states
 
+Drag the Canvas to move it, and use the wheel or the zoom buttons to zoom. A drag selects no text on the board; the drawer's conversation, the Feed and Tasks keep their text selectable.
+
 Every agent has one card, with a link to the agent that started it. In one worktree, and in the Bots region, an agent stands below the one that started it, at any depth: a child, one it dispatched, or an agent of its run. An agent started from another worktree stays in its own, with a line that goes round the cards; only a child agent is drawn with its parent wherever it works. Side by side on top stand the agents nobody in that worktree started: first the one that leads a run, then the one with the most agents below it. Below one agent, more than three with nothing below them go in rows of at most three; those on top stay in one row. A worktree with no live agent has no card: its project's No activity row lists it, and what the row has no room for is counted as "+N". A project where no agent stands has no frame: Groups lists it. Its frame comes with its first agent and goes with its last one, and what you were looking at stays where it was. With nothing live and no bots, the Canvas says so. Archived worktrees and a bot's own are left out, and the panel still lists only worktrees with a live agent. An engine with no mark of its own here gets a neutral one.
 
 Each subagent `worktree ps` lists has a small card below the agent that started it, with a violet line to it: its type, its task, its state and how long ago it started. It is not counted as an agent. It has no console and no conversation of its own, so a click on it opens its parent's drawer.
@@ -166,7 +168,7 @@ The worker's log (`orca plugin logs`) says when history could not be read, when 
 
 ## Status
 
-1.0.0 is the content of 0.9.6. Its owner reports using it in Orca on Linux: the Canvas and its drawer, the side panel since 0.9.2, its Worktrees tab, and the drawer's messages drawn as Markdown.
+1.0.1 is 1.0.0 with one change: dragging the Canvas moves it and no longer selects the text of the cards it crosses. Text in the drawer, the Feed and Tasks can still be selected and copied. 1.0.0 is the content of 0.9.6. Its owner reports using it in Orca on Linux: the Canvas and its drawer, the side panel since 0.9.2, its Worktrees tab, and the drawer's messages drawn as Markdown.
 
 Measured in Orca 1.4.314 with throwaway Claude Code terminals and made-up text: the worker's send of a reply, and the code that reads a question and sends its answer, run outside the plugin.
 
