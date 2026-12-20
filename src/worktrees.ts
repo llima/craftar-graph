@@ -3,6 +3,7 @@
 // only. It removes nothing. This file is ours (not ported from Swarm Graph).
 
 import { basename } from 'node:path'
+import { createHash } from 'node:crypto'
 import type { GitRunner } from './git'
 import type { RawWorktree } from './types'
 import { maskSecrets, shortPath } from './console'
@@ -21,6 +22,9 @@ const AT_ONCE = 4
 export type WtEntry = { path: string; isMain?: boolean; branch: string | null; detached: boolean; bare: boolean; prunable: boolean; locked: boolean }
 export type WtStatus = { upstream: string | null; gone: boolean; changed: number; untracked: number }
 import { WT_GROUPS, type WtGroup, type WtRow, type WorktreesView } from './worktrees-types'
+
+/** A row's key: stable across reads, and carrying no path (the panel's page never gets the home folder's name). */
+const rowId = (key: string): string => 'wt' + createHash('sha256').update(key).digest('hex').slice(0, 16)
 export { WT_GROUPS, type WtGroup, type WtRow, type WorktreesView }
 
 /** What git and Orca say of one worktree. Null is "not known", never "no". */
@@ -198,7 +202,7 @@ export async function readWorktreeView(d: WtDeps): Promise<WorktreesView> {
     const agentAt = Math.max(0, ...(w?.agents ?? []).map((a) => a.updatedAt ?? 0))
     const since = Math.max(f.lastCommit ?? 0, agentAt) || null
     const { group, reason } = classify(f, d.now)
-    return { id: key(e.path), group, repo: r.name, branch: maskSecrets(e.branch ?? t('cg.wt.v.detached')), path: maskSecrets(shortPath(e.path, d.platform)), fullPath: maskSecrets(e.path), inOrca: !!w, reason, since, facts: factsOf(f, d.now, d.platform) }
+    return { id: rowId(key(e.path)), group, repo: r.name, branch: maskSecrets(e.branch ?? t('cg.wt.v.detached')), path: maskSecrets(shortPath(e.path, d.platform)), fullPath: maskSecrets(shortPath(e.path, d.platform)), inOrca: !!w, reason, since, facts: factsOf(f, d.now, d.platform) }
   })
 
   const order = (g: WtGroup) => WT_GROUPS.indexOf(g)

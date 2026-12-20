@@ -458,7 +458,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
       await readFor(inp.fresh === true, opens)
 
-      // Build Today section from memory, never stored; null when there is none (undefined is not JSON to Orca)
+      // Build Today section from memory and what was stored of it (today-store.ts); null when there is none (undefined is not JSON to Orca)
       const today = buildTodaySection() ?? null
 
       return orcaJson({

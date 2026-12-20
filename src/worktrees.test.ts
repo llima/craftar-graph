@@ -105,17 +105,17 @@ test('every worktree of every repository Orca knows, the ones Orca does not list
   const h = host()
   const view = await readWorktreeView({ git: h.git, allowed: h.allowed, orca: orcaRows, now: NOW, exists: (p) => p !== '/home/acme/gone', platform: 'linux' })
   const by = Object.fromEntries(view.rows.map((r) => [r.fullPath, r]))
-  assert.deepEqual(Object.keys(by).sort(), ['/home/acme/api', '/home/acme/gone', '/home/acme/hidden', '/home/acme/shop', '/home/acme/shop/.worktrees/feat/cart'])
-  assert.equal(by['/home/acme/hidden'].inOrca, false)
-  assert.equal(by['/home/acme/hidden'].repo, 'acme-shop')
-  assert.equal(by['/home/acme/hidden'].group, 'risk')
-  assert.equal(by['/home/acme/gone'].group, 'ready')
-  assert.equal(by['/home/acme/shop/.worktrees/feat/cart'].group, 'ready')
-  assert.equal(by['/home/acme/shop'].group, 'active')
+  assert.deepEqual(Object.keys(by).sort(), ['~/api', '~/gone', '~/hidden', '~/shop', '~/shop/.worktrees/feat/cart'])
+  assert.equal(by['~/hidden'].inOrca, false)
+  assert.equal(by['~/hidden'].repo, 'acme-shop')
+  assert.equal(by['~/hidden'].group, 'risk')
+  assert.equal(by['~/gone'].group, 'ready')
+  assert.equal(by['~/shop/.worktrees/feat/cart'].group, 'ready')
+  assert.equal(by['~/shop'].group, 'active')
   assert.equal(h.calls.filter((c) => c.args[0] === 'worktree').length, 2, 'one list per repository')
   assert.ok(!h.calls.some((c) => c.cwd === '/home/acme/gone' || c.cwd.includes('far')), 'never in a missing folder or on another host')
   assert.deepEqual(view.rows.map((r) => r.group), [...view.rows.map((r) => r.group)].sort((a, b) => ['risk', 'ready', 'active', 'idle'].indexOf(a) - ['risk', 'ready', 'active', 'idle'].indexOf(b)))
-  assert.ok(by['/home/acme/hidden'].facts.some((f) => f.label === 'In Orca' && /No/.test(f.value)))
+  assert.ok(by['~/hidden'].facts.some((f) => f.label === 'In Orca' && /No/.test(f.value)))
 })
 
 test('a repository whose list fails says so, and the rest still reads', async () => {
@@ -166,9 +166,9 @@ test('in a bare repository no worktree is the main checkout, and a main checkout
   }
   const view = await readWorktreeView({ git, allowed, orca: [wt({ path: '/home/acme/link/api', repo: 'acme-shop', agents: [agent({ displayName: 'Claude' })] })], now: NOW, exists: () => true, platform: 'linux', real: (p) => p.replace('/link/', '/real/') })
   const by = Object.fromEntries(view.rows.map((r) => [r.fullPath, r]))
-  assert.equal(by['/home/acme/wt-a'].group, 'ready', 'a linked worktree of a bare repository is no main checkout')
-  assert.equal(by['/home/acme/real/api'].inOrca, true)
-  assert.equal(by['/home/acme/real/api'].group, 'active', 'its agent is found')
+  assert.equal(by['~/wt-a'].group, 'ready', 'a linked worktree of a bare repository is no main checkout')
+  assert.equal(by['~/real/api'].inOrca, true)
+  assert.equal(by['~/real/api'].group, 'active', 'its agent is found')
 })
 
 test('item 11: no row carries the home folder: the key is opaque and stable, the title is the path with ~', async () => {
