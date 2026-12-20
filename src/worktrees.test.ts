@@ -49,7 +49,7 @@ test('the groups: work at risk, ready to remove, active and idle, each with its 
   assert.deepEqual(classify(facts({ status: { upstream: 'origin/feat/x', gone: true, changed: 0, untracked: 0 }, unpushed: 3 }), NOW), { group: 'ready', reason: 'Clean, its branch is gone from the remote; 3 commits are on no remote' })
   assert.deepEqual(classify(facts({ missing: true, status: null, lastCommit: null }), NOW), { group: 'ready', reason: 'The folder is gone; git still lists it' })
   assert.deepEqual(classify(facts({ agents: ['Claude'], status: dirty }), NOW), { group: 'active', reason: 'Claude is in it, 4 files not committed' })
-  assert.deepEqual(classify(facts({ lastCommit: NOW - 3_600_000 }), NOW), { group: 'active', reason: 'Last commit today' })
+  assert.deepEqual(classify(facts({ lastCommit: NOW - 3_600_000 }), NOW), { group: 'active', reason: 'Committed in the last day' })
   assert.deepEqual(classify(facts({ lastCommit: NOW - 4 * DAY }), NOW), { group: 'idle', reason: 'Clean, nothing for 4 days' })
 })
 
@@ -58,6 +58,8 @@ test('a worktree just cut from main is active, not ready to remove; the main che
   assert.equal(classify(facts({ isMain: true, merged: true }), NOW).group, 'idle')
   assert.equal(classify(facts({ branch: 'main', merged: true }), NOW).group, 'idle')
   assert.equal(classify(facts({ isMain: true, status: { upstream: null, gone: false, changed: 2, untracked: 0 } }), NOW).group, 'risk')
+  assert.equal(classify(facts({ isMain: true, missing: true, status: null }), NOW).group, 'idle')
+  assert.equal(classify(facts({ merged: true, unpushed: null }), NOW).group, 'idle', 'commits not counted are not counted as none')
 })
 
 test('what git cannot say is said, never guessed: no default branch, no remote, a folder it cannot read', () => {
@@ -146,4 +148,23 @@ test('names, branches and paths are masked, and the home folder is ~', async () 
   const view = await readWorktreeView({ git, allowed, orca: [wt({ path: '/home/acme/shop', repo: 'acme-shop', hostId: 'local', agents: [] })], now: NOW, exists: () => true, platform: 'linux' })
   assert.doesNotMatch(JSON.stringify(view), /ghp_abcdefghijklmnopqrstuvwxyz0123456789/)
   assert.equal(view.rows[0].path, '~/shop')
+})
+
+test('in a bare repository no worktree is the main checkout, and a main checkout given through a link is still in Orca', async () => {
+  const allowed = new Set<string>()
+  const git: GitRunner = async (cwd, args) => {
+    assert.ok(allowed.has(cwd), cwd)
+    if (args[0] === 'worktree') return { code: 0, out: Z('worktree /home/acme/shop.git', 'bare', '', 'worktree /home/acme/wt-a', 'HEAD a', 'branch refs/heads/feat/a', '', 'worktree /home/acme/real/api', 'HEAD b', 'branch refs/heads/main', '') }
+    if (args[0] === 'remote') return { code: 0, out: 'origin\n' }
+    if (args[0] === 'symbolic-ref') return { code: 0, out: 'refs/remotes/origin/main\n' }
+    if (args[0] === 'rev-list') return { code: 0, out: '0\n' }
+    if (args[0] === 'merge-base') return { code: 0, out: '' }
+    if (args[0] === 'log') return { code: 0, out: `${Math.floor((NOW - 9 * DAY) / 1000)}\n` }
+    return { code: 0, out: '' }
+  }
+  const view = await readWorktreeView({ git, allowed, orca: [wt({ path: '/home/acme/link/api', repo: 'acme-shop', agents: [agent({ displayName: 'Claude' })] })], now: NOW, exists: () => true, platform: 'linux', real: (p) => p.replace('/link/', '/real/') })
+  const by = Object.fromEntries(view.rows.map((r) => [r.fullPath, r]))
+  assert.equal(by['/home/acme/wt-a'].group, 'ready', 'a linked worktree of a bare repository is no main checkout')
+  assert.equal(by['/home/acme/real/api'].inOrca, true)
+  assert.equal(by['/home/acme/real/api'].group, 'active', 'its agent is found')
 })

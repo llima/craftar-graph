@@ -16,7 +16,7 @@ const ACTIVE_WITHIN = DAY
 const MAX_ROWS = 200
 const AT_ONCE = 4
 
-export type WtEntry = { path: string; branch: string | null; detached: boolean; bare: boolean; prunable: boolean; locked: boolean }
+export type WtEntry = { path: string; isMain?: boolean; branch: string | null; detached: boolean; bare: boolean; prunable: boolean; locked: boolean }
 export type WtStatus = { upstream: string | null; gone: boolean; changed: number; untracked: number }
 import { WT_GROUPS, type WtGroup, type WtRow, type WorktreesView } from './worktrees-types'
 export { WT_GROUPS, type WtGroup, type WtRow, type WorktreesView }
@@ -78,7 +78,7 @@ export function parseStatus(out: string): WtStatus {
 /** Which group, and why in plain words. The first group a worktree fits, in this order of checks: a worktree with an
  * agent or today's commit is active before anything else, so one just cut from the default branch is never "ready". */
 export function classify(f: WtFacts, now: number): { group: WtGroup; reason: string } {
-  if (f.missing) return { group: 'ready', reason: t('cg.wt.missing') }
+  if (f.missing) return { group: f.isMain ? 'idle' : 'ready', reason: t('cg.wt.missing') }
   if (f.unreadable || !f.status) return { group: 'idle', reason: t('cg.wt.unreadable') }
   const dirty = f.status.changed + f.status.untracked
   const unpushed = f.unpushed ?? 0
@@ -90,7 +90,8 @@ export function classify(f: WtFacts, now: number): { group: WtGroup; reason: str
   const mainish = f.isMain || (f.branch !== null && f.branch === f.defaultBranch)
   if (!mainish && dirty === 0) {
     if (f.status.gone) return { group: 'ready', reason: unpushed > 0 ? `${t('cg.wt.gone')}; ${t('cg.wt.goneUnpushed', { n: unpushed })}` : t('cg.wt.gone') }
-    if (f.merged === true && unpushed === 0 && f.defaultBranch) return { group: 'ready', reason: t('cg.wt.inDefault', { branch: f.defaultBranch }) }
+    // Commits on no remote that could not be counted keep it out
+    if (f.merged === true && (f.hasRemote ? f.unpushed === 0 : true) && f.defaultBranch) return { group: 'ready', reason: t('cg.wt.inDefault', { branch: maskSecrets(f.defaultBranch) }) }
   }
   const days = Number.isFinite(idle) ? Math.floor(idle / DAY) : null
   if (dirty > 0 || unpushed > 0) {
@@ -110,11 +111,13 @@ async function pool<T, R>(items: T[], n: number, work: (x: T) => Promise<R>): Pr
   return out
 }
 
-export type WtDeps = { git: GitRunner; allowed: Set<string>; orca: RawWorktree[]; now: number; exists: (p: string) => boolean; platform: NodeJS.Platform }
+export type WtDeps = { git: GitRunner; allowed: Set<string>; orca: RawWorktree[]; now: number; exists: (p: string) => boolean; platform: NodeJS.Platform
+  /** The folder's real path: git lists a main checkout by it, Orca may give one through a link. */
+  real?: (p: string) => string }
 
 /** Reads every worktree. Git runs only in a folder of `allowed`: Orca's local worktrees, then what git listed for them. */
 export async function readWorktreeView(d: WtDeps): Promise<WorktreesView> {
-  const key = (p: string) => { const s = p.replace(/[\\/]+$/, ''); return d.platform === 'win32' ? s.replace(/\\/g, '/').toLowerCase() : s }
+  const key = (p: string) => { const s = (d.real ?? ((x: string) => x))(p).replace(/[\\/]+$/, ''); return d.platform === 'win32' ? s.replace(/\\/g, '/').toLowerCase() : s }
   const local = d.orca.filter((w) => typeof w.path === 'string' && w.path && (w.hostId ?? 'local') === 'local' && !w.botHome)
   const orcaBy = new Map<string, RawWorktree>()
   for (const w of local) { orcaBy.set(key(w.path!), w); d.allowed.add(w.path!) }
@@ -130,14 +133,16 @@ export async function readWorktreeView(d: WtDeps): Promise<WorktreesView> {
     const name = maskSecrets(String(w.repo ?? '').trim() || basename(p))
     const r = await git(p, ['worktree', 'list', '--porcelain', '-z'])
     if (!r || r.code !== 0) { problems.push(t('cg.wt.listFailed', { repo: name })); covered.add(key(p)); continue }
-    const entries = parseWorktreeList(r.out).filter((e) => !e.bare)
+    // The first is the main checkout, unless the repository is bare: then none of the rest is
+    const entries = parseWorktreeList(r.out).map((e, i) => ({ ...e, isMain: i === 0 && !e.bare })).filter((e) => !e.bare)
     for (const e of entries) { covered.add(key(e.path)); if (!e.prunable) d.allowed.add(e.path) }
     covered.add(key(p))
     repos.push({ name, cwd: p, entries })
   }
 
-  const all = repos.flatMap((r) => r.entries.map((e, i) => ({ r, e, isMain: i === 0 })))
-  const shown = all.slice(0, MAX_ROWS)
+  // Past the cap, every main checkout first: a repository is never left out whole
+  const all = repos.flatMap((r) => r.entries.map((e) => ({ r, e, isMain: e.isMain === true })))
+  const shown = [...all.filter((x) => x.isMain), ...all.filter((x) => !x.isMain)].slice(0, MAX_ROWS)
   const repoInfo = new Map<Repo, Promise<{ defaultBranch: string | null; hasRemote: boolean }>>()
   const info = (r: Repo) => {
     if (!repoInfo.has(r)) repoInfo.set(r, (async () => {
@@ -161,7 +166,7 @@ export async function readWorktreeView(d: WtDeps): Promise<WorktreesView> {
     const f: WtFacts = { repo: r.name, path: e.path, branch: e.branch, defaultBranch, inOrca: !!w, isMain, missing, status: null, unpushed: null, hasRemote, merged: null, lastCommit: null, unreadable: false,
       agents: (w?.agents ?? []).map((a) => maskSecrets(String(a.displayName || a.agentType || 'agent'))) }
     if (!missing) {
-      const st = await git(e.path, ['status', '--porcelain=v2', '--branch', '--untracked-files=normal', '-z'])
+      const st = await git(e.path, ['status', '--porcelain=v2', '--branch', '--untracked-files=normal', '--ignore-submodules=all', '-z'])
       if (!st || st.code !== 0) f.unreadable = true
       else {
         f.status = parseStatus(st.out)
@@ -173,7 +178,7 @@ export async function readWorktreeView(d: WtDeps): Promise<WorktreesView> {
         if (defaultBranch) {
           const codes: (number | null)[] = []
           for (const ref of [`refs/remotes/origin/${defaultBranch}`, `refs/heads/${defaultBranch}`]) codes.push((await git(e.path, ['merge-base', '--is-ancestor', 'HEAD', ref]))?.code ?? null)
-          f.merged = codes.includes(0) ? true : codes.every((c) => c === 1) ? false : codes.includes(1) ? false : null
+          f.merged = codes.includes(0) ? true : codes.includes(1) ? false : null
         }
         const lg = await git(e.path, ['log', '-1', '--format=%ct'])
         const s = lg?.code === 0 ? Number.parseInt(lg.out.trim(), 10) : NaN

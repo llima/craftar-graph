@@ -54,7 +54,7 @@ import { readForm } from './question'
 import { canvasFile, localRoot } from './open-canvas'
 import { orcaDataDir, readOrcaStats, type OrcaStats, type StatsCache } from './orca-stats'
 import { isUnknownEngine, type ConversationSource } from './chat'
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { makeGitRunner, type GitRunner } from './git'
 import { readWorktreeView, type WorktreesView } from './worktrees'
 
@@ -832,7 +832,8 @@ export default function activate(orca: OrcaWorkerApi): void {
       const allowed = new Set<string>()
       const git = gitOverride ? gitOverride(allowed) : makeGitRunner({ allowed: (p) => allowed.has(p) })
       const orcaRows = await readWorktrees(run)
-      return await readWorktreeView({ git, allowed, orca: orcaRows, now: Date.now(), exists: existsSync, platform: process.platform })
+      const real = (p: string) => { try { return realpathSync(p) } catch { return p } }
+      return await readWorktreeView({ git, allowed, orca: orcaRows, now: Date.now(), exists: existsSync, platform: process.platform, real })
     } catch {
       return { error: t('cg.wt.failed') }
     }

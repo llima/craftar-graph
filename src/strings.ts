@@ -145,7 +145,7 @@ export const STRINGS: Record<string, string> = {
   'cg.wt.goneUnpushed': '{n|# commit is|# commits are} on no remote',
   'cg.wt.missing': 'The folder is gone; git still lists it',
   'cg.wt.agentIn': '{name} is in it',
-  'cg.wt.today': 'Last commit today',
+  'cg.wt.today': 'Committed in the last day',
   'cg.wt.cleanFor': 'Clean, nothing for {n|# day|# days}',
   'cg.wt.clean': 'Clean',
   'cg.wt.noRemote': 'no remote',
@@ -169,7 +169,7 @@ export const STRINGS: Record<string, string> = {
   'cg.wt.v.changed': '{n} changed, {u} untracked',
   'cg.wt.v.merged': 'yes (local refs)',
   'cg.wt.v.notMerged': 'no (local refs)',
-  'cg.wt.v.unknown': 'unknown: no default branch found',
+  'cg.wt.v.unknown': 'unknown',
   'cg.wt.v.ago': '{age} ago',
   'cg.wt.v.folderGone': 'the folder is gone',
 }
