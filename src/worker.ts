@@ -719,7 +719,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       if (inp.shown !== handle || !('shownSession' in inp) || inp.shownSession !== (agent.orcaSessionId ?? null)) {
         return { ok: false, message: t('cg.chat.moved') }
       }
-      if (closingNow.has(id)) return { ok: false, message: t('cg.close.busy') }
+      if (closingNow.has(id) || sendingTo.has(id)) return { ok: false, message: t('cg.close.busy') }
       closingNow.add(id)
       try {
         let fresh: Awaited<ReturnType<typeof readWorktrees>>
@@ -730,13 +730,17 @@ export default function activate(orca: OrcaWorkerApi): void {
         } catch {
           return { ok: false, message: t('cg.close.checkFailed') }
         }
-        const there = fresh.flatMap((w) => w.agents ?? []).find((a) => a.paneKey === id)
-        if (!there || there.hasLivePty === false || there.address !== handle || (there.orcaSessionId ?? null) !== (agent.orcaSessionId ?? null) || !terminals.some((x) => x.handle === handle)) {
+        const home = fresh.find((w) => (w.agents ?? []).some((a) => a.paneKey === id))
+        const there = home?.agents?.find((a) => a.paneKey === id)
+        // A terminal on this computer only (where Orca lets a plugin close one elsewhere was not measured), never a bot's
+        if (!home || (home.hostId ?? 'local') !== 'local' || home.bot || !there || there.hasLivePty === false || there.address !== handle || (there.orcaSessionId ?? null) !== (agent.orcaSessionId ?? null) || !terminals.some((x) => x.handle === handle)) {
           return { ok: false, message: t('cg.close.gone') }
         }
         try {
           await closeTerminal(run, handle)
         } catch (e) {
+          // An answer from Orca is a refusal; none at all (a time limit, a crash) leaves it unknown
+          if (typeof (e as { code?: unknown } | null)?.code !== 'string') return { ok: false, message: t('cg.close.notConfirmed') }
           return { ok: false, message: t('cg.close.refused', { why: maskSecrets(String((e as Error)?.message ?? e)).slice(0, 200) }) }
         }
         void refresh()
@@ -803,8 +807,8 @@ export default function activate(orca: OrcaWorkerApi): void {
         return { ok: false, message: t('cg.chat.moved') }
       }
 
-      // One send in flight per agent id
-      if (sendingTo.has(id)) {
+      // One send in flight per agent id, and none while its terminal is being closed
+      if (sendingTo.has(id) || closingNow.has(id)) {
         return { ok: false, message: t('cg.chat.busy') }
       }
 
