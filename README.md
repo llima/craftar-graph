@@ -82,12 +82,12 @@ Orca lists only the worktrees it created; agents also make their own with git, a
 
 - `worktree list --porcelain -z`: the repository's worktrees, the ones Orca does not list too.
 - `remote`, `symbolic-ref --quiet refs/remotes/origin/HEAD`, and `rev-parse --verify --quiet refs/heads/main` (or `master`): whether there is a remote, and the default branch.
-- `status --porcelain=v2 --branch --untracked-files=normal -z`: files changed and untracked, and whether the branch's upstream is gone.
+- `status --porcelain=v2 --branch --untracked-files=normal --ignore-submodules=all -z`: files changed and untracked, and whether the branch's upstream is gone; submodules are not looked into.
 - `rev-list --count HEAD --not --remotes`: commits on no remote branch.
 - `merge-base --is-ancestor HEAD <origin's or the local default branch>`: whether its work is already in the default branch.
 - `log -1 --format=%ct`: when its last commit was made.
 
-Each one runs as an argument array with no shell, with `core.fsmonitor` off, every transport refused (`protocol.allow=never`), no optional lock (`GIT_OPTIONAL_LOCKS=0`, so `status` writes no index), no prompt, no lazy fetch, and an 8 second limit; at most four run at a time and at most 200 worktrees are read. It never fetches, pulls, pushes, prunes or removes anything, so what it says of the remote is as of your last fetch, and the tab says so. A repository's own configuration still applies to these reads: a clean filter it names, such as Git LFS's, can run during `status`. The answer is kept in the panel's page only.
+Each one runs as an argument array with no shell, with `core.fsmonitor` off, every transport refused (`protocol.allow=never`), no signature check (`log.showSignature=false`, so `log` starts no gpg), none of the worker's own `GIT_` variables, no optional lock (`GIT_OPTIONAL_LOCKS=0`, so `status` writes no index), no prompt, no lazy fetch, and an 8 second limit; at most four run at a time and at most 200 worktrees are read. It never fetches, pulls, pushes, prunes or removes anything, so what it says of the remote is as of your last fetch, and the tab says so. A repository's own configuration still applies to these reads: a clean filter it names, such as Git LFS's, can run during `status`, and Git LFS's may then write to its own store under `.git/lfs`. The answer is kept in the panel's page only.
 
 The one file it writes, only when you press Open Canvas in the panel: an empty `untitled.cgcanvas` at the root of the workspace in focus, and only when that folder holds no plain `.cgcanvas` file (a link or a folder with that ending does not count). It never writes over or into a file, and never to `.gitignore` or `.git/info/exclude`.
 
