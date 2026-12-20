@@ -6,7 +6,7 @@ import { canvasErrorText } from './canvas/app-text'
 import { keepPhase } from './canvas/marks'
 import { PANEL_CSS } from './panel-styles'
 import { isOpen, listHtml, shellHtml, worktreesHtml, type Choice, type PanelSnapshot, type PanelTab, type WorktreesState } from './panel-view'
-import type { WtGroup } from './worktrees'
+import type { WtGroup } from './worktrees-types'
 import { feedCards, lookOf, waitingCount, type Look } from './views'
 import { t } from './i18n'
 

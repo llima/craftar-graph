@@ -18,8 +18,8 @@ const AT_ONCE = 4
 
 export type WtEntry = { path: string; branch: string | null; detached: boolean; bare: boolean; prunable: boolean; locked: boolean }
 export type WtStatus = { upstream: string | null; gone: boolean; changed: number; untracked: number }
-export type WtGroup = 'risk' | 'ready' | 'active' | 'idle'
-export const WT_GROUPS: readonly WtGroup[] = ['risk', 'ready', 'active', 'idle']
+import { WT_GROUPS, type WtGroup, type WtRow, type WorktreesView } from './worktrees-types'
+export { WT_GROUPS, type WtGroup, type WtRow, type WorktreesView }
 
 /** What git and Orca say of one worktree. Null is "not known", never "no". */
 export type WtFacts = {
@@ -38,8 +38,6 @@ export type WtFacts = {
   agents: string[]
   unreadable: boolean
 }
-export type WtRow = { id: string; group: WtGroup; repo: string; branch: string; path: string; fullPath: string; inOrca: boolean; reason: string; since: number | null; facts: { label: string; value: string }[] }
-export type WorktreesView = { at: number; rows: WtRow[]; more: number; problems: string[] }
 
 /** `git worktree list --porcelain -z`: fields end in NUL, and an empty field ends a worktree. */
 export function parseWorktreeList(out: string): WtEntry[] {

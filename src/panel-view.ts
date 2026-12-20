@@ -11,7 +11,7 @@ import { canOpenSession, details } from './view'
 import { stuckText } from './stuck'
 import { feedCards, plainLine, shortAge, taskRows, type Look, type TaskRow } from './views'
 import { t } from './i18n'
-import { WT_GROUPS, type WorktreesView, type WtGroup } from './worktrees'
+import { WT_GROUPS, type WorktreesView, type WtGroup } from './worktrees-types'
 
 export type PanelSnapshot = {
   tree: Tree

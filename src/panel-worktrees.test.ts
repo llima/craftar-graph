@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { withFrame, type El } from '../test-support/frame-dom'
 import { worktreesHtml, type Choice } from './panel-view'
-import type { WorktreesView, WtRow } from './worktrees'
+import type { WorktreesView, WtRow } from './worktrees-types'
 
 const NOW = Date.UTC(2026, 0, 20, 12)
 const row = (over: Partial<WtRow>): WtRow => ({ id: '/home/acme/x', group: 'idle', repo: 'acme-shop', branch: 'feat/x', path: '~/x', fullPath: '/home/acme/x', inOrca: true, reason: 'Clean', since: NOW - 3_600_000, facts: [{ label: 'Path', value: '~/x' }], ...over })
