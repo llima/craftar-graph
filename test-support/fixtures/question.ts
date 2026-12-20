@@ -99,3 +99,26 @@ export const MANY = {
   ],
   agent: asking('Which acme sizes should we stock?', 'answer: Which acme sizes should we stock? (Small · Medium · Large)'),
 }
+
+/** A session started with a name (`claude --name acme-coord`): Claude Code draws the name in one more rule below the
+ * footer. Measured in a real Claude Code 2.1.353 terminal on 2026-12-20 (Orca 1.4.314), acme text only. */
+export const NAMED_RULE = `${'─'.repeat(203)} acme-coord ─`
+const NAMED_Q = 'Para o portal da Acme (docs.acme.test), como organizar as páginas de referência? Hoje: guias = 12 arquivos (formato: markdown com front-matter); exemplos = curtos (estilo: código e saída); glossário = alfabético (ordem: termo, definição, links relacionados).'
+export const NAMED = {
+  question: NAMED_Q,
+  rows: [
+  "  Ask · Acme pages",
+  "  │ Para o portal da Acme (docs.acme.test), como organizar as páginas de referência? Hoje: guias = 12 arquivos (formato: markdown com front-matter); exemplos = curtos (estilo: código e saída); glossário =",
+  "  │ alfabético (ordem: termo, definição, links relacionados).",
+  "  ❯ 1. Manter a ordem do portal (Recomendado)",
+  "       Menor mudança: a ordem atual de guias, exemplos e glossário continua, e só os títulos ganham o prefixo `acme/` para casar com a busca.",
+  "    2. Um guia por tema",
+  "       Reagrupa guias, exemplos e glossário por tema da Acme, com um índice por tema em `/docs/temas/` e redirecionamentos dos caminhos antigos.",
+  "    3. Separar referência e tutorial",
+  "       Divide o portal em duas árvores, `/ref/` e `/tutorial/`, com o glossário comum às duas e um aviso no topo de cada página movida.",
+  "    4. Type something else",
+  "  ↑/↓ to navigate · enter to select · esc to cancel"
+],
+  // worktree ps: the whole message (358 characters), the tool input cut at 160
+  agent: asking(NAMED_Q.slice(0, 160), `answer: ${NAMED_Q} (Manter a ordem do portal (Recomendado) · Um guia por tema · Separar referência e tutorial)`),
+}
