@@ -1,0 +1,97 @@
+// Two screens measured in a real Claude Code 2.1.353 terminal on 2026-12-19 (Orca 1.4.314), acme text only: a question
+// whose text worktree ps cuts before its options, and a short pane whose form scrolls.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { agent } from '../test-support/fixtures/acme'
+import type { RawAgent } from './types'
+import { readForm } from './question'
+
+const screen = (tail: string[]) => ({ handle: 'term_a', status: 'running', source: 'screen', truncated: false, limited: false, tail })
+const asking = (toolInput: string, message: string): RawAgent => agent({ paneKey: 'tA:l', address: 'term_a', orcaSessionId: 'sa', agentType: 'claude', state: 'waiting', toolName: 'AskUserQuestion', toolInput, stateStartedAt: 1000, programStatus: { state: 'blocked', kind: 'question', message, observedAt: 1028 } })
+
+const RULE = '─'.repeat(100)
+const LONG_Q = 'The acme warehouse team wants to move the weekly stock count from Friday afternoon to Monday morning, because the trucks now arrive on Saturday and the Friday numbers are always out of date by the time anybody reads them; at the same time the accounting team closes the month on the last Friday and needs the count then. Which plan should we follow for the next quarter?'
+const CUT_ROWS = [
+  '  Ask · Plan',
+  '  │ The acme warehouse team wants to move the weekly stock count from Friday afternoon to Monday',
+  '  │ morning, because the trucks now arrive on Saturday and the Friday numbers are always out of',
+  '  │ date by the time anybody reads them; at the same time the accounting team closes the month on',
+  '  │ the last Friday and needs the count then. Which plan should we follow for the next quarter?',
+  '  ❯ 1. Monday count, with an extra Friday count at the end of every month',
+  '       Two counts in the last week, more work for the warehouse but both teams get what they need',
+  '    2. Keep Friday',
+  '       Nothing changes',
+  '    3. Move to Monday only',
+  '       Accounting adapts',
+  '    4. Type something else',
+  '  ↑/↓ to navigate · enter to select · esc to cancel',
+]
+// worktree ps: the message is cut at 400 characters, inside the options, and the input at 160
+const CUT = asking(LONG_Q.slice(0, 160), `answer: ${LONG_Q} (Monday count, with …`)
+
+const SHORT_ROWS = [
+  '  Ask · Sizes',
+  '  │ Which acme shirt sizes should we stock',
+  '  │ for the summer fair next month?',
+  '  ❯ 1. [ ] Small',
+  '           For kids and the smallest',
+  '           adults who come to the fair',
+  '    2. [ ] Medium',
+  '           The size most visitors take, by',
+  '           last year numbers',
+  '    3. [ ] Large',
+  '           For tall people and anyone who',
+  '           likes a loose fit',
+  '    4. [ ] Extra large',
+  '           The biggest one, rarely asked',
+  '           for',
+  '    5. [ ] Type something else',
+  '       Submit',
+  ' ↑ 1 more line',
+  '  space to toggle · esc to cancel',
+]
+const SHORT = asking('Which acme shirt sizes should we stock for the summer fair next month?', 'answer: Which acme shirt sizes should we stock for the summer fair next month? (Small · Medium · Large · Extra large)')
+
+test('a question whose text worktree ps cut before its options: the options come from the screen', () => {
+  const f = readForm(screen(['● Earlier acme words', RULE, ...CUT_ROWS]), CUT)
+  assert.ok(f)
+  assert.equal(f.typed, false)
+  assert.equal(f.questions.length, 1)
+  assert.equal(f.questions[0].question, LONG_Q)
+  assert.equal(f.questions[0].multi, false)
+  assert.deepEqual(f.questions[0].options, [
+    { label: 'Monday count, with an extra Friday count at the end of every month', description: 'Two counts in the last week, more work for the warehouse but both teams get what they need' },
+    { label: 'Keep Friday', description: 'Nothing changes' },
+    { label: 'Move to Monday only', description: 'Accounting adapts' },
+  ])
+})
+
+test('a cut message still has to agree with the screen, and a label that may have wrapped gives no form', () => {
+  const rows = (from: string, to: string) => screen(['● Earlier acme words', RULE, ...CUT_ROWS.map((r) => r.replace(from, to))])
+  // A first line so long that the next line's first word would not have fit: label or description, nobody can tell
+  const wide = '  ❯ 1. Monday count, with an extra Friday count at the end of every month and one more in its middle'
+  assert.equal(wide.length, 100)
+  const bad: [string, unknown, RawAgent][] = [
+    ['another option in the message', screen(['● Earlier acme words', RULE, ...CUT_ROWS]), asking(CUT.toolInput!, `answer: ${LONG_Q} (Tuesday count, with …`)],
+    ['another question in the message', rows('next quarter?', 'next year?'), CUT],
+    ['a label that may have wrapped', screen(['● Earlier acme words', RULE, ...CUT_ROWS.map((r) => (r.includes('1. Monday') ? wide : r))]), CUT],
+    ['cut without its mark', screen(['● Earlier acme words', RULE, ...CUT_ROWS]), asking(CUT.toolInput!, `answer: ${LONG_Q} (Monday count, with `)],
+  ]
+  for (const [what, s, a] of bad) assert.equal(readForm(s, a), null, what)
+  // Cut inside the question: the screen gives the rest
+  assert.equal(readForm(screen(['● Earlier acme words', RULE, ...CUT_ROWS]), asking(CUT.toolInput!, `answer: ${LONG_Q.slice(0, 300)}…`))?.questions[0].options.length, 3)
+})
+
+test('a short pane: the line that says rows scrolled out is not part of the form', () => {
+  const f = readForm(screen(SHORT_ROWS), SHORT)
+  assert.ok(f)
+  assert.equal(f.questions[0].multi, true)
+  assert.deepEqual(f.questions[0].options.map((o) => [o.label, o.description]), [
+    ['Small', 'For kids and the smallest adults who come to the fair'],
+    ['Medium', 'The size most visitors take, by last year numbers'],
+    ['Large', 'For tall people and anyone who likes a loose fit'],
+    ['Extra large', 'The biggest one, rarely asked for'],
+  ])
+  assert.ok(readForm(screen(SHORT_ROWS.map((r) => r.replace('↑ 1 more line', '↓ 2 more lines'))), SHORT))
+  assert.equal(readForm(screen(SHORT_ROWS.map((r) => r.replace('↑ 1 more line', '↑ 1 more line of acme'))), SHORT), null)
+})
