@@ -105,8 +105,9 @@ export function readForm(screen: unknown, a: RawAgent): Form | null {
     // first line, and only when the next line's first word would have fit on it, so that the label cannot have wrapped
     const stem = said.endsWith('…') && (a.programStatus?.message ?? '').length >= MESSAGE_CUT ? said.slice(0, -1).trimEnd() : ''
     if (stem === '' || below) return null
+    // The free text row too: its lines count towards the width
+    if (![...rows, own].every((r) => r.text.every((l) => ONE_CELL.test(l)))) return null
     for (const r of rows) {
-      if (!r.text.every((l) => ONE_CELL.test(l))) return null
       const next = r.text[1]?.split(' ')[0]
       if (next !== undefined && r.first + 1 + next.length > width) return null
       options.push({ label: flat(r.text[0]), description: flat(r.text.slice(1).join(' ')) })
