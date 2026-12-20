@@ -44,6 +44,7 @@ h1 { margin: 0; flex: 1 1 0; min-width: 0; font: 800 14px/1.45 var(--mono); lett
 .tabs { padding: 10px 12px 0; }
 .vtabs { width: fit-content; }
 .vtab { font-size: 13px; }
+@media (max-width: 260px) { .vtab { padding: 4px 9px; } }
 .shell > .list { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 2px 24px 12px; display: flex; flex-direction: column; gap: 10px; scrollbar-gutter: stable; scrollbar-width: thin; }
 .list > * { flex: none; min-width: 0; }
 .none { margin: 32px 0; text-align: center; color: var(--sg-muted-fg); }
