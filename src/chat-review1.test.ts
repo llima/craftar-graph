@@ -55,8 +55,8 @@ test('G14: a send names the session the drawer shows', async () => {
 })
 
 test('G14: a card with no session to send to offers no Send', async () => {
-  assert.deepEqual(drawerActions({ ...term, kind: 'chat', handle: null }), { send: false, openInOrca: false })
-  assert.deepEqual(drawerActions({ ...term, engine: '' }), { send: false, openInOrca: true })
+  assert.deepEqual(drawerActions({ ...term, kind: 'chat', handle: null }), { send: false, openInOrca: false, close: false })
+  assert.deepEqual(drawerActions({ ...term, engine: '' }), { send: false, openInOrca: true, close: true })
   const { c, requests } = rig()
   c.open({ ...term, kind: 'chat', handle: null })
   await tick()

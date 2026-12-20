@@ -24,11 +24,11 @@ function rig() {
 const tick = () => new Promise((r) => setTimeout(r, 0))
 
 test('G14: what a drawer offers: a bot card sends with no Open in Orca; a terminal Orca does not see as an agent only opens; a chat is read only', () => {
-  assert.deepEqual(drawerActions(term), { send: true, openInOrca: true })
-  assert.deepEqual(drawerActions(chat), { send: false, openInOrca: false })
-  assert.deepEqual(drawerActions(botTerm), { send: true, openInOrca: false })
-  assert.deepEqual(drawerActions({ ...chat, bot: true }), { send: false, openInOrca: false })
-  assert.deepEqual(drawerActions(plain), { send: false, openInOrca: true })
+  assert.deepEqual(drawerActions(term), { send: true, openInOrca: true, close: false })
+  assert.deepEqual(drawerActions(chat), { send: false, openInOrca: false, close: false })
+  assert.deepEqual(drawerActions(botTerm), { send: true, openInOrca: false, close: false })
+  assert.deepEqual(drawerActions({ ...chat, bot: true }), { send: false, openInOrca: false, close: false })
+  assert.deepEqual(drawerActions(plain), { send: false, openInOrca: true, close: false })
 })
 
 test('G14: a bot card never asks for Open in Orca', async () => {

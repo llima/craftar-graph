@@ -49,15 +49,20 @@ test('close: the allow list takes terminal close of one handle and its tab, noth
     ['terminal', 'close', '--terminal', '--tab', 'term_a'],
     ['terminal', 'close', '--terminal', 'term a;x', '--tab'],
     ['terminal', 'close', '--terminal', 'term_a', '--tab', '--environment', 'x'],
-  ]) assert.throws(() => assertAllowed(bad), /not allowed/, JSON.stringify(bad))
+  ]) {
+    let refused = false
+    try { assertAllowed(bad) } catch (e) { refused = /not allowed/.test(String(e)) }
+    assert.ok(refused, JSON.stringify(bad))
+  }
 })
 
 test('close: worktree ps and terminal list are read again just before, then one terminal close of that handle and its tab', async () => {
   const w = await ready()
   const r = (await w.request('graph.agent.close', CLOSE)) as { ok: boolean }
   assert.equal(r.ok, true)
-  assert.deepEqual(keys(), ['worktree ps', 'terminal list', 'terminal close'])
-  assert.deepEqual(calls.at(-1), ['terminal', 'close', '--terminal', 'term_a', '--tab'])
+  assert.deepEqual(keys().slice(0, 3), ['worktree ps', 'terminal list', 'terminal close'])
+  assert.equal(keys().filter((k) => k === 'terminal close').length, 1)
+  assert.deepEqual(calls[2], ['terminal', 'close', '--terminal', 'term_a', '--tab'])
   await w.deactivate()
 })
 
@@ -79,6 +84,8 @@ test('close: an agent gone, moved, or a handle Orca no longer lists, closes noth
     assert.match(r.message ?? '', /Nothing was closed/)
     assert.ok(!keys().includes('terminal close'))
     calls.length = 0
+    now = () => [live()]
+    listed = () => [terminal('term_a', 'tA', 'l')]
     await w.deactivate()
   }
 })

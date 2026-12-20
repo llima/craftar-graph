@@ -33,6 +33,7 @@ import {
   openEditor,
   checkSendText,
   isRefused, sendToTerminal,
+  closeTerminal,
   sendAdmitted,
   type CliRunner,
 } from './sources'
@@ -696,6 +697,51 @@ export default function activate(orca: OrcaWorkerApi): void {
         return { ok: false, message: t(r.why), ...(r.closed ? { closed: true } : {}), ...(r.unconfirmed ? { unconfirmed: true } : {}) }
       } finally {
         sendingTo.delete(agent.id)
+      }
+    })
+  )
+
+  // A drawer's Close terminal, on the person's second press: one terminal agent's terminal and its tab, after a fresh
+  // read shows the same agent there and Orca still lists its handle (Orca answers ok for a handle already closed)
+  const closingNow = new Set<string>()
+  disposables.push(
+    handleJson('graph.agent.close', async (input) => {
+      if (!tree) return { ok: false, message: t('cg.worker.noTree') }
+      if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, message: t('cg.worker.invalidInput') }
+      const inp = input as Record<string, unknown>
+      if (typeof inp.id !== 'string') return { ok: false, message: t('cg.worker.invalidInput') }
+      const id = inp.id
+      const agent = tree.agents[id]
+      const handle = agent?.handle
+      if (!agent || typeof handle !== 'string' || !handle.startsWith('term_')) return { ok: false, message: t('cg.close.noAgent') }
+      // The target is the tree's, and only when the drawer shows that same handle and session
+      if (inp.shown !== handle || !('shownSession' in inp) || inp.shownSession !== (agent.orcaSessionId ?? null)) {
+        return { ok: false, message: t('cg.chat.moved') }
+      }
+      if (closingNow.has(id)) return { ok: false, message: t('cg.close.busy') }
+      closingNow.add(id)
+      try {
+        let fresh: Awaited<ReturnType<typeof readWorktrees>>
+        let terminals: Awaited<ReturnType<typeof readTerminals>>
+        try {
+          fresh = await readWorktrees(run)
+          terminals = await readTerminals(run)
+        } catch {
+          return { ok: false, message: t('cg.close.checkFailed') }
+        }
+        const there = fresh.flatMap((w) => w.agents ?? []).find((a) => a.paneKey === id)
+        if (!there || there.hasLivePty === false || there.address !== handle || (there.orcaSessionId ?? null) !== (agent.orcaSessionId ?? null) || !terminals.some((x) => x.handle === handle)) {
+          return { ok: false, message: t('cg.close.gone') }
+        }
+        try {
+          await closeTerminal(run, handle)
+        } catch (e) {
+          return { ok: false, message: t('cg.close.refused', { why: maskSecrets(String((e as Error)?.message ?? e)).slice(0, 200) }) }
+        }
+        void refresh()
+        return { ok: true }
+      } finally {
+        closingNow.delete(id)
       }
     })
   )

@@ -29,6 +29,8 @@ export type ChatCard = {
   asks?: string
   /** When it began to wait: the same words asked again are another question. */
   askedAt?: number | null
+  /** The card's agent coordinates others (a run's coordinator, or an agent with workers). */
+  coordinator?: boolean
 }
 
 /** An agent type Orca gave no name for: empty, or unknown in any case. */
@@ -38,14 +40,25 @@ export const isUnknownEngine = (engine: string | null | undefined): boolean =>
 /**
  * What a drawer offers for a card. Send: not for a card with no address, nor a terminal Orca does not see as an agent
  * (engine empty or unknown), which the worker refuses too. Open in Orca: a terminal agent's card only, never a bot's.
+ * Close terminal: a terminal agent's card with its address, never a chat's or a bot's.
  */
-export function drawerActions(card: ChatCard): { send: boolean; openInOrca: boolean } {
+export function drawerActions(card: ChatCard): { send: boolean; openInOrca: boolean; close: boolean } {
   const terminal = card.kind === 'terminal'
   return {
     // Only a terminal agent gets the drawer's Send; replying in a chat waits until its form is measured in Orca
     send: terminal && card.handle !== null && !isUnknownEngine(card.engine),
     openInOrca: terminal && !card.bot,
+    close: terminal && !card.bot && typeof card.handle === 'string' && card.handle.startsWith('term_'),
   }
+}
+
+/** The question a first press on Close terminal asks: what closing ends, in the words of the agent's own program. */
+export function closeAsk(card: Pick<ChatCard, 'engine' | 'state' | 'coordinator'>): { title: string; lines: string[] } {
+  const title = card.state === 'working' ? 'Close this agent\u2019s terminal? It is working.' : 'Close this agent\u2019s terminal?'
+  const session = card.engine.trim().toLowerCase() === 'claude'
+    ? 'The process ends. Claude keeps its session on disk, and you can resume it.'
+    : 'The process ends. Its session stays on disk.'
+  return { title, lines: [...(card.coordinator ? ['It coordinates a run of agents.'] : []), session] }
 }
 
 export type ChatItem =
