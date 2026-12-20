@@ -12,8 +12,9 @@ export type GitResult = { code: number; out: string }
 /** Runs one allowed read in `cwd`. Any exit code is an answer (merge-base --is-ancestor says no with 1); a git that did not run is a failure. */
 export type GitRunner = (cwd: string, args: readonly string[]) => Promise<GitResult>
 
-/** Before every call: no file monitor program, and no transport, so that nothing reaches a remote. */
-export const GIT_PREFIX = ['-c', 'core.fsmonitor=false', '-c', 'protocol.allow=never'] as const
+/** Before every call: no file monitor program, no transport, so that nothing reaches a remote, and no signature check,
+ * which would start gpg from `log` when a configuration sets log.showSignature. */
+export const GIT_PREFIX = ['-c', 'core.fsmonitor=false', '-c', 'protocol.allow=never', '-c', 'log.showSignature=false'] as const
 export const GIT_TIMEOUT_MS = 8_000
 const GIT_MAX_BUFFER = 8 * 1024 * 1024
 
@@ -26,7 +27,7 @@ const READS: readonly (readonly (string | RegExp)[])[] = [
   ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD'],
   ['rev-parse', '--verify', '--quiet', /^refs\/heads\/(?:main|master)$/],
   ['remote'],
-  ['status', '--porcelain=v2', '--branch', '--untracked-files=normal', '-z'],
+  ['status', '--porcelain=v2', '--branch', '--untracked-files=normal', '--ignore-submodules=all', '-z'],
   ['rev-list', '--count', 'HEAD', '--not', '--remotes'],
   ['merge-base', '--is-ancestor', 'HEAD', REF],
   ['log', '-1', '--format=%ct'],
@@ -38,7 +39,9 @@ export function gitAllowed(args: readonly string[]): boolean {
 
 /** The environment of every call: no optional lock (so status writes no index), no prompt, no lazy fetch of a partial clone, and git's own words. */
 export function gitEnv(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return { ...base, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0', GIT_NO_LAZY_FETCH: '1', LC_ALL: 'C' }
+  // No GIT_ variable of the worker's own (GIT_DIR, GIT_WORK_TREE, GIT_CONFIG_...) may point git elsewhere than the folder
+  const own = Object.fromEntries(Object.entries(base).filter(([k]) => !/^GIT_/i.test(k)))
+  return { ...own, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0', GIT_NO_LAZY_FETCH: '1', LC_ALL: 'C' }
 }
 
 const findGit = (): string | null => findOnPath(process.platform === 'win32' ? 'git.exe' : 'git', process.env.PATH ?? '')

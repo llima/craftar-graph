@@ -7,7 +7,7 @@ const READS = [
   ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD'],
   ['rev-parse', '--verify', '--quiet', 'refs/heads/main'],
   ['remote'],
-  ['status', '--porcelain=v2', '--branch', '--untracked-files=normal', '-z'],
+  ['status', '--porcelain=v2', '--branch', '--untracked-files=normal', '--ignore-submodules=all', '-z'],
   ['rev-list', '--count', 'HEAD', '--not', '--remotes'],
   ['merge-base', '--is-ancestor', 'HEAD', 'refs/remotes/origin/main'],
   ['merge-base', '--is-ancestor', 'HEAD', 'refs/heads/release/2.0'],
@@ -20,7 +20,7 @@ test('git runs only the reads of the Worktrees tab, each with exactly its argume
     [], ['fetch'], ['pull'], ['push'], ['gc'], ['prune'], ['commit', '-m', 'x'], ['checkout', 'main'], ['reset', '--hard'],
     ['worktree', 'remove', '/x'], ['worktree', 'prune'], ['worktree', 'add', '/x'], ['worktree', 'list'], ['worktree', 'list', '--porcelain', '-z', '-v'],
     ['branch', '-D', 'x'], ['update-ref', 'refs/heads/x', 'HEAD'], ['config', 'core.x', 'y'], ['remote', 'add', 'o', 'u'], ['remote', 'prune', 'origin'],
-    ['status', '--porcelain=v2', '--branch', '--untracked-files=normal', '-z', '--output=/tmp/x'],
+    ['status', '--porcelain=v2', '--branch', '--untracked-files=normal', '--ignore-submodules=all', '-z', '--output=/tmp/x'], ['status', '--porcelain=v2', '--branch', '--untracked-files=normal', '-z'],
     ['log', '-1', '--format=%ct', '--output=/tmp/x'], ['log', '-1', '--format=%s'],
     ['-c', 'core.pager=sh', 'log'], ['-C', '/x', 'status'], ['--git-dir=/x', 'status'],
     ['merge-base', '--is-ancestor', 'HEAD', '--output=/x'], ['merge-base', '--is-ancestor', 'HEAD', 'refs/heads/-x'],
@@ -31,8 +31,9 @@ test('git runs only the reads of the Worktrees tab, each with exactly its argume
 })
 
 test('every call turns off the file monitor and every transport, takes no lock, never prompts, and speaks C', () => {
-  assert.deepEqual([...GIT_PREFIX], ['-c', 'core.fsmonitor=false', '-c', 'protocol.allow=never'])
-  const env = gitEnv({ PATH: '/usr/bin', LANG: 'pt_BR.UTF-8' })
+  assert.deepEqual([...GIT_PREFIX], ['-c', 'core.fsmonitor=false', '-c', 'protocol.allow=never', '-c', 'log.showSignature=false'])
+  const env = gitEnv({ PATH: '/usr/bin', LANG: 'pt_BR.UTF-8', GIT_DIR: '/elsewhere', GIT_WORK_TREE: '/elsewhere', GIT_CONFIG_COUNT: '1', GIT_INDEX_FILE: '/x' })
+  for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_CONFIG_COUNT', 'GIT_INDEX_FILE']) assert.equal(env[k], undefined, k)
   assert.equal(env.GIT_OPTIONAL_LOCKS, '0')
   assert.equal(env.GIT_TERMINAL_PROMPT, '0')
   assert.equal(env.GIT_NO_LAZY_FETCH, '1')
