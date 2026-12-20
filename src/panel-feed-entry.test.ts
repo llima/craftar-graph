@@ -67,7 +67,7 @@ test('a press on a Feed card opens that terminal; a refusal is said and the list
     list.on.click(on({ open: 'tA:l' }).e)
     await settle()
     assert.equal(say.hidden, false)
-    assert.ok(say.textContent.length > 0, 'a failed request is said too')
+    assert.notEqual(String(say.textContent), '', 'a failed request is said too')
     assert.deepEqual(asked.splice(0).map(([n]) => n), ['graph.open', 'graph.snapshot'])
 
     open = { ok: true }
