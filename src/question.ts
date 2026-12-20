@@ -106,7 +106,8 @@ export function readForm(screen: unknown, a: RawAgent): Form | null {
   }
 
   const input = flat(a.toolInput)
-  const cut = input.length >= INPUT_CUT || input.endsWith('…')
+  // Measured before flat: a cut that ends in a space would otherwise look one character short of it
+  const cut = a.toolInput.length >= INPUT_CUT || input.endsWith('…')
   const whole = input.replace(/…$/, '')
   if (headers.length === 1 ? whole !== question && !(cut && question.startsWith(whole)) : !whole.startsWith(`${question}, `) && !(cut && `${question}, `.startsWith(whole))) return null
   // The other questions' texts run together there: told apart only when there is one

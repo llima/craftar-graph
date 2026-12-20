@@ -63,6 +63,7 @@ export async function answerQuestion(
   if (reason !== null) return no(reason)
   if (!sendAdmitted(t.handle, text)) return no('cg.chat.notAdmitted')
 
+  const escAt = clock.now()
   try {
     await closeQuestion(run, t.handle)
   } catch {
@@ -78,8 +79,11 @@ export async function answerQuestion(
     const now = await orNull(look(run, t))
     if (now) open = now.programStatus?.state === 'blocked' && now.programStatus.kind === 'question' && now.toolInput === a.toolInput && now.stateStartedAt === a.stateStartedAt
     if (now?.programStatus?.kind === 'permission') return closed('cg.ask.notIdle')
-    // Still this question, now closed: idle after anything else is not the prompt this answer was for
-    if (now?.programStatus?.state === 'idle' && now.toolName === a.toolName && now.toolInput === a.toolInput) {
+    // Still this question, now closed: idle after anything else is not the prompt this answer was for. Measured: a
+    // question open some minutes comes back with no tool named, its state started at the Esc
+    const same = now?.toolName === a.toolName && now.toolInput === a.toolInput
+    const bare = now?.toolName == null && now?.toolInput == null && typeof now?.stateStartedAt === 'number' && now.stateStartedAt >= escAt
+    if (now?.programStatus?.state === 'idle' && (same || bare)) {
       const s = (await orNull(readScreen(run, t.handle))) as { source?: unknown; draft?: unknown; tail?: unknown } | null
       // What was typed in the terminal before would stick to the message
       if (s?.source === 'screen' && s.draft) return closed('cg.ask.draft')
