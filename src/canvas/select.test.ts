@@ -22,8 +22,7 @@ test('the board a drag pans over selects no text', () => {
 })
 
 test('the drawer, the Feed and Tasks keep their text selectable', () => {
+  // Only the board turns selection off: a wider rule (.stage, body, *) would reach the Feed and Tasks, which sit in .stage
   const off = rules(SHEET).filter((r) => /user-select:\s*none/.test(r.body)).map((r) => r.sel)
-  for (const sel of off) {
-    assert.doesNotMatch(sel, /\.chat|\.conv|\.msg|textarea|\.page|#feed|#tasks|\.drawer/, `${sel} turns selection off`)
-  }
+  assert.deepEqual(off, ['.world'])
 })
