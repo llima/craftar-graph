@@ -76,7 +76,6 @@ The header's three buttons open a dock at the left, read only; the same button, 
 
 They show what the Canvas already has: opening one reads nothing.
 
-
 ## What it reads, writes, runs and stores
 
 In short: it reads Orca's agents and terminals through the Orca CLI, git's facts of each worktree, and a few files named below; it writes one file, an empty Canvas file, on your click; it sends to a terminal only on your press in that agent's drawer, and closes a terminal only on your second press in that drawer or on its chosen card; it stores Today alone; and it makes one kind of network request, a project's favicon. Every item follows.
