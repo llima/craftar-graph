@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "craftar-graph",
   "name": "Craftar Graph",
-  "version": "0.9.6",
-  "description": "See your Orca agents as one live graph: who started whom, who works and who waits for you. Know before you install: Send answer presses Esc in that agent's terminal and then sends a message. Close terminal ends an agent's terminal after you confirm. Open Canvas can create one empty .cgcanvas file.",
+  "version": "1.0.0",
+  "description": "Your Orca agents as one live graph on a Canvas, and your worktrees with their size. Know before you install: Send answer presses Esc in that agent's terminal and then sends a message. Close terminal ends an agent's terminal after you confirm. Open Canvas can create one empty .cgcanvas file.",
   "author": {
     "name": "Luiz Lima"
   },
@@ -19,23 +19,28 @@
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "Craftar Graph beside its Canvas on made-up acme data: a coordinator that needs you above two agents, their workers and two subagents"
+    "alt": "Craftar Graph beside its Canvas on made-up acme data: a coordinator that needs you above two agents, their subagents and a Codex and a Kiro worker"
   },
   "screenshots": [
     {
       "path": "assets/screenshots/1-canvas.png",
-      "alt": "The Canvas on made-up acme data: a coordinator above two agents, with a Codex and a Kiro worker below one and two subagents on violet lines below the other",
+      "alt": "The Canvas on made-up acme data: a coordinator above two agents, their subagents and a Codex and a Kiro worker, and Orca's numbers in the second bar",
       "caption": "See who started whom, and who waits for you"
     },
     {
       "path": "assets/screenshots/2-reply.png",
-      "alt": "The drawer of a terminal agent on made-up acme data: the conversation, the question it waits on, and a box to reply",
-      "caption": "Read a terminal agent's conversation and reply to it"
+      "alt": "The drawer of a waiting terminal agent on made-up acme data: the conversation as Markdown, a box to reply, and Close terminal and Open in Orca in its header",
+      "caption": "Reply to a terminal agent, or close it when it hangs"
     },
     {
       "path": "assets/screenshots/3-feed.png",
-      "alt": "The Feed on made-up acme data: two agents waiting for an answer, a digest since the plugin started, and today's list of who waits and what finished",
+      "alt": "The Feed on made-up acme data: two agents waiting for an answer with their questions, the digest, and today's list of who waits and what finished",
       "caption": "What waits for you, and what finished today"
+    },
+    {
+      "path": "assets/screenshots/4-worktrees.png",
+      "alt": "The Worktrees tab beside the Canvas on made-up acme data: worktrees at risk, ready to remove and active, each group with its size",
+      "caption": "Find the worktrees agents left behind, and what removing frees"
     }
   ],
   "contributes": {
