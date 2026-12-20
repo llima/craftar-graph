@@ -91,6 +91,14 @@ test('a cut message gives no form when rows may hide below, or when a label hold
   const wide = `  ❯ 1. Monday count, with ${'東京大阪名古屋札幌福岡神戸京都横浜'.repeat(2).slice(0, 36)}`
   assert.ok(wide.length < 70)
   assert.equal(readForm(screen(['● Earlier acme words', RULE, ...CUT_ROWS.map((r) => (r.includes('1. Monday') ? wide : r))]), CUT), null, 'wide characters')
+  // Emoji outside the East Asian blocks take two cells too; a combining mark or a zero width space takes none
+  const emoji = `  ❯ 1. Monday count, with ${'✅'.repeat(36)}`
+  assert.equal(readForm(screen(['● Earlier acme words', RULE, ...CUT_ROWS.map((r) => (r.includes('1. Monday') ? emoji : r))]), CUT), null, 'emoji')
+  const marks = CUT_ROWS.map((r) => (r.includes('Two counts') ? `${r}\u0301\u0301\u200b\u200b` : r))
+  assert.equal(readForm(screen(['● Earlier acme words', RULE, ...marks]), CUT), null, 'characters that draw nothing')
+  // Accented letters, typographic quotes and the ellipsis are one cell each: still read
+  const accents = CUT_ROWS.map((r) => r.replace('Nothing changes', 'Nada muda, é “assim”…'))
+  assert.equal(readForm(screen(['● Earlier acme words', RULE, ...accents]), CUT)?.questions[0].options[1].description, 'Nada muda, é “assim”…')
 })
 
 test('a short pane: the line that says rows scrolled out is not part of the form', () => {
