@@ -13,17 +13,17 @@ Craftar Graph is based on [Swarm Graph](https://github.com/purp1le/orca-swarm-gr
 Craftar Graph is in Orca's community catalog. Search for Craftar Graph in Orca's plugin store, or run:
 
 ```
-orca plugin install llima.craftar-graph
+orca-ide plugin install llima.craftar-graph
 ```
 
-You need Orca 1.4.312 or later. On Linux the CLI is `orca-ide`; on Windows and macOS, `orca`.
+You need Orca 1.4.312 or later. The CLI is `orca-ide` on Linux and `orca` on Windows and macOS.
 
-The plugin runs code, so Orca asks you to approve it before it writes anything. It shows what the plugin would be granted and why: the `trusted-worker` profile (a Node process with your rights, see the warning above) and the six capabilities listed below, with the publisher, `llima`, and the source repository, since the community catalog is not Orca's official one. From the CLI, the install stops with `approval_required` and prints the command to run again with `--approve <fingerprint>`, a fingerprint bound to that version, its files and its access. Updating from a version before 0.9.4 asks again, for `storage:own`.
+The plugin runs code, so Orca asks you to approve it, and installs nothing until you do. It shows what the plugin would be granted and why: the `trusted-worker` profile (a Node process with your rights, see the warning above) and the six capabilities listed below, with the publisher, `llima`, and the source repository, since the community catalog is not Orca's official one. From the CLI, the install stops with `approval_required` and prints the command to run again with `--approve <fingerprint>`, a fingerprint bound to that version, its files and its access. Updating from a version before 0.9.4 asks again, for `storage:own`.
 
 The catalog can list an older version than the repository's newest tag until its entry is updated. The second way installs straight from the repository, from its newest `v<version>` tag:
 
 ```
-orca plugin install llima/craftar-graph
+orca-ide plugin install llima/craftar-graph
 ```
 
 `llima/craftar-graph@main` follows `main` when you update it, before any release. Either way Orca installs it as `llima.craftar-graph`, pinned to the exact commit, and asks for the same approval.
@@ -76,11 +76,10 @@ The header's three buttons open a dock at the left, read only; the same button, 
 
 They show what the Canvas already has: opening one reads nothing.
 
-Canvas reads while open, `repo list` and `bot list` at most once each per `refreshSeconds`:
 
 ## What it reads, writes, runs and stores
 
-In short: it reads Orca's agents and terminals through the Orca CLI, git's facts of each worktree, and a few files named below; it writes one file, an empty Canvas file, on your click; it sends to a terminal and closes a terminal only on your press in that agent's drawer; it stores Today alone; and it makes one kind of network request, a project's favicon. Every item follows.
+In short: it reads Orca's agents and terminals through the Orca CLI, git's facts of each worktree, and a few files named below; it writes one file, an empty Canvas file, on your click; it sends to a terminal only on your press in that agent's drawer, and closes a terminal only on your second press in that drawer or on its chosen card; it stores Today alone; and it makes one kind of network request, a project's favicon. Every item follows.
 
 ### Capabilities
 
@@ -168,11 +167,15 @@ The worker's log (`orca plugin logs`) says when history could not be read, when 
 
 ## Status
 
-1.0.0 is the content of 0.9.6. Its owner uses it in Orca on Linux: the Canvas and its drawer with the conversation as Markdown, and the side panel with its Feed, Tasks and Worktrees tabs. A reply from the drawer, and the question form's read and answer, were measured in Orca 1.4.314 against throwaway Claude Code terminals with made-up questions.
+1.0.0 is the content of 0.9.6. Its owner reports using it in Orca on Linux: the Canvas and its drawer, the side panel since 0.9.2, its Worktrees tab, and the drawer's messages drawn as Markdown.
+
+Measured in Orca 1.4.314 with throwaway Claude Code terminals and made-up text: the worker's send of a reply, and the code that reads a question and sends its answer, run outside the plugin.
 
 Not measured:
 
 - Which terminals Orca lets the plugin close in practice (Close terminal), and closing a real Claude Code agent with it.
+- The drawer's own Send, its hold and Send again, and Send answer, pressed in a real Orca.
+- The Worktrees tab's sizes in a real Orca.
 - macOS and Windows: Orca's data folder there, and Windows paths beyond tests.
 - Other versions of Claude Code for the question form, and text Claude Code suggests at its prompt (the answer then stays in the drawer).
 - Whether a Kiro run started without a terminal tab appears in `worktree ps`.
@@ -212,4 +215,4 @@ Each is a mark of its owner (Anthropic, OpenAI, AWS, Google, GitHub), shown only
 
 ## Store images
 
-`assets/icon.png` is drawn from `assets/icon.svg`. The cover and the four screenshots were drawn on 2026-12-20 by 1.0.0's own Canvas and side panel code in a headless browser, loaded as Orca loads them, on made-up `acme` data put through the worker's own functions for the tree and the console lines, never from anybody's Orca. Draw them again when the Canvas or the panel changes.
+`assets/icon.png` is drawn from `assets/icon.svg`. The four screenshots were drawn on 2026-12-20 by 1.0.0's own Canvas and side panel code in a headless browser, loaded as Orca loads them, the fourth with the panel set beside a dimmed Canvas in a plain page; the cover sets the name and a cut of the Canvas in such a page. All of it is on made-up `acme` data put through the worker's own functions for the tree and the console lines, never from anybody's Orca. Draw them again when the Canvas or the panel changes.
