@@ -12,6 +12,7 @@ import { drawMarkdown } from './markdown'
 import { createDrawerController, type DrawerState } from './drawer-controller'
 import { askId, closeAsk, headerOf, composeOf, readAtLabel, shownActions, convKey } from '../chat'
 import { checkSendText } from '../send-text'
+import { t } from '../i18n'
 import { createQuestionForm } from './question-form'
 import { cardOf, type CanvasCard } from './model'
 import { markNode, type Mark } from './marks'
@@ -314,9 +315,9 @@ export function createDrawer(
         askYes.disabled = closing === 'closing'
         askCancel.disabled = closing === 'closing'
       } else if (closing === 'closed') {
-        askTitle.textContent = 'Closed.'
+        askTitle.textContent = t('cg.close.done')
         const p = document.createElement('p')
-        p.textContent = 'The card goes at the next read.'
+        p.textContent = t('cg.close.doneLine')
         askLines.replaceChildren(p)
         askRow.style.display = 'none'
       }

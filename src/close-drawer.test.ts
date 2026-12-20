@@ -123,3 +123,31 @@ test('close: a terminal agent\'s card carries the Close terminal chip (shown whe
   assert.match(CANVAS_CSS, /\.node \.cclose \{ display: none;/)
   assert.match(CANVAS_CSS, /\.node\.sel \.cclose \{ display: inline-flex;/)
 })
+
+test('review: a press after the question lapsed says so; a send in flight holds the close', async () => {
+  const { c, closes, last } = rig()
+  const t0 = Date.now
+  let at = 1_000_000
+  Date.now = () => at
+  try {
+    c.open(term)
+    await tick()
+    c.askClose()
+    at += 31_000
+    c.confirmClose()
+    assert.match(last()?.error ?? '', /lapsed/)
+  } finally { Date.now = t0 }
+  let release!: (v: unknown) => void
+  const r2 = rig()
+  const held = createDrawerController({ request: async (name) => (name === 'graph.chat.send' ? new Promise((r) => { release = r }) : name === 'graph.chat.read' ? { ok: true, at: 1, messages: [] } : { ok: true }), render: () => {} })
+  held.open(term)
+  await tick()
+  held.askClose()
+  held.input('Hello acme')
+  held.send()
+  held.confirmClose()
+  assert.notEqual(held.state().closing, 'closing')
+  release({ ok: true })
+  void r2
+  assert.equal(closes().length, 0)
+})

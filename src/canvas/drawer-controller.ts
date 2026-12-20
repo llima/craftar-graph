@@ -443,9 +443,10 @@ export function createDrawerController(deps: Deps): {
     /** The second press: one close of the card's terminal, the address and session this drawer shows. */
     confirmClose(): void {
       const card = state.card
-      if (!state.open || !card || state.closing !== 'ask') return
+      if (!state.open || !card || state.closing !== 'ask' || state.inFlight) return
       if (state.moved || !drawerActions(card).close || Date.now() - askedCloseAt > CLOSE_ASK_MS) {
         state.closing = null
+        if (Date.now() - askedCloseAt > CLOSE_ASK_MS) state.error = t('cg.close.lapsed')
         emit()
         return
       }

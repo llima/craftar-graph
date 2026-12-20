@@ -29,7 +29,7 @@ export type ChatCard = {
   asks?: string
   /** When it began to wait: the same words asked again are another question. */
   askedAt?: number | null
-  /** The card's agent coordinates others (a run's coordinator, or an agent with workers). */
+  /** The card's agent is a coordinator in the tree (its role): a Close terminal question says so. */
   coordinator?: boolean
 }
 
