@@ -57,7 +57,8 @@ import { orcaDataDir, readOrcaStats, type OrcaStats, type StatsCache } from './o
 import { isUnknownEngine, type ConversationSource } from './chat'
 import { existsSync, realpathSync } from 'node:fs'
 import { makeGitRunner, type GitRunner } from './git'
-import { readWorktreeView, type WorktreesView } from './worktrees'
+import { readWorktreesWithTargets, type SizeTarget, type WorktreesView } from './worktrees'
+import { sizeOf, type WtSize } from './sizes'
 
 /** The Canvas asks every 5 s; it counts as open until 20 s after its last request (a build choice). */
 export const CANVAS_WATCH_MS = 20_000
@@ -873,19 +874,52 @@ export default function activate(orca: OrcaWorkerApi): void {
   // The Worktrees tab: read when the person opens it or presses Read again there, never on a timer; one read at a time,
   // and its answer kept nowhere but in the panel's page. Git runs only in folders Orca gave or git listed for them.
   let readingWorktrees: Promise<WorktreesView | { error: string }> | null = null
+  // The last read's folders to size, kept in memory for its sizes only: the page names a read, never a path
+  let worktreeRead = 0
+  let sizeTargets: { read: number; targets: SizeTarget[] } | null = null
+  let sizing: { read: number; answer: Promise<unknown> } | null = null
   async function worktreesNow(): Promise<WorktreesView | { error: string }> {
     try {
       const allowed = new Set<string>()
       const git = gitOverride ? gitOverride(allowed) : makeGitRunner({ allowed: (p) => allowed.has(p) })
       const orcaRows = await readWorktrees(run)
       const real = (p: string) => { try { return realpathSync(p) } catch { return p } }
-      return await readWorktreeView({ git, allowed, orca: orcaRows, now: Date.now(), exists: existsSync, platform: process.platform, real })
+      const { view, targets } = await readWorktreesWithTargets({ git, allowed, orca: orcaRows, now: Date.now(), exists: existsSync, platform: process.platform, real })
+      const read = ++worktreeRead
+      sizeTargets = { read, targets }
+      return { ...view, read }
     } catch {
       return { error: t('cg.wt.failed') }
     }
   }
+
+  /** The sizes of the last read's rows, two worktrees at a time, by lstat only; asked by the page after the rows show. */
+  async function sizesOf(read: number): Promise<unknown> {
+    const at = sizeTargets
+    if (!at || at.read !== read) return { stale: true }
+    const sizes: Record<string, WtSize> = {}
+    const queue = [...at.targets]
+    const one = async (): Promise<void> => {
+      for (let x = queue.shift(); x; x = queue.shift()) {
+        if (disposed || sizeTargets?.read !== read) return
+        const s = x.missing ? { bytes: 0, cut: false, nodeModules: false } : await sizeOf(x.path, { skip: x.skip })
+        sizes[x.id] = { ...s, skipped: x.skip.length > 0 }
+      }
+    }
+    await Promise.all([one(), one()])
+    if (sizeTargets?.read !== read) return { stale: true }
+    return { read, sizes }
+  }
   disposables.push(
     handleJson('graph.worktrees', () => (readingWorktrees ??= worktreesNow().finally(() => { readingWorktrees = null })))
+  )
+  disposables.push(
+    handleJson('graph.worktrees.sizes', (input) => {
+      const read = (input as { read?: unknown } | null)?.read
+      if (typeof read !== 'number' || !sizeTargets || sizeTargets.read !== read) return Promise.resolve({ stale: true })
+      if (sizing?.read !== read) sizing = { read, answer: sizesOf(read) }
+      return sizing.answer
+    })
   )
 
   // Event handlers
