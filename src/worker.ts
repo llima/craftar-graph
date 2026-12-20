@@ -53,6 +53,9 @@ import { readForm } from './question'
 import { canvasFile, localRoot } from './open-canvas'
 import { orcaDataDir, readOrcaStats, type OrcaStats, type StatsCache } from './orca-stats'
 import { isUnknownEngine, type ConversationSource } from './chat'
+import { existsSync } from 'node:fs'
+import { makeGitRunner, type GitRunner } from './git'
+import { readWorktreeView, type WorktreesView } from './worktrees'
 
 /** The Canvas asks every 5 s; it counts as open until 20 s after its last request (a build choice). */
 export const CANVAS_WATCH_MS = 20_000
@@ -98,6 +101,12 @@ let runnerOverride: CliRunner | null = null
 /** For tests: replace the CLI runner. */
 export function setCliRunnerForTests(r: CliRunner | null): void {
   runnerOverride = r
+}
+
+let gitOverride: ((allowed: Set<string>) => GitRunner) | null = null
+/** For tests: replace git, given the set of folders it may run in. */
+export function setGitRunnerForTests(g: ((allowed: Set<string>) => GitRunner) | null): void {
+  gitOverride = g
 }
 
 let currentRefreshForTests = 20
@@ -774,6 +783,23 @@ export default function activate(orca: OrcaWorkerApi): void {
   }
   disposables.push(
     handleJson('graph.canvas.open', () => (openingCanvas ??= openCanvas().finally(() => { openingCanvas = null })))
+  )
+
+  // The Worktrees tab: read when the person opens it or presses Read again there, never on a timer; one read at a time,
+  // and its answer kept nowhere but in the panel's page. Git runs only in folders Orca gave or git listed for them.
+  let readingWorktrees: Promise<WorktreesView | { error: string }> | null = null
+  async function worktreesNow(): Promise<WorktreesView | { error: string }> {
+    try {
+      const allowed = new Set<string>()
+      const git = gitOverride ? gitOverride(allowed) : makeGitRunner({ allowed: (p) => allowed.has(p) })
+      const orcaRows = await readWorktrees(run)
+      return await readWorktreeView({ git, allowed, orca: orcaRows, now: Date.now(), exists: existsSync, platform: process.platform })
+    } catch {
+      return { error: t('cg.wt.failed') }
+    }
+  }
+  disposables.push(
+    handleJson('graph.worktrees', () => (readingWorktrees ??= worktreesNow().finally(() => { readingWorktrees = null })))
   )
 
   // Event handlers
