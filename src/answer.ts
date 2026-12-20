@@ -81,7 +81,7 @@ export async function answerQuestion(
     if (now?.programStatus?.kind === 'permission') return closed('cg.ask.notIdle')
     // Still this question, now closed: idle after anything else is not the prompt this answer was for. Measured: a
     // question open some minutes comes back with no tool named, its state started at the Esc
-    const same = now?.toolName === a.toolName && now.toolInput === a.toolInput
+    const same = now?.toolName === a.toolName && now?.toolInput === a.toolInput
     const bare = now?.toolName == null && now?.toolInput == null && typeof now?.stateStartedAt === 'number' && now.stateStartedAt >= escAt
     if (now?.programStatus?.state === 'idle' && (same || bare)) {
       const s = (await orNull(readScreen(run, t.handle))) as { source?: unknown; draft?: unknown; tail?: unknown } | null
