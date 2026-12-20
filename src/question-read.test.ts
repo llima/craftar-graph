@@ -147,7 +147,7 @@ test('an input cut right after a space is still a cut input', () => {
 test('a cut message reads dashes, arrows, bullets and check marks as one cell each', () => {
   // Measured on 2026-12-20 in Orca's terminal and in the wrap of Claude Code 2.1.353: each takes one cell
   for (const ch of ['\u2013', '\u2014', '\u2022', '\u2190', '\u2191', '\u2192', '\u2193', '\u2713', '\u2714']) {
-    // As long as the line it replaces: the widest row sets where a label could have wrapped
+    // About as long as the line it replaces (one character shorter): the widest row sets where a label could have wrapped
     const desc = `Two counts in the last week ${ch} more work for the warehouse ${ch} both teams get what they need`
     const rows = CUT_ROWS.map((r) => r.replace('Two counts in the last week, more work for the warehouse but both teams get what they need', desc))
     const f = readForm(screen(['● Earlier acme words', RULE, ...rows]), CUT)
@@ -156,12 +156,17 @@ test('a cut message reads dashes, arrows, bullets and check marks as one cell ea
   // In a label of the screen too, when it cannot have wrapped
   const label = CUT_ROWS.map((r) => r.replace('Keep Friday', 'Keep Friday \u2192 as now'))
   assert.equal(readForm(screen(['● Earlier acme words', RULE, ...label]), CUT)?.questions[0].options[1].label, 'Keep Friday \u2192 as now')
+  // The Latin signs either side of the soft hyphen are still one cell each
+  for (const ch of ['\u00ac', '\u00ae']) {
+    const rows = CUT_ROWS.map((r) => r.replace('Nothing changes', `Nothing ${ch}changes`))
+    assert.equal(readForm(screen(['● Earlier acme words', RULE, ...rows]), CUT)?.questions[0].options[1].description, `Nothing ${ch}changes`, `U+${ch.charCodeAt(0).toString(16)}`)
+  }
 })
 
 test('a cut message still refuses what can take two cells or none, and a label that may have wrapped', () => {
   const cases: [string, string][] = [['wide', '\u6771'], ['emoji', '\u2705'], ['combining', '\u0301'], ['zero width', '\u200b'], ['variation selector', '\u2714\ufe0f'], ['soft hyphen', '\u00ad']]
   // Neighbours of the added characters that were not measured stay out: the set is exact, not a range
-  for (const ch of ['\u2012', '\u2015', '\u2194', '\u21d2', '\u2212', '\u2715', '\u2028']) cases.push([`U+${ch.charCodeAt(0).toString(16)}`, ch])
+  for (const ch of ['\u2012', '\u2015', '\u2021', '\u2023', '\u218f', '\u2194', '\u21d2', '\u2212', '\u2712', '\u2715', '\u2028']) cases.push([`U+${ch.charCodeAt(0).toString(16)}`, ch])
   for (const [what, ch] of cases) {
     const rows = CUT_ROWS.map((r) => r.replace('Nothing changes', `Nothing ${ch}changes`))
     assert.equal(readForm(screen(['● Earlier acme words', RULE, ...rows]), CUT), null, what)
