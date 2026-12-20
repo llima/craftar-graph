@@ -159,7 +159,7 @@ test('a cut message reads dashes, arrows, bullets and check marks as one cell ea
 })
 
 test('a cut message still refuses what can take two cells or none, and a label that may have wrapped', () => {
-  const cases: [string, string][] = [['wide', '\u6771'], ['emoji', '\u2705'], ['combining', '\u0301'], ['zero width', '\u200b'], ['variation selector', '\u2714\ufe0f']]
+  const cases: [string, string][] = [['wide', '\u6771'], ['emoji', '\u2705'], ['combining', '\u0301'], ['zero width', '\u200b'], ['variation selector', '\u2714\ufe0f'], ['soft hyphen', '\u00ad']]
   // Neighbours of the added characters that were not measured stay out: the set is exact, not a range
   for (const ch of ['\u2012', '\u2015', '\u2194', '\u21d2', '\u2212', '\u2715', '\u2028']) cases.push([`U+${ch.charCodeAt(0).toString(16)}`, ch])
   for (const [what, ch] of cases) {
