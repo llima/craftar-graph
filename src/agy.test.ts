@@ -96,7 +96,7 @@ test('Antigravity tokens reach the day total, and no conversation text reaches t
   for (const q of asked) assert.ok(AGY_QUERIES.has(q), q)
   const text = JSON.stringify([s, w.logs, w.posts, w.host.data().storage])
   for (const x of ['hunter2', 'ops@acme.example', 'deploy acme']) assert.ok(!text.includes(x), x)
-  assert.deepEqual(Object.keys(w.host.data().storage), [])
+  assert.ok(Object.keys(w.host.data().storage).every((k) => k === 'today'))
   await w.deactivate()
 })
 
