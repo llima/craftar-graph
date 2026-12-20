@@ -103,6 +103,8 @@ The one file it writes, only when you press Open Canvas in the panel: an empty `
 
 0.9.2 draws the side panel as a page of its own in place of Orca's components, so that Feed and Tasks look like the Canvas's, and gives it a header and a diagram as its icon in Orca's side bar; the status bar item has Orca's own `branch` icon. A waiting agent's card in both Feeds now shows the open question. The panel ran in tests and, with made-up data, in a headless browser at 220, 320, 420 and 600 px, where nothing went past its edge. Neither the panel nor its icon was seen in a real Orca.
 
+0.9.3 draws the messages of the Canvas's drawer as Markdown, with a parser of its own, no dependency. It ran in tests and, with made-up data, in a headless browser at 440 and 320 px. It was not seen in a real Orca.
+
 Measured for 0.3.0 on 2026-12-18, on a build of its code before the Send again button, without its shortcut: in a real Orca, the worker's send of a two-line text to a throwaway Claude terminal arrived as one message with both lines, submitted once. Orca's own help for `terminal send` points to `orchestration send` for messaging another agent; the drawer uses `terminal send --enter` because it types what a person wrote into the terminal they opened. The drawer itself (Shift+Enter, Send, Enter, the Not confirmed line, the hold and Send again) ran only in a headless browser with made-up `acme` data, never inside Orca. Only Claude was measured.
 
 Not measured: whether a Kiro run started without a terminal tab appears in Orca's `worktree ps`.
@@ -128,6 +130,8 @@ The side panel has the same two views as tabs, under a header with **Open Canvas
 Tasks shows each agent's progress when it has a `progress N%` mark in its last message. The Feed shows agents waiting for you, each with its open question when Orca gives one or else the first line of its last message, and those marked stuck, the digest from Today's memory, and the Today entries; no option buttons.
 
 Clicking an agent's card opens its drawer: the header, the conversation the console already read (masked, kept in memory only, tool runs folded, with the time of that read), and, for a terminal agent, a box to reply. Send (or Enter) sends the typed text once to that agent's terminal; nothing is sent on open, close or refresh. A chat's drawer, a bot's chat card included, is read only for now and says so.
+
+The drawer draws each message of the conversation as Markdown: paragraphs, **bold**, *italic*, `code`, fenced code blocks, lists, tables, headings, quotes and rules. A wide table or code block scrolls sideways inside itself. Markup in a message is never read as markup: `<b>` stays the text `<b>`. A link shows its text with its address beside it and cannot be clicked; an image shows its alt text only. What you sent from the drawer stays as you typed it.
 
 When a Claude Code agent in a terminal asks a question with options, its drawer shows it as a form in place of the reply box: one choice, several, or your own words. Choosing sends nothing; Send answer does, as described above. The terminal shows the options of one question at a time, so when an agent asks several at once the form has the options of the first and a box for your own words for each of the others. When the screen is not understood whole, and for every other engine and for chats, the drawer shows the question's text only, to answer in Orca.
 

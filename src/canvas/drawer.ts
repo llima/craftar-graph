@@ -5,9 +5,10 @@
 // MIT License; the above copyright notice and this permission notice shall be included in all copies or substantial
 // portions of the Software. Full text in LICENSE.
 
-// The chat drawer of the approved Canvas mockup (2026-12-18), spec 64 G14. Every text goes in through textContent
-// only; the header's mark is a clone of the mark the card itself shows.
+// The chat drawer of the approved Canvas mockup (2026-12-18), spec 64 G14. Every text goes in as text: by textContent,
+// or, for a message of the conversation, as text nodes of Markdown's fixed elements (markdown.ts); the header's mark is a clone of the mark the card itself shows.
 
+import { drawMarkdown } from './markdown'
 import { createDrawerController, type DrawerState } from './drawer-controller'
 import { askId, headerOf, composeOf, readAtLabel, shownActions, convKey } from '../chat'
 import { checkSendText } from '../send-text'
@@ -179,8 +180,14 @@ export function createDrawer(
     for (const item of state.items) {
       if (item.kind === 'message') {
         const msgDiv = document.createElement('div')
-        msgDiv.className = `msg ${item.role === 'user' ? 'u' : 'a'}`
-        msgDiv.textContent = item.text
+        msgDiv.className = `msg md ${item.role === 'user' ? 'u' : 'a'}`
+        try {
+          drawMarkdown(msgDiv, item.text)
+        } catch {
+          // Whatever the Markdown could not draw is shown as the text it is.
+          msgDiv.classList.remove('md')
+          msgDiv.textContent = item.text
+        }
         conv.appendChild(msgDiv)
       } else {
         const details = document.createElement('details')
