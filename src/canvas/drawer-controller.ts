@@ -26,7 +26,12 @@ export type DrawerState = {
   noForm?: boolean
   /** This drawer closed the question its card may still name until the next read. */
   closedAsk?: string
+  /** Close terminal: asked (waits for the second press), closing (sent), closed (Orca took it). */
+  closing?: 'ask' | 'closing' | 'closed' | null
 }
+
+/** How long a Close terminal question stands before it lapses unanswered. */
+export const CLOSE_ASK_MS = 30_000
 
 type Deps = {
   request: (name: string, input: unknown) => Promise<unknown>
@@ -46,6 +51,9 @@ export function createDrawerController(deps: Deps): {
   pick(question: number, option: number): void
   write(question: number, text: string): void
   sendAnswer(): void
+  askClose(): void
+  confirmClose(): void
+  cancelClose(): void
   state(): DrawerState
 } {
   const { request, render } = deps
@@ -63,6 +71,8 @@ export function createDrawerController(deps: Deps): {
 
   // The error a read put up, which the next successful read takes down (a send's error stays)
   let readError: string | null = null
+  // When the Close terminal question was asked; it lapses after CLOSE_ASK_MS
+  let askedCloseAt = 0
 
   /** Why a drawer offers no reply box, said from the moment it opens; null when it can send. */
   function cannotSendLine(card: ChatCard): string | null {
@@ -306,6 +316,8 @@ export function createDrawerController(deps: Deps): {
       }
       if (moved) {
         state.moved = true
+        // A question asked about the session this drawer opened on is not one about the session there now
+        if (state.closing === 'ask') state.closing = null
         state.error = held(state, t('cg.chat.moved'))
       } else if (!state.moved) {
         // The reason line follows the card: set while it cannot send, taken down once it can
@@ -417,6 +429,49 @@ export function createDrawerController(deps: Deps): {
           from.inFlight = false
           if (state === from) emit()
         })
+    },
+
+    /** The first press on Close terminal: only asks. */
+    askClose(): void {
+      if (!state.open || !state.card || state.moved || state.inFlight || state.closing === 'closing' || !drawerActions(state.card).close) return
+      state.closing = 'ask'
+      askedCloseAt = Date.now()
+      state.error = null
+      emit()
+    },
+
+    /** The second press: one close of the card's terminal, the address and session this drawer shows. */
+    confirmClose(): void {
+      const card = state.card
+      if (!state.open || !card || state.closing !== 'ask' || state.inFlight) return
+      if (state.moved || !drawerActions(card).close || Date.now() - askedCloseAt > CLOSE_ASK_MS) {
+        state.closing = null
+        if (Date.now() - askedCloseAt > CLOSE_ASK_MS) state.error = t('cg.close.lapsed')
+        emit()
+        return
+      }
+      const from = state
+      from.closing = 'closing'
+      emit()
+      request('graph.agent.close', { id: card.id, shown: card.handle, shownSession: card.session ?? null })
+        .then((r) => {
+          const res = r as { ok: boolean; message?: string }
+          from.closing = res.ok ? 'closed' : null
+          from.error = res.ok ? null : res.message ?? t('cg.close.checkFailed')
+        })
+        .catch(() => {
+          from.closing = null
+          from.error = t('cg.close.checkFailed')
+        })
+        .finally(() => {
+          if (state === from) emit()
+        })
+    },
+
+    cancelClose(): void {
+      if (state.closing !== 'ask') return
+      state.closing = null
+      emit()
     },
 
     state(): DrawerState {

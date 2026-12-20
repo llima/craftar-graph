@@ -52,8 +52,8 @@ test('G14 ruling: a send to a chat runs no agent send and says replying in a cha
 const chat: ChatCard = { id: 'structured-agent-session-s1:x', name: 'Acme chat', engine: 'claude', state: 'done', project: 'acme-portal', branch: 'main', kind: 'chat', handle: 'orca_session_id:s1', session: 's1' }
 
 test('G14 ruling: a chat drawer, a bot chat card included, is read only with one short line', async () => {
-  assert.deepEqual(drawerActions(chat), { send: false, openInOrca: false })
-  assert.deepEqual(drawerActions({ ...chat, bot: true }), { send: false, openInOrca: false })
+  assert.deepEqual(drawerActions(chat), { send: false, openInOrca: false, close: false })
+  assert.deepEqual(drawerActions({ ...chat, bot: true }), { send: false, openInOrca: false, close: false })
   const requests: string[] = []
   let last: DrawerState | null = null
   const c = createDrawerController({

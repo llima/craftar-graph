@@ -10,6 +10,8 @@ export const TODAY_KEY = 'today'
 const DAY = 24 * 60 * 60 * 1000
 const MAX = 20
 const TEXT = 300
+/** A going in circles line (ab.loop), up to where the tool input it repeats begins. */
+const LOOP = /^(going in circles: the same thing \d+ times?): [\s\S]*$/
 /** The kinds that are events of the day; a limit entry is read anew from the accounts each time. */
 const KEPT: ReadonlySet<TodayKind> = new Set(['done', 'waiting', 'stuck'])
 
@@ -24,7 +26,9 @@ function entryOf(x: unknown): TodayEntry | null {
   const e = x as Record<string, unknown>
   if (!KEPT.has(e.kind as TodayKind) || !isText(e.id) || !time(e.at) || !isText(e.title) || !isText(e.line) || !(e.agentId === null || isText(e.agentId))) return null
   const cut = (s: string) => maskSecrets(s).slice(0, TEXT)
-  return { kind: e.kind as TodayKind, id: e.id.slice(0, TEXT), at: e.at, title: cut(e.title), line: cut(e.line), agentId: e.agentId === null ? null : e.agentId.slice(0, TEXT) }
+  // A going in circles line names the tool input it repeats, which can hold a path: kept without it
+  const line = e.kind === 'stuck' ? e.line.replace(LOOP, '$1') : e.line
+  return { kind: e.kind as TodayKind, id: e.id.slice(0, TEXT), at: e.at, title: cut(e.title), line: cut(line), agentId: e.agentId === null ? null : e.agentId.slice(0, TEXT) }
 }
 
 /** The record to keep: the window's start, and the last day's entries, at most twenty, newest first, each once. */

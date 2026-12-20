@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "craftar-graph",
   "name": "Craftar Graph",
-  "version": "0.9.5",
-  "description": "See your Orca agents as one live graph: who started whom, who is working and who waits for you. Know before you install: Send answer presses Esc in that agent's terminal and then sends a message. Open Canvas can create one empty .cgcanvas file in your workspace.",
+  "version": "0.9.6",
+  "description": "See your Orca agents as one live graph: who started whom, who works and who waits for you. Know before you install: Send answer presses Esc in that agent's terminal and then sends a message. Close terminal ends an agent's terminal after you confirm. Open Canvas can create one empty .cgcanvas file.",
   "author": {
     "name": "Luiz Lima"
   },

@@ -33,6 +33,7 @@ import {
   openEditor,
   checkSendText,
   isRefused, sendToTerminal,
+  closeTerminal,
   sendAdmitted,
   type CliRunner,
 } from './sources'
@@ -56,7 +57,8 @@ import { orcaDataDir, readOrcaStats, type OrcaStats, type StatsCache } from './o
 import { isUnknownEngine, type ConversationSource } from './chat'
 import { existsSync, realpathSync } from 'node:fs'
 import { makeGitRunner, type GitRunner } from './git'
-import { readWorktreeView, type WorktreesView } from './worktrees'
+import { readWorktreesWithTargets, type SizeTarget, type WorktreesView } from './worktrees'
+import { sizeOf, type WtSize } from './sizes'
 
 /** The Canvas asks every 5 s; it counts as open until 20 s after its last request (a build choice). */
 export const CANVAS_WATCH_MS = 20_000
@@ -457,7 +459,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
       await readFor(inp.fresh === true, opens)
 
-      // Build Today section from memory, never stored; null when there is none (undefined is not JSON to Orca)
+      // Build Today section from memory and what was stored of it (today-store.ts); null when there is none (undefined is not JSON to Orca)
       const today = buildTodaySection() ?? null
 
       return orcaJson({
@@ -700,6 +702,55 @@ export default function activate(orca: OrcaWorkerApi): void {
     })
   )
 
+  // A drawer's Close terminal, on the person's second press: one terminal agent's terminal and its tab, after a fresh
+  // read shows the same agent there and Orca still lists its handle (Orca answers ok for a handle already closed)
+  const closingNow = new Set<string>()
+  disposables.push(
+    handleJson('graph.agent.close', async (input) => {
+      if (!tree) return { ok: false, message: t('cg.worker.noTree') }
+      if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, message: t('cg.worker.invalidInput') }
+      const inp = input as Record<string, unknown>
+      if (typeof inp.id !== 'string') return { ok: false, message: t('cg.worker.invalidInput') }
+      const id = inp.id
+      const agent = tree.agents[id]
+      const handle = agent?.handle
+      if (!agent || typeof handle !== 'string' || !handle.startsWith('term_')) return { ok: false, message: t('cg.close.noAgent') }
+      // The target is the tree's, and only when the drawer shows that same handle and session
+      if (inp.shown !== handle || !('shownSession' in inp) || inp.shownSession !== (agent.orcaSessionId ?? null)) {
+        return { ok: false, message: t('cg.chat.moved') }
+      }
+      if (closingNow.has(id) || sendingTo.has(id)) return { ok: false, message: t('cg.close.busy') }
+      closingNow.add(id)
+      try {
+        let fresh: Awaited<ReturnType<typeof readWorktrees>>
+        let terminals: Awaited<ReturnType<typeof readTerminals>>
+        try {
+          fresh = await readWorktrees(run)
+          terminals = await readTerminals(run)
+        } catch {
+          return { ok: false, message: t('cg.close.checkFailed') }
+        }
+        const home = fresh.find((w) => (w.agents ?? []).some((a) => a.paneKey === id))
+        const there = home?.agents?.find((a) => a.paneKey === id)
+        // A terminal on this computer only (where Orca lets a plugin close one elsewhere was not measured), never a bot's
+        if (!home || (home.hostId ?? 'local') !== 'local' || home.bot || !there || there.hasLivePty === false || there.address !== handle || (there.orcaSessionId ?? null) !== (agent.orcaSessionId ?? null) || !terminals.some((x) => x.handle === handle)) {
+          return { ok: false, message: t('cg.close.gone') }
+        }
+        try {
+          await closeTerminal(run, handle)
+        } catch (e) {
+          // An answer from Orca is a refusal; none at all (a time limit, a crash) leaves it unknown
+          if (typeof (e as { code?: unknown } | null)?.code !== 'string') return { ok: false, message: t('cg.close.notConfirmed') }
+          return { ok: false, message: t('cg.close.refused', { why: maskSecrets(String((e as Error)?.message ?? e)).slice(0, 200) }) }
+        }
+        void refresh()
+        return { ok: true }
+      } finally {
+        closingNow.delete(id)
+      }
+    })
+  )
+
   disposables.push(
     handleJson('graph.chat.send', async (input) => {
       // Validate tree is loaded
@@ -756,8 +807,8 @@ export default function activate(orca: OrcaWorkerApi): void {
         return { ok: false, message: t('cg.chat.moved') }
       }
 
-      // One send in flight per agent id
-      if (sendingTo.has(id)) {
+      // One send in flight per agent id, and none while its terminal is being closed
+      if (sendingTo.has(id) || closingNow.has(id)) {
         return { ok: false, message: t('cg.chat.busy') }
       }
 
@@ -827,19 +878,53 @@ export default function activate(orca: OrcaWorkerApi): void {
   // The Worktrees tab: read when the person opens it or presses Read again there, never on a timer; one read at a time,
   // and its answer kept nowhere but in the panel's page. Git runs only in folders Orca gave or git listed for them.
   let readingWorktrees: Promise<WorktreesView | { error: string }> | null = null
+  // The last read's folders to size, kept in memory for its sizes only: the page names a read, never a path
+  let worktreeRead = 0
+  let sizeTargets: { read: number; targets: SizeTarget[] } | null = null
+  let sizing: { read: number; answer: Promise<unknown> } | null = null
   async function worktreesNow(): Promise<WorktreesView | { error: string }> {
     try {
       const allowed = new Set<string>()
       const git = gitOverride ? gitOverride(allowed) : makeGitRunner({ allowed: (p) => allowed.has(p) })
       const orcaRows = await readWorktrees(run)
       const real = (p: string) => { try { return realpathSync(p) } catch { return p } }
-      return await readWorktreeView({ git, allowed, orca: orcaRows, now: Date.now(), exists: existsSync, platform: process.platform, real })
+      const { view, targets } = await readWorktreesWithTargets({ git, allowed, orca: orcaRows, now: Date.now(), exists: existsSync, platform: process.platform, real })
+      const read = ++worktreeRead
+      sizeTargets = { read, targets }
+      return { ...view, read }
     } catch {
       return { error: t('cg.wt.failed') }
     }
   }
+
+  /** The sizes of the last read's rows, two worktrees at a time, by lstat only; asked by the page after the rows show. */
+  async function sizesOf(read: number): Promise<unknown> {
+    const at = sizeTargets
+    if (!at || at.read !== read) return { stale: true }
+    const sizes: Record<string, WtSize> = {}
+    const queue = [...at.targets]
+    const one = async (): Promise<void> => {
+      for (let x = queue.shift(); x; x = queue.shift()) {
+        if (disposed || sizeTargets?.read !== read) return
+        const s = x.missing ? { bytes: 0, cut: false, nodeModules: false } : await sizeOf(x.path, { skip: x.skip })
+        // Said when other worktrees inside it were left out (a main checkout's .git always is)
+        sizes[x.id] = { ...s, skipped: x.skip.some((p) => !/[\\/]\.git$/.test(p)), ...(x.missing ? { gone: true } : {}) }
+      }
+    }
+    await Promise.all([one(), one()])
+    if (sizeTargets?.read !== read) return { stale: true }
+    return { read, sizes }
+  }
   disposables.push(
     handleJson('graph.worktrees', () => (readingWorktrees ??= worktreesNow().finally(() => { readingWorktrees = null })))
+  )
+  disposables.push(
+    handleJson('graph.worktrees.sizes', (input) => {
+      const read = (input as { read?: unknown } | null)?.read
+      if (typeof read !== 'number' || !sizeTargets || sizeTargets.read !== read) return Promise.resolve({ stale: true })
+      if (sizing?.read !== read) sizing = { read, answer: sizesOf(read) }
+      return sizing.answer
+    })
   )
 
   // Event handlers

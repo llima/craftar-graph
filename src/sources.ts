@@ -66,6 +66,7 @@ const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/
  *   terminal send --terminal <handle> --text <text> --enter (handle must match pattern, text validated)
  *   terminal send --terminal <handle> --text <Esc> (the one key: it closes a question, never picks an option)
  *   terminal read --terminal <handle> --screen (an open question's screen)
+ *   terminal close --terminal <handle> --tab (a drawer's Close terminal, on the person's second press; never --all)
  *   plugin open <own key> --panel tree
  *   plugin open <own key> --editor <absolute path of a .cgcanvas file> (the panel's Open Canvas)
  */
@@ -149,6 +150,14 @@ export function assertAllowed(args: string[]): void {
   // terminal read --terminal <handle> --screen
   if (args[0] === 'terminal' && args[1] === 'read') {
     if (args.length !== 5 || args[2] !== '--terminal' || !TERM_HANDLE_RE.test(args[3]) || args[4] !== '--screen') {
+      throw new Error(`command not allowed: ${head}`)
+    }
+    return
+  }
+
+  // terminal close --terminal <handle> --tab: one terminal and its tab, never --worktree or --all
+  if (args[0] === 'terminal' && args[1] === 'close') {
+    if (args.length !== 5 || args[2] !== '--terminal' || !TERM_HANDLE_RE.test(args[3]) || args[4] !== '--tab') {
       throw new Error(`command not allowed: ${head}`)
     }
     return
@@ -382,6 +391,16 @@ export async function closeQuestion(run: CliRunner, handle: string): Promise<voi
  * again before the Enter, with one code for both (read in the code of 1.4.314), so the text may stand typed there.
  */
 export const isRefused = (e: unknown): boolean => (e as { code?: unknown } | null)?.code === 'agent_prompt_blocked'
+
+/** The argument array of a drawer's Close terminal: that one terminal and its tab (measured on Orca 1.4.314: the process ends). */
+export function closeArgs(handle: string): string[] {
+  return ['terminal', 'close', '--terminal', handle, '--tab']
+}
+
+/** Close one terminal agent's terminal and its tab. One call, no retry, never a kill or a signal. */
+export async function closeTerminal(run: CliRunner, handle: string): Promise<void> {
+  await run(closeArgs(handle), 10_000)
+}
 
 /** Send a message to a terminal agent. One call, no retry. */
 export async function sendToTerminal(run: CliRunner, handle: string, text: string): Promise<void> {

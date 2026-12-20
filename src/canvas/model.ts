@@ -27,6 +27,8 @@ export type CanvasCard = {
   look?: Look
   asks?: string
   askedAt?: number | null
+  /** The agent coordinates others: a Close terminal question says so. */
+  coordinator?: boolean
 }
 
 export { lookOf, type Look } from '../views'
@@ -108,6 +110,7 @@ export function cardOf(tree: Tree, agent: TreeAgent): CanvasCard {
     kind: agent.handle?.startsWith('term_') ? 'terminal' : 'chat',
     look: lookOf(agent),
     ...(agent.asks ? { asks: agent.asks, askedAt: agent.stateSince } : {}),
+    ...(agent.role === 'coordinator' ? { coordinator: true } : {}),
   }
 }
 

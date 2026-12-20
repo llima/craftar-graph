@@ -111,3 +111,26 @@ test('it writes on a change, not more than once in five seconds, and a change no
   assert.equal(sets(), 2, 'and is written at the end')
   assert.ok(JSON.stringify(host.data().storage).includes('"done"'))
 })
+
+test('item 12: a going in circles line is kept without the tool input it repeats, which can hold a path', async () => {
+  const { recordOf } = await import('./today-store')
+  const now = Date.now()
+  const rec = recordOf(now - 1000, [
+    { kind: 'stuck', id: 's1', at: now - 10, title: 'AGENT 3', line: 'going in circles: the same thing 3 times: Bash cat /home/acme/secret/notes.md', agentId: 'a1' },
+    { kind: 'stuck', id: 's2', at: now - 20, title: 'AGENT 4', line: 'going in circles: the same thing 1 time', agentId: 'a2' },
+    { kind: 'waiting', id: 'w1', at: now - 30, title: 'AGENT 5', line: 'waiting for you', agentId: 'a3' },
+  ] as never, now)
+  assert.deepEqual(rec.entries.map((e) => e.line), ['going in circles: the same thing 3 times', 'going in circles: the same thing 1 time', 'waiting for you'])
+  assert.ok(!JSON.stringify(rec).includes('/home/acme'))
+})
+
+test('review: the loop line cut matches what ab.loop says, so a change of its words cannot store a tool input again', async () => {
+  const { recordOf } = await import('./today-store')
+  const { t } = await import('./i18n')
+  const now = Date.now()
+  for (const n of [1, 4]) {
+    const line = t('ab.loop', { n, what: ': Bash cat /home/acme/secret' })
+    const rec = recordOf(now - 1000, [{ kind: 'stuck', id: 's', at: now - 1, title: 'A', line, agentId: 'a' }] as never, now)
+    assert.equal(rec.entries[0].line, t('ab.loop', { n, what: '' }))
+  }
+})

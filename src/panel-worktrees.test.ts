@@ -75,3 +75,27 @@ test('the panel reads the worktrees when the tab opens and on Read again there, 
     assert.equal(byId('fault').hidden, true, 'the tab error stays in its tab')
   })
 })
+
+test('sizes: each heading says sizing until the sizes come, then its count and sum; a row\'s details say its size', () => {
+  const v = view([row({ id: 'a', group: 'idle' }), row({ id: 'b', group: 'idle' }), row({ id: 'c', group: 'ready' })], { read: 3 })
+  const before = worktreesHtml({ view: v, reading: false, error: null, sizes: null }, { ...choice, worktree: 'a' }, NOW)
+  assert.match(text(before), /Idle 2 · sizing/)
+  assert.match(text(before), /Size sizing/)
+  const sizes = { a: { bytes: 1024 ** 3, cut: false, nodeModules: true, skipped: false }, b: { bytes: 0.2 * 1024 ** 3, cut: false, nodeModules: false, skipped: true }, c: { bytes: 2048, cut: true, nodeModules: false, skipped: false } }
+  const after = worktreesHtml({ view: v, reading: false, error: null, sizes }, { ...choice, worktree: 'a' }, NOW)
+  assert.match(text(after), /Idle 2 · 1\.2 GB/)
+  assert.match(text(after), /Ready to remove 1 · at least 2\.0 KB/)
+  assert.match(text(after), /Size 1\.0 GB, node_modules included/)
+  const b = worktreesHtml({ view: v, reading: false, error: null, sizes }, { ...choice, worktree: 'b' }, NOW)
+  assert.match(text(b), /Size 204\.8 MB, without the worktrees inside it/)
+  const c = worktreesHtml({ view: v, reading: false, error: null, sizes }, { ...choice, worktree: 'c' }, NOW)
+  assert.match(text(c), /Size at least 2\.0 KB \(stopped at a limit\)/)
+  const old = worktreesHtml({ view: view([row({ id: 'a' })]), reading: false, error: null }, choice, NOW)
+  assert.doesNotMatch(old, /sizing/, 'no size line for a read that offers none')
+})
+
+test('review: a worktree whose folder is gone says so in its size', () => {
+  const v = view([row({ id: 'a' })], { read: 1 })
+  const h = worktreesHtml({ view: v, reading: false, error: null, sizes: { a: { bytes: 0, cut: false, nodeModules: false, skipped: false, gone: true } } }, { ...choice, worktree: 'a' }, NOW)
+  assert.match(text(h), /Size 0 B, the folder is gone/)
+})

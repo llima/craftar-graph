@@ -41,4 +41,5 @@ test('the description fits Orca\'s store, which cuts it at 300 characters, and s
   assert.match(m.description, /\.$/)
   assert.match(m.description, /Send answer presses Esc in that agent's terminal and then sends a message\./)
   assert.match(m.description, /Open Canvas can create one empty \.cgcanvas file/)
+  assert.match(m.description, /Close terminal ends an agent's terminal after you confirm\./)
 })

@@ -55,6 +55,7 @@ h1 { margin: 0; flex: 1 1 0; min-width: 0; font: 800 14px/1.45 var(--mono); lett
 .wdot.risk { background: var(--sg-attn); } .wdot.ready { background: var(--sg-ok); } .wdot.active { background: var(--sg-ring); } .wdot.idle { background: var(--sg-muted-fg); }
 .tag { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--sg-border); border-radius: 999px; font-size: 11px; font-weight: 500; color: var(--sg-muted-fg); }
 .wnote { margin: 0 2px; font-size: 12px; color: var(--sg-muted-fg); }
+.sec .wsize { font-weight: 500; color: var(--sg-muted-fg); white-space: nowrap; }
 .card { padding: 10px 12px; min-width: 0; }
 /* A question wraps, and a word with no break in it never widens the page. */
 .c-title, .c-note, .dg li { overflow-wrap: anywhere; }

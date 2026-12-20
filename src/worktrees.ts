@@ -2,7 +2,8 @@
 // what the person should do. Read with git, read only (src/git.ts), when the tab opens or on Read again; kept in memory
 // only. It removes nothing. This file is ours (not ported from Swarm Graph).
 
-import { basename } from 'node:path'
+import { basename, join } from 'node:path'
+import { createHash } from 'node:crypto'
 import type { GitRunner } from './git'
 import type { RawWorktree } from './types'
 import { maskSecrets, shortPath } from './console'
@@ -21,6 +22,9 @@ const AT_ONCE = 4
 export type WtEntry = { path: string; isMain?: boolean; branch: string | null; detached: boolean; bare: boolean; prunable: boolean; locked: boolean }
 export type WtStatus = { upstream: string | null; gone: boolean; changed: number; untracked: number }
 import { WT_GROUPS, type WtGroup, type WtRow, type WorktreesView } from './worktrees-types'
+
+/** A row's key: stable across reads, and carrying no path (the panel's page never gets the home folder's name). */
+const rowId = (key: string): string => 'wt' + createHash('sha256').update(key).digest('hex').slice(0, 16)
 export { WT_GROUPS, type WtGroup, type WtRow, type WorktreesView }
 
 /** What git and Orca say of one worktree. Null is "not known", never "no". */
@@ -119,6 +123,14 @@ export type WtDeps = { git: GitRunner; allowed: Set<string>; orca: RawWorktree[]
 
 /** Reads every worktree. Git runs only in a folder of `allowed`: Orca's local worktrees, then what git listed for them. */
 export async function readWorktreeView(d: WtDeps): Promise<WorktreesView> {
+  return (await readWorktreesWithTargets(d)).view
+}
+
+/** Where to size a shown row, kept in the worker only (the page gets the row's key, never the path). */
+export type SizeTarget = { id: string; path: string; missing: boolean; skip: string[] }
+
+/** The view, and for each shown row the folder to size and the folders to leave out of it. */
+export async function readWorktreesWithTargets(d: WtDeps): Promise<{ view: WorktreesView; targets: SizeTarget[] }> {
   const key = (p: string) => { const s = (d.real ?? ((x: string) => x))(p).replace(/[\\/]+$/, ''); return d.platform === 'win32' ? s.replace(/\\/g, '/').toLowerCase() : s }
   const local = d.orca.filter((w) => typeof w.path === 'string' && w.path && (w.hostId ?? 'local') === 'local' && !w.botHome)
   const orcaBy = new Map<string, RawWorktree>()
@@ -198,12 +210,20 @@ export async function readWorktreeView(d: WtDeps): Promise<WorktreesView> {
     const agentAt = Math.max(0, ...(w?.agents ?? []).map((a) => a.updatedAt ?? 0))
     const since = Math.max(f.lastCommit ?? 0, agentAt) || null
     const { group, reason } = classify(f, d.now)
-    return { id: key(e.path), group, repo: r.name, branch: maskSecrets(e.branch ?? t('cg.wt.v.detached')), path: maskSecrets(shortPath(e.path, d.platform)), fullPath: maskSecrets(e.path), inOrca: !!w, reason, since, facts: factsOf(f, d.now, d.platform) }
+    return { id: rowId(key(e.path)), group, repo: r.name, branch: maskSecrets(e.branch ?? t('cg.wt.v.detached')), path: maskSecrets(shortPath(e.path, d.platform)), fullPath: maskSecrets(shortPath(e.path, d.platform)), inOrca: !!w, reason, since, facts: factsOf(f, d.now, d.platform) }
   })
 
   const order = (g: WtGroup) => WT_GROUPS.indexOf(g)
   rows.sort((a, b) => order(a.group) - order(b.group) || (a.group === 'active' ? (b.since ?? 0) - (a.since ?? 0) : (a.since ?? 0) - (b.since ?? 0)))
-  return { at: d.now, rows, more: all.length - shown.length, problems }
+  // A main checkout's .git, and every listed worktree inside a folder (agents keep theirs under .worktrees), are left out
+  // of its size, so that no byte is counted twice and what a row says is what removing that worktree frees
+  const listed = all.map((x) => x.e.path.replace(/[\\/]+$/, ''))
+  const targets: SizeTarget[] = shown.map(({ e, isMain, missing }) => {
+    const p = e.path.replace(/[\\/]+$/, '')
+    const inside = listed.filter((q) => q !== p && (q.startsWith(p + '/') || q.startsWith(p + '\\')))
+    return { id: rowId(key(e.path)), path: p, missing, skip: [...(isMain ? [join(p, '.git')] : []), ...inside] }
+  })
+  return { view: { at: d.now, rows, more: all.length - shown.length, problems }, targets }
 }
 
 function factsOf(f: WtFacts, now: number, platform: NodeJS.Platform): { label: string; value: string }[] {

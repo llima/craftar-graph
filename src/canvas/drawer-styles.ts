@@ -42,6 +42,12 @@ export const DRAWER_CSS: string = `
 .chat .compose { padding: 12px ${SIDE}px ${BOTTOM}px; }
 .chat .crow { align-items: flex-start; box-sizing: border-box; min-height: ${BELOW_BOX - BOTTOM - 8}px; padding-right: ${KEPT_FREE - SIDE}px; }
 .chat .send:hover { background: var(--sg-fg); }
+.chat .closeask { margin: 10px 14px 0; padding: 10px 12px; border: 1px solid #b5484a; border-radius: 8px; background: rgba(181, 72, 74, .12); font-size: 13px; line-height: 1.45; }
+.chat .closeask b { display: block; margin-bottom: 4px; }
+.chat .closeask p { margin: 0 0 8px; color: var(--sg-muted-fg); }
+.chat .closeask .row { display: flex; gap: 8px; justify-content: flex-end; }
+.chat .closeask .danger, .chat .closeask .danger:hover { background: #b5484a; border-color: #b5484a; color: #fff; }
+.chat .closeask .tbtn:disabled { opacity: .5; cursor: default; }
 .chat .err { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 ${KEPT_FREE}px 12px 16px; color: var(--sg-attn); font-size: 12px; }
 /* The question form: as wide as the drawer, its own scroll, with room for an option in a low window too; its button stands in a row like the reply box's (.crow). */
 .chat .ask { flex: 0 1 auto; min-height: 176px; max-height: 70%; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--sg-attn); padding: 12px ${SIDE}px ${BOTTOM}px; }
