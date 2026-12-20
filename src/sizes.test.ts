@@ -82,3 +82,12 @@ test('sizes: the module lists folders and reads entries\' metadata only; it open
   assert.match(src, /readdir/)
   assert.match(src, /lstat/)
 })
+
+test('review: a skip path written another way (a doubled or trailing separator, a dot) still matches', async () => {
+  const root = tempDir()
+  mkdirSync(join(root, '.worktrees', 'feat', 'a'), { recursive: true })
+  fill(join(root, '.worktrees', 'feat', 'a', 'f'), 512)
+  const all = await sizeOf(root, { skip: [] })
+  const kept = await sizeOf(root, { skip: [root + '/.worktrees//feat/./a/'] })
+  assert.ok(all.bytes - kept.bytes >= 512 * 1024, `${all.bytes} then ${kept.bytes}`)
+})

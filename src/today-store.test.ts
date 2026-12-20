@@ -123,3 +123,14 @@ test('item 12: a going in circles line is kept without the tool input it repeats
   assert.deepEqual(rec.entries.map((e) => e.line), ['going in circles: the same thing 3 times', 'going in circles: the same thing 1 time', 'waiting for you'])
   assert.ok(!JSON.stringify(rec).includes('/home/acme'))
 })
+
+test('review: the loop line cut matches what ab.loop says, so a change of its words cannot store a tool input again', async () => {
+  const { recordOf } = await import('./today-store')
+  const { t } = await import('./i18n')
+  const now = Date.now()
+  for (const n of [1, 4]) {
+    const line = t('ab.loop', { n, what: ': Bash cat /home/acme/secret' })
+    const rec = recordOf(now - 1000, [{ kind: 'stuck', id: 's', at: now - 1, title: 'A', line, agentId: 'a' }] as never, now)
+    assert.equal(rec.entries[0].line, t('ab.loop', { n, what: '' }))
+  }
+})

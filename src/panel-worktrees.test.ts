@@ -93,3 +93,9 @@ test('sizes: each heading says sizing until the sizes come, then its count and s
   const old = worktreesHtml({ view: view([row({ id: 'a' })]), reading: false, error: null }, choice, NOW)
   assert.doesNotMatch(old, /sizing/, 'no size line for a read that offers none')
 })
+
+test('review: a worktree whose folder is gone says so in its size', () => {
+  const v = view([row({ id: 'a' })], { read: 1 })
+  const h = worktreesHtml({ view: v, reading: false, error: null, sizes: { a: { bytes: 0, cut: false, nodeModules: false, skipped: false, gone: true } } }, { ...choice, worktree: 'a' }, NOW)
+  assert.match(text(h), /Size 0 B, the folder is gone/)
+})
