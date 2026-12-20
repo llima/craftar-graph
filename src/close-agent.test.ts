@@ -9,12 +9,13 @@ main.setAntigravityForTests({ open: null })
 const live = () => agent({ paneKey: 'tA:l', address: 'term_a', orcaSessionId: 'sa', taskTitle: 'Build acme' })
 let now: () => unknown[] = () => [live()]
 let listed: () => unknown[] = () => [terminal('term_a', 'tA', 'l')]
+let ps: (agents: unknown[]) => unknown = (agents) => ({ worktrees: [worktree({ agents: agents as never })] })
 let closeAnswer: () => unknown = () => ({ close: { handle: 'term_a', tabId: 'tA', closeMode: 'tab', ptyKilled: false } })
 const calls: string[][] = []
 main.setCliRunnerForTests(async (args) => {
   calls.push(args)
   const key = `${args[0]} ${args[1]}`
-  if (key === 'worktree ps') return { worktrees: [worktree({ agents: now() as never })] }
+  if (key === 'worktree ps') return ps(now())
   if (key === 'terminal list') return { terminals: listed() }
   if (key === 'orchestration worker-list') return { workers: [] }
   if (key === 'account list') return { claude: { accounts: [], activeAccountId: null }, rateLimits: {} }
@@ -123,5 +124,28 @@ test('close: one at a time per agent', async () => {
   release()
   assert.equal(((await first) as { ok: boolean }).ok, true)
   assert.equal(keys().filter((k) => k === 'terminal close').length, 1)
+  await w.deactivate()
+})
+
+test('review: a bot\'s agent, or an agent of a worktree on another host, is not closed; the worker says so', async () => {
+  for (const over of [{ bot: 'Acme Desk' }, { hostId: 'ssh-acme' }]) {
+    ps = (agents) => ({ worktrees: [{ ...worktree({ agents: agents as never }), ...over }] })
+    const v = await ready()
+    const r = (await v.request('graph.agent.close', CLOSE)) as { ok: boolean; message?: string }
+    assert.equal(r.ok, false, JSON.stringify(over))
+    assert.match(r.message ?? '', /Nothing was closed/)
+    assert.ok(!keys().includes('terminal close'))
+    ps = (agents) => ({ worktrees: [worktree({ agents: agents as never })] })
+    await v.deactivate()
+  }
+})
+
+test('review: a close Orca never answered is said as not confirmed, not as refused', async () => {
+  const w = await ready()
+  closeAnswer = () => { throw new Error('Command failed: orca terminal close (timed out)') }
+  const r = (await w.request('graph.agent.close', CLOSE)) as { ok: boolean; message?: string }
+  assert.equal(r.ok, false)
+  assert.match(r.message ?? '', /Not confirmed/)
+  assert.ok(!/did not close it/.test(r.message ?? ''))
   await w.deactivate()
 })
