@@ -3,7 +3,7 @@
 // This file is ours (not ported from Swarm Graph).
 
 import { lstat, readdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 export { formatBytes, groupSize, type WtSize } from './worktrees-types'
 
@@ -27,7 +27,8 @@ export async function sizeOf(root: string, o: SizeOpts): Promise<{ bytes: number
   const clock = o.clock ?? Date.now
   const maxEntries = o.maxEntries ?? SIZE_MAX_ENTRIES
   const until = clock() + (o.maxMs ?? SIZE_MAX_MS)
-  const skip = new Set(o.skip.map((p) => p.replace(/[\\/]+$/, '')))
+  // Compared as the walk writes its paths: git gives them with / on Windows too
+  const skip = new Set(o.skip.map((p) => resolve(p)))
   const seen = new Set<string>()
   let bytes = 0
   let entries = 0
@@ -48,7 +49,7 @@ export async function sizeOf(root: string, o: SizeOpts): Promise<{ bytes: number
   } catch {
     return { bytes: 0, cut: false, nodeModules: false }
   }
-  const stack = [root]
+  const stack = [resolve(root)]
   while (stack.length > 0) {
     if (entries >= maxEntries || clock() > until) return { bytes, cut: true, nodeModules }
     const dir = stack.pop()!

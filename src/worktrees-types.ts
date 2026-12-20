@@ -9,7 +9,7 @@ export type WorktreesView = { at: number; rows: WtRow[]; more: number; problems:
 
 /** One worktree's size on disk, as the worker sums it: `cut` when it stopped at a limit; `skipped` when folders of
  * another worktree or a main checkout's .git were left out; `nodeModules` when a node_modules folder was counted. */
-export type WtSize = { bytes: number; cut: boolean; nodeModules: boolean; skipped: boolean }
+export type WtSize = { bytes: number; cut: boolean; nodeModules: boolean; skipped: boolean; /** The folder is gone. */ gone?: boolean }
 
 /** B, KB, MB, GB (base 1024), one decimal past bytes. */
 export function formatBytes(n: number): string {

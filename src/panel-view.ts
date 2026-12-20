@@ -92,7 +92,7 @@ export type WorktreesState = { view: WorktreesView | null; reading: boolean; err
 function sizeLine(s: WtSize | null): string {
   if (!s) return t('cg.wt.sizing')
   const n = s.cut ? t('cg.wt.size.atLeast', { size: formatBytes(s.bytes) }) : formatBytes(s.bytes)
-  return [n, ...(s.nodeModules ? [t('cg.wt.size.nodeModules')] : []), ...(s.skipped ? [t('cg.wt.size.skipped')] : [])].join(', ')
+  return [n, ...(s.gone ? [t('cg.wt.size.gone')] : []), ...(s.nodeModules ? [t('cg.wt.size.nodeModules')] : []), ...(s.skipped ? [t('cg.wt.size.skipped')] : [])].join(', ')
 }
 
 /** Worktrees: one card for each group, most urgent first; a press on a row shows its git facts and removes nothing. */

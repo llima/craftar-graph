@@ -134,7 +134,13 @@ async function readWorktrees(): Promise<void> {
 async function readSizes(read: number): Promise<void> {
   try {
     const answer = (await orca.plugin.request('graph.worktrees.sizes', { read })) as { read?: number; sizes?: WorktreesState['sizes'] }
-    if (wt.view?.read !== read || answer?.read !== read || !answer.sizes) return
+    if (wt.view?.read !== read) return
+    if (answer?.read !== read || !answer.sizes) {
+      // The worker no longer holds this read (it restarted): the rows stand without sizes
+      wt.sizes = undefined
+      draw()
+      return
+    }
     wt.sizes = answer.sizes
     draw()
   } catch {

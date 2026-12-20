@@ -164,6 +164,7 @@ export const STRINGS: Record<string, string> = {
   'cg.wt.sizing': 'sizing',
   'cg.wt.size.atLeast': 'at least {size} (stopped at a limit)',
   'cg.wt.size.nodeModules': 'node_modules included',
+  'cg.wt.size.gone': 'the folder is gone',
   'cg.wt.size.skipped': 'without the worktrees inside it',
   'cg.wt.f.repo': 'Repository',
   'cg.wt.f.inOrca': 'In Orca',
