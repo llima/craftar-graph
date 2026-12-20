@@ -96,6 +96,9 @@ test('a cut message gives no form when rows may hide below, or when a label hold
   assert.equal(readForm(screen(['● Earlier acme words', RULE, ...CUT_ROWS.map((r) => (r.includes('1. Monday') ? emoji : r))]), CUT), null, 'emoji')
   const marks = CUT_ROWS.map((r) => (r.includes('Two counts') ? `${r}\u0301\u0301\u200b\u200b` : r))
   assert.equal(readForm(screen(['● Earlier acme words', RULE, ...marks]), CUT), null, 'characters that draw nothing')
+  // Text typed in the free text row counts towards the width too
+  const typed = CUT_ROWS.map((r) => (r.includes('4. Type something else') ? `    4. acme${'\u0301'.repeat(40)}` : r))
+  assert.equal(readForm(screen(['● Earlier acme words', RULE, ...typed]), CUT), null, 'drawn nothing in the free text row')
   // Accented letters, typographic quotes and the ellipsis are one cell each: still read
   const accents = CUT_ROWS.map((r) => r.replace('Nothing changes', 'Nada muda, é “assim”…'))
   assert.equal(readForm(screen(['● Earlier acme words', RULE, ...accents]), CUT)?.questions[0].options[1].description, 'Nada muda, é “assim”…')
