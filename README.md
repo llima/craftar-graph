@@ -61,7 +61,7 @@ The second, on Send answer in the form of a Claude Code question: `terminal send
 
 Orca refuses a message of either kind when another prompt stands in the terminal. It checks before it types the text and again before the Enter, and says the same both times, so after a refusal the text may stand typed in the terminal. The drawer says so and holds Send and Enter, as after any send it could not confirm; the plugin clears nothing there. Look at the terminal before you press Send again.
 
-Two things to know: the terminal shows the question as declined, and if you answer in the terminal at the same moment, the Esc can reach what the agent does next. There it stops the work it has begun, or declines a permission request; it approves nothing.
+Two things to know: the terminal shows the question as declined, and if you answer in the terminal at the same moment, the Esc can reach what the agent does next. There it stops the work it has begun, or declines a permission request; it approves nothing. When that work ends at once with an empty prompt, the answer's message can follow it, and the agent then reads two answers.
 
 Files it reads outside Orca, read only:
 

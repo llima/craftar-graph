@@ -16,8 +16,9 @@ const flat = (s: string): string => s.replace(/\s+/g, ' ').trim()
 const INPUT_CUT = 160
 /** and a question's message at 400, its last character then the mark. */
 const MESSAGE_CUT = 400
-/** A character a terminal draws two cells wide (East Asian wide and full width, emoji): the wrap check counts characters. */
-const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6\u{1f300}-\u{1faff}\u{20000}-\u{3fffd}]/u
+/** A character a terminal draws one cell wide, for sure: the wrap check counts characters, so a row holding any other
+ * (two cell East Asian or emoji, or a combining mark or a zero width one that draws nothing) gives no cut form. */
+const ONE_CELL = /^[\x20-\x7e\u00a0-\u024f\u2018-\u201f\u2026]*$/
 
 const RULE = /^\s*─{8,}\s*$/
 const ROW = /^ {2}(?:❯| ) (\d+)\. (?:\[([ ✔])\] )?(.*)$/
@@ -105,7 +106,7 @@ export function readForm(screen: unknown, a: RawAgent): Form | null {
     const stem = said.endsWith('…') && (a.programStatus?.message ?? '').length >= MESSAGE_CUT ? said.slice(0, -1).trimEnd() : ''
     if (stem === '' || below) return null
     for (const r of rows) {
-      if (r.text.some((l) => WIDE.test(l))) return null
+      if (!r.text.every((l) => ONE_CELL.test(l))) return null
       const next = r.text[1]?.split(' ')[0]
       if (next !== undefined && r.first + 1 + next.length > width) return null
       options.push({ label: flat(r.text[0]), description: flat(r.text.slice(1).join(' ')) })
