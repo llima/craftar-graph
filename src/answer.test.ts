@@ -116,6 +116,14 @@ test('a question open long comes back idle with no tool named: that is still its
   const esc = 9000
   const long = await answer({ start: esc, after: () => ({ ...IDLE, toolName: undefined, toolInput: undefined, stateStartedAt: esc + 40 }) })
   assert.deepEqual([long.outcome, long.sent.length], [{ ok: true }, 2])
+  const at = await answer({ start: esc, after: () => ({ ...IDLE, toolName: undefined, toolInput: undefined, stateStartedAt: esc }) })
+  assert.deepEqual(at.outcome, { ok: true }, 'started at the Esc itself')
+  const bare = { ...IDLE, toolName: undefined, toolInput: undefined }
+  const never: [string, World][] = [
+    ['it worked on something first', { start: esc, after: (n) => (n < 2 ? { ...ONE.agent, toolName: undefined, toolInput: undefined, state: 'working', programStatus: { state: 'working' }, stateStartedAt: esc + 10 } : { ...bare, stateStartedAt: esc + 300 }) }],
+    ['its idle began well after the Esc', { start: esc, after: () => ({ ...bare, stateStartedAt: esc + 3000 }) }],
+  ]
+  for (const [what, world] of never) assert.deepEqual((await answer(world)).outcome, { ok: false, why: 'cg.ask.notIdle', closed: true }, what)
 })
 
 test('a prompt seen after the five seconds gets no message', async () => {
