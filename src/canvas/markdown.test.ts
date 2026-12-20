@@ -94,3 +94,29 @@ test('a table of 40 columns and a word of 500 letters are kept whole', () => {
   const word = 'acme'.repeat(125)
   assert.equal(md(word), `<p>${word}</p>`)
 })
+
+test('an address with a space is no link, and keeps its words; one in brackets or with a title is', () => {
+  assert.equal(md('[note](see the other file) and [x](a b c) end'), '<p>[note](see the other file) and [x](a b c) end</p>')
+  assert.equal(md('[a](<u v>) [b](u "t")'), '<p><span class="mdl">a</span> <span class="mdu">u v</span> <span class="mdl">b</span> <span class="mdu">u</span></p>')
+})
+
+test('a numbered line breaks into a paragraph only at 1', () => {
+  assert.equal(md('In\n2024. was a year'), '<p>In<br>2024. was a year</p>')
+  assert.equal(md('Steps:\n1. one'), '<p>Steps:</p><ol><li>one</li></ol>')
+})
+
+test('a message built to be slow or deep draws in time, keeps its words, and never throws', () => {
+  for (const [name, text] of [['stars', 'a *'.repeat(70_000)], ['brackets', '[a '.repeat(70_000)], ['ticks', '` a '.repeat(50_000)], ['strikes', '~~a '.repeat(50_000)], ['quotes', '> '.repeat(5000) + 'deep'], ['lists', '- '.repeat(5000) + 'deep'], ['marks', '*a '.repeat(3000) + 'b' + '*'.repeat(3000)], ['labels', '['.repeat(3000) + 'deep' + '](u)'.repeat(3000)]]) {
+    const start = performance.now()
+    const got = md(text)
+    assert.ok(performance.now() - start < 2000, `${name}: ${Math.round(performance.now() - start)} ms`)
+    for (const w of new Set(words(text))) assert.ok(got.includes(w), name)
+  }
+})
+
+test('the drawer draws a message of the conversation as Markdown, falls back to its text, and leaves what was sent as typed', () => {
+  const src = readFileSync(join(import.meta.dirname, 'drawer.ts'), 'utf8')
+  assert.match(src, /msgDiv\.className = `msg md \$\{item\.role === 'user' \? 'u' : 'a'\}`\n\s+try \{\n\s+drawMarkdown\(msgDiv, item\.text\)\n\s+\} catch \{[^}]*msgDiv\.textContent = item\.text/)
+  assert.match(src, /sentDiv\.textContent = s\.text/)
+  assert.equal(src.match(/drawMarkdown\(/g)!.length, 1)
+})

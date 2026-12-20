@@ -29,13 +29,22 @@ const ITEM = /^( *)([-*+]|(\d{1,9})[.)])(?:[ \t]+(.*)|$)/
 const DELIM = /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/
 
 const blank = (l: string) => l.trim() === ''
+/** How deep blocks and marks may nest, and how many characters the search for closing marks may read in one message:
+ * past either, the rest is drawn as plain text, so that no message, however built, holds the Canvas up or loses a word. */
+const DEPTH = 24
+const SCAN = 400_000
+let budget = SCAN
+const spend = (n: number) => (budget -= n) > 0
 const indent = (l: string) => l.length - l.trimStart().length
 const isTable = (l: string, next: string | undefined) => l.includes('|') && next !== undefined && DELIM.test(next) && (next.includes('|') || l.trim().includes('|'))
+/** A numbered line breaks into a paragraph only at 1, as on GitHub: "2024. was a year" stays text. */
+const interrupts = (l: string, next: string | undefined) => starts(l, next) && !/^ *(?!1[.)])\d{1,9}[.)]/.test(l)
 const starts = (l: string, next: string | undefined) => FENCE.test(l) || HR.test(l) || HEADING.test(l) || QUOTE.test(l) || ITEM.test(l) || isTable(l, next)
 
 /** The blocks of some lines. */
-function blocks(lines: string[]): Block[] {
+function blocks(lines: string[], depth = 0): Block[] {
   const out: Block[] = []
+  if (depth > DEPTH) return [{ t: 'pre', text: lines.join('\n') }]
   let i = 0
   while (i < lines.length) {
     const l = lines[i]
@@ -59,20 +68,20 @@ function blocks(lines: string[]): Block[] {
         if (!q && starts(lines[i], lines[i + 1])) break
         body.push(q ? q[1] : lines[i])
       }
-      out.push({ t: 'quote', kids: blocks(body) })
+      out.push({ t: 'quote', kids: blocks(body, depth + 1) })
       continue
     }
-    if (ITEM.test(l)) { i = list(lines, i, out); continue }
+    if (ITEM.test(l)) { i = list(lines, i, out, depth); continue }
     if (isTable(l, lines[i + 1])) { i = table(lines, i, out); continue }
     const para: string[] = []
-    for (; i < lines.length && !blank(lines[i]) && (para.length === 0 || !starts(lines[i], lines[i + 1])); i++) para.push(lines[i].trim())
+    for (; i < lines.length && !blank(lines[i]) && (para.length === 0 || !interrupts(lines[i], lines[i + 1])); i++) para.push(lines[i].trim())
     out.push({ t: 'p', kids: inline(para.join('\n')) })
   }
   return out
 }
 
 /** A list from line `i`: an item is its marker's line and what is indented below it, or follows it without a gap. */
-function list(lines: string[], i: number, out: Block[]): number {
+function list(lines: string[], i: number, out: Block[], depth: number): number {
   const first = lines[i].match(ITEM)!
   const base = first[1].length, ordered = first[3] !== undefined
   const items: Block[][] = []
@@ -97,7 +106,7 @@ function list(lines: string[], i: number, out: Block[]): number {
       if (starts(l, lines[i + 1])) break
       body.push(l.trim()) // a line that goes on without its indent
     }
-    items.push(blocks(body))
+    items.push(blocks(body, depth + 1))
     let j = i
     while (j < lines.length && blank(lines[j])) j++
     if (j > i && sibling(lines[j])) i = j
@@ -144,7 +153,7 @@ const word = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}]/u.test(
 function ticksAt(s: string, k: number, n: number): number {
   while (k < s.length) {
     const j = s.indexOf('`', k)
-    if (j < 0) return -1
+    if (j < 0 || !spend(j - k + 1)) return -1
     let m = 1
     while (s[j + m] === '`') m++
     if (m === n) return j
@@ -156,6 +165,7 @@ function ticksAt(s: string, k: number, n: number): number {
 /** Where the mark `run` that closes one opened before `from` stands, or -1: not after a space, and `_` not in a word. */
 function closing(s: string, from: number, ch: string, n: number): number {
   for (let k = from; k < s.length; k++) {
+    if (!spend(1)) return -1
     if (s[k] === '\\') { k++; continue }
     if (s[k] === '`') { let m = 1; while (s[k + m] === '`') m++; const e = ticksAt(s, k + m, m); if (e >= 0) k = e + m - 1; continue }
     if (s[k] !== ch) continue
@@ -171,6 +181,7 @@ function closing(s: string, from: number, ch: string, n: number): number {
 /** The end of a bracket or parenthesis opened at `k`, counting the ones inside. */
 function matching(s: string, k: number, open: string, close: string): number {
   for (let depth = 0; k < s.length; k++) {
+    if (!spend(1)) return -1
     if (s[k] === '\\') { k++; continue }
     if (s[k] === open) depth++
     else if (s[k] === close && --depth === 0) return k
@@ -179,8 +190,9 @@ function matching(s: string, k: number, open: string, close: string): number {
 }
 
 /** The marks inside one block of text. */
-function inline(s: string): Inline[] {
+function inline(s: string, depth = 0): Inline[] {
   const out: Inline[] = []
+  if (depth > DEPTH) return [{ t: 'text', text: s }]
   let buf = ''
   const text = () => { if (buf) out.push({ t: 'text', text: buf }); buf = '' }
   const push = (x: Inline) => { text(); out.push(x) }
@@ -207,10 +219,12 @@ function inline(s: string): Inline[] {
       const at = c === '!' ? i + 1 : i
       const end = matching(s, at, '[', ']')
       const close = end >= 0 && s[end + 1] === '(' ? matching(s, end + 1, '(', ')') : -1
-      if (close >= 0) {
+      // An address is one word, or <one in brackets>, with an optional "title": else it is no link, and stays text.
+      const target = close >= 0 ? s.slice(end + 2, close).trim().match(/^(?:<([^<>\n]*)>|(\S*))(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?$/) : null
+      if (target) {
         const label = s.slice(at + 1, end)
-        const url = s.slice(end + 2, close).trim().split(/\s+/)[0]?.replace(/^<|>$/g, '') ?? ''
-        push(c === '!' ? { t: 'image', alt: label } : { t: 'link', kids: inline(label), url })
+        const url = target[1] ?? target[2]
+        push(c === '!' ? { t: 'image', alt: label } : { t: 'link', kids: inline(label, depth + 1), url })
         i = close + 1
         continue
       }
@@ -224,7 +238,7 @@ function inline(s: string): Inline[] {
       for (const [n, t] of opens ? tries : []) {
         const e = closing(s, i + n, c, n)
         if (e < 0) continue
-        const kids = inline(s.slice(i + n, e))
+        const kids = inline(s.slice(i + n, e), depth + 1)
         push(n === 3 ? { t: 'strong', kids: [{ t: 'em', kids }] } : { t: t as 'strong', kids })
         i = e + n
         done = true
@@ -299,5 +313,6 @@ function drawBlocks(into: HTMLElement, list: Block[], doc: Doc, tight = false): 
 
 /** Draws `text` as Markdown at the end of `into`. */
 export function drawMarkdown(into: HTMLElement, text: string, doc: Doc = document): void {
+  budget = SCAN
   drawBlocks(into, blocks(text.replace(/\r\n?/g, '\n').replace(/^\t+/gm, (t) => '    '.repeat(t.length)).split('\n')), doc)
 }
