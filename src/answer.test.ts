@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MANY, ONE, RULE, screenOf, TYPED } from '../test-support/fixtures/question'
+import { MANY, NAMED_RULE, ONE, RULE, screenOf, TYPED } from '../test-support/fixtures/question'
 import { worktree } from '../test-support/fixtures/acme'
 import { answerQuestion, IDLE_MS, keyOf } from './answer'
 import { readForm } from './question'
@@ -47,6 +47,19 @@ test('an answer is one look, the screen, one Esc, the prompt seen empty, and one
   assert.deepEqual(sent[0], ['terminal', 'send', '--terminal', 'term_a', '--text', ESC])
   assert.equal(sent[1].at(-1), '--enter')
   assert.match(sent[1][5], /Question: Which acme colour should the shop use\?\nMy answer: Green \(Recommended\)\n/)
+})
+
+test('a session with a name: the rule with its name under the form and under the prompt changes nothing', async () => {
+  const { outcome, calls, sent } = await answer({ screen: screenOf([...ONE.rows, NAMED_RULE]), prompt: screenOf(['❯', RULE, NAMED_RULE]) })
+  assert.deepEqual(outcome, { ok: true })
+  assert.deepEqual(calls, ['worktree ps', 'terminal read', 'esc', 'worktree ps', 'terminal read', 'terminal send'])
+  assert.match(sent[1][5], /My answer: Green \(Recommended\)\n/)
+})
+
+test('a session with a name and another line under its rule: no form, so not even the Esc', async () => {
+  const { outcome, calls } = await answer({ screen: screenOf([...ONE.rows, NAMED_RULE, '  acme']) })
+  assert.deepEqual(outcome, { ok: false, why: 'cg.ask.unread' })
+  assert.ok(!calls.includes('esc'))
 })
 
 test('whatever else stands in the terminal gets nothing, not even the Esc', async () => {

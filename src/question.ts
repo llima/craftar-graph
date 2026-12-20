@@ -25,6 +25,9 @@ const ROW = /^ {2}(?:❯| ) (\d+)\. (?:\[([ ✔])\] )?(.*)$/
 const FOOTER = /enter to (?:select|submit)|space to toggle/
 /** A short pane: the line that says how many rows of the form scrolled out of sight. */
 const SCROLLED = /^\s*[↑↓] \d+ more lines?$/
+/** A session with a name (`claude --name`): Claude Code draws it in one more rule below the footer, from the first
+ * column, the name closed by one rule character. */
+const NAMED_RULE = /^─{8,} \S.* ─$/
 
 /** An open question, as worktree ps gives it: its text, or null when none is open. */
 export function askedText(a: RawAgent): string | null {
@@ -47,6 +50,8 @@ export function readForm(screen: unknown, a: RawAgent): Form | null {
   const drawn = all.slice(all.map((l) => RULE.test(l)).lastIndexOf(true) + 1)
   const below = drawn.some((l) => SCROLLED.test(l) && l.trim().startsWith('↓'))
   const lines = drawn.filter((l) => l !== '' && !SCROLLED.test(l))
+  // Only the very last line, and only once: anything else below the footer still gives no form
+  if (NAMED_RULE.test(lines[lines.length - 1] ?? '')) lines.pop()
   const footer = lines.pop() ?? ''
   if (!footer.endsWith('esc to cancel') || !FOOTER.test(footer)) return null
 
