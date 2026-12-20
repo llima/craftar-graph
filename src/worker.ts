@@ -45,6 +45,7 @@ import { recordSamples, forecastView, type SampleStore } from './forecast'
 import { agyDirs, nodeSqliteOpener, readAntigravity, type AgyCache, type OpenAgyDb } from './agy'
 import { detectStuck, noteAction, stuckSettings, STUCK_DEFAULTS, type StuckSettings, type TrailStep } from './stuck'
 import { fileURLToPath } from 'node:url'
+import { readRecord, recordOf, restore, merge, windowStart, TODAY_KEY, type TodayRecord } from './today-store'
 import { newTodayMemory, noteStates, buildDigest, todayEntries, type TodayMemory, type Digest, type TodayEntry } from './today'
 import { t } from './i18n'
 import { readRepoIcons, readBots, readBotAvatar, fetchFavicon, newAvatarCache, newFaviconCache, httpsGet, type RepoRow, type BotRow, type AvatarCache, type FaviconCache, type HttpGet } from './canvas-extras'
@@ -53,6 +54,9 @@ import { readForm } from './question'
 import { canvasFile, localRoot } from './open-canvas'
 import { orcaDataDir, readOrcaStats, type OrcaStats, type StatsCache } from './orca-stats'
 import { isUnknownEngine, type ConversationSource } from './chat'
+import { existsSync, realpathSync } from 'node:fs'
+import { makeGitRunner, type GitRunner } from './git'
+import { readWorktreeView, type WorktreesView } from './worktrees'
 
 /** The Canvas asks every 5 s; it counts as open until 20 s after its last request (a build choice). */
 export const CANVAS_WATCH_MS = 20_000
@@ -98,6 +102,12 @@ let runnerOverride: CliRunner | null = null
 /** For tests: replace the CLI runner. */
 export function setCliRunnerForTests(r: CliRunner | null): void {
   runnerOverride = r
+}
+
+let gitOverride: ((allowed: Set<string>) => GitRunner) | null = null
+/** For tests: replace git, given the set of folders it may run in. */
+export function setGitRunnerForTests(g: ((allowed: Set<string>) => GitRunner) | null): void {
+  gitOverride = g
 }
 
 let currentRefreshForTests = 20
@@ -191,8 +201,35 @@ export default function activate(orca: OrcaWorkerApi): void {
   let agyError: string | null = null
   /** Each agent's recent actions, in memory only, for the going in circles signal. */
   const trails = new Map<string, { steps: TrailStep[]; last: string | null }>()
-  /** Today memory: finished agents, in memory only. */
+  /** Today memory: finished agents. Its entries and its start are also kept on disk, under one key (today-store.ts). */
   let todayMem: TodayMemory | null = null
+  /** What was stored before this start, read once; a damaged record is dropped. */
+  let stored: TodayRecord | null = null
+  const reading = (async () => {
+    try { stored = readRecord(await orca.storage.get(TODAY_KEY), Date.now()) } catch { stored = null }
+  })()
+  /** Writes Today when it changed, not more than once in TODAY_WRITE_MS. */
+  const TODAY_WRITE_MS = 5_000
+  let written = ''
+  let lastWrite = 0
+  let writeTimer: ReturnType<typeof setTimeout> | null = null
+  async function writeToday(): Promise<void> {
+    writeTimer = null
+    const now = Date.now()
+    const today = todayMem && tree ? todayEntriesNow(now) : null
+    if (!todayMem || !today) return
+    const rec = recordOf(todayMem.since, today, now)
+    const json = JSON.stringify(rec)
+    if (json === written) return
+    written = json
+    lastWrite = now
+    try { await orca.storage.set(TODAY_KEY, rec) } catch { written = '' }
+  }
+  function scheduleToday(): void {
+    if (writeTimer) return
+    writeTimer = setTimeout(() => void writeToday(), Math.max(0, lastWrite + TODAY_WRITE_MS - Date.now()))
+    ;(writeTimer as { unref?: () => void }).unref?.()
+  }
 
   // Canvas extras state: repo icons, bots, favicons, avatars
   const faviconCache: FaviconCache = newFaviconCache()
@@ -292,8 +329,13 @@ export default function activate(orca: OrcaWorkerApi): void {
       for (const a of Object.values(tree.agents)) a.stuck = detectStuck(a, now, stuck, noteAction(trails, a, now))
       for (const id of [...trails.keys()]) if (!tree.agents[id]) trails.delete(id)
       // Update Today memory: note state changes (working/waiting to done is a finish)
-      if (!todayMem) todayMem = newTodayMemory(now)
+      if (!todayMem) {
+        await reading
+        todayMem = newTodayMemory(now)
+        if (stored) restore(todayMem, stored)
+      }
       noteStates(todayMem, tree, now)
+      scheduleToday()
       consoles.observe(tree, now)
       worktreesCache = worktrees as RawWorktreeWithPR[]
       treeAt = now
@@ -392,9 +434,15 @@ export default function activate(orca: OrcaWorkerApi): void {
     if (!todayMem || !tree) return undefined
     const now = Date.now()
     return {
-      digest: buildDigest({ tree, tokensToday, accounts: accountList, since: todayMem.since }),
-      entries: todayEntries({ tree, mem: todayMem, accounts: accountList, now }),
+      digest: buildDigest({ tree, tokensToday, accounts: accountList, since: windowStart(todayMem.since, now) }),
+      entries: todayEntriesNow(now),
     }
+  }
+
+  /** Today's entries: what the worker sees, with what was stored before it started, each once. */
+  function todayEntriesNow(now: number): TodayEntry[] {
+    const own = todayEntries({ tree: tree!, mem: todayMem!, accounts: accountList, now })
+    return stored ? merge(own, stored.entries, now, new Set(Object.keys(tree!.agents))) : own
   }
 
   // Panel handlers
@@ -776,6 +824,24 @@ export default function activate(orca: OrcaWorkerApi): void {
     handleJson('graph.canvas.open', () => (openingCanvas ??= openCanvas().finally(() => { openingCanvas = null })))
   )
 
+  // The Worktrees tab: read when the person opens it or presses Read again there, never on a timer; one read at a time,
+  // and its answer kept nowhere but in the panel's page. Git runs only in folders Orca gave or git listed for them.
+  let readingWorktrees: Promise<WorktreesView | { error: string }> | null = null
+  async function worktreesNow(): Promise<WorktreesView | { error: string }> {
+    try {
+      const allowed = new Set<string>()
+      const git = gitOverride ? gitOverride(allowed) : makeGitRunner({ allowed: (p) => allowed.has(p) })
+      const orcaRows = await readWorktrees(run)
+      const real = (p: string) => { try { return realpathSync(p) } catch { return p } }
+      return await readWorktreeView({ git, allowed, orca: orcaRows, now: Date.now(), exists: existsSync, platform: process.platform, real })
+    } catch {
+      return { error: t('cg.wt.failed') }
+    }
+  }
+  disposables.push(
+    handleJson('graph.worktrees', () => (readingWorktrees ??= worktreesNow().finally(() => { readingWorktrees = null })))
+  )
+
   // Event handlers
   /** Arms the one read that events wait for, at the pace of now: later events never push it back. */
   function armEventRead(): void {
@@ -835,6 +901,8 @@ export default function activate(orca: OrcaWorkerApi): void {
   // Dispose handler
   disposeHandlers.push(() => {
     disposed = true
+    // A change not yet written is written now, so that an update or a restart loses none of Today
+    if (writeTimer) { clearTimeout(writeTimer); void writeToday() }
     if (eventTimer) clearTimeout(eventTimer)
     if (pollTimer) clearTimeout(pollTimer)
     consoles.dispose()

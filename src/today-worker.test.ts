@@ -13,7 +13,7 @@ main.setCliRunnerForTests(async (args) => {
   return {}
 })
 
-test('Today lives in worker memory: a finish seen between refreshes is listed, masked, and nothing is stored', async () => {
+test('Today lives in worker memory: a finish seen between refreshes is listed, masked, and only the Today record is stored', async () => {
   const w = await mountWorker(main, { host: mockHost({ settings: { craftarRuns: false, refreshSeconds: 20 } }) })
   await w.request('graph.snapshot', { fresh: true })
   state = 'done'
@@ -23,7 +23,7 @@ test('Today lives in worker memory: a finish seen between refreshes is listed, m
   assert.equal(s.today.digest.workers.done, 1)
   const text = JSON.stringify([s.today, w.logs, w.posts, w.host.data().storage])
   assert.ok(!text.includes('ops@acme.example'))
-  assert.deepEqual(Object.keys(w.host.data().storage), [])
+  assert.ok(Object.keys(w.host.data().storage).every((k) => k === 'today'))
   stateStartedAt = null
   await w.deactivate()
 })

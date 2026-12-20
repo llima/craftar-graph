@@ -42,7 +42,7 @@ test('criterion 24: the panel alone never starts an agent read', async () => {
 test('G12: graph.canvas returns the tree, the header sources and masked console lines, and stores nothing', async () => {
   main.setHomeForTests(tempDir())
   const w = await mountWorker(main, { host: host() })
-  const before = JSON.stringify(w.host.data().storage)
+  const before = JSON.stringify({ ...w.host.data().storage, today: undefined })
   const first = (await w.request('graph.canvas', { fresh: true })) as main.CanvasSnapshot
   assert.ok(first.tree.agents['tA:l'])
   assert.ok('tokensToday' in first && 'accounts' in first)
@@ -54,7 +54,7 @@ test('G12: graph.canvas returns the tree, the header sources and masked console 
   const log = s.logs['tA:l']
   assert.ok(log.length > 0)
   assert.ok(!/acmeHunter2pass/.test(JSON.stringify(s)))
-  assert.equal(JSON.stringify(w.host.data().storage), before)
+  assert.equal(JSON.stringify({ ...w.host.data().storage, today: undefined }), before)
   assert.deepEqual(w.refusals, [])
   await w.deactivate()
 })

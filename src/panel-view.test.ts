@@ -30,7 +30,7 @@ test('the header has the name and two named buttons, Open Canvas with the icon o
   assert.match(header, /<svg class="logo".*<h1 title="Craftar Graph">Craftar Graph<\/h1>/s)
   for (const name of ['Open Canvas', 'Read again']) assert.ok(header.includes(`title="${name}" aria-label="${name}"`), name)
   assert.ok(header.slice(header.indexOf('id="openCanvas"')).includes(GRAPH_PATH))
-  assert.deepEqual([...html.matchAll(/data-tab="(\w+)"/g)].map((m) => m[1]), ['feed', 'tasks'])
+  assert.deepEqual([...html.matchAll(/data-tab="(\w+)"/g)].map((m) => m[1]), ['feed', 'tasks', 'worktrees'])
 })
 
 test('Feed is the Canvas\'s own markup, and both sheets hold the same styles for it', () => {

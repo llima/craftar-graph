@@ -28,7 +28,7 @@ function host() {
 test('the last message is masked on its first line, capped, and never stored, in the Canvas and the panel', async () => {
   main.setHomeForTests(tempDir())
   const w = await mountWorker(main, { host: host() })
-  const before = JSON.stringify(w.host.data().storage)
+  const before = JSON.stringify({ ...w.host.data().storage, today: undefined })
   const c = JSON.stringify(await w.request('graph.canvas', { fresh: true }))
   const p = JSON.stringify(await w.request('graph.snapshot', { fresh: true }))
   for (const s of [c, p]) {
@@ -38,6 +38,6 @@ test('the last message is masked on its first line, capped, and never stored, in
   const snap = (await w.request('graph.canvas', {})) as main.CanvasSnapshot
   const a = Object.values(snap.tree.agents)[0]
   assert.ok(a.lastMessage != null && a.lastMessage.length <= 2000, 'capped at 2000 characters')
-  assert.equal(JSON.stringify(w.host.data().storage), before)
+  assert.equal(JSON.stringify({ ...w.host.data().storage, today: undefined }), before)
   await w.deactivate()
 })

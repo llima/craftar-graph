@@ -5,9 +5,9 @@ import { join } from 'node:path'
 
 const m = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'orca-plugin.json'), 'utf8'))
 
-test('the manifest asks for exactly five capabilities, and none to store (terminal:send for spec 64 G14)', () => {
+test('the manifest asks for exactly six capabilities: storage:own for Today only, since 0.9.4 (terminal:send for spec 64 G14)', () => {
   assert.deepEqual(m.capabilities.map((c: { kind: string }) => c.kind).sort(),
-    ['agent:read', 'history:read', 'settings:own', 'terminal:send', 'workspace:read'])
+    ['agent:read', 'history:read', 'settings:own', 'storage:own', 'terminal:send', 'workspace:read'])
 })
 
 test('id, profile, floor, one editor, no hook, and not Swarm Graph\'s key', () => {
