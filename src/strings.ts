@@ -39,6 +39,7 @@ export const STRINGS: Record<string, string> = {
   'cg.feed.openTerminal': 'Open terminal ›',
   'cg.feed.chatOnly': 'A chat with no terminal: open it from Orca.',
   'cg.feed.gone': 'That agent is no longer listed.',
+  'cg.feed.notOpened': 'Not confirmed that the terminal opened. Open it from Tasks, or in Orca.',
   'cg.tabs.label': 'Views',
   'cg.tabs.feed': 'Feed',
   'cg.tabs.tasks': 'Tasks',

@@ -61,7 +61,8 @@ function draw(): void {
   list.scrollTop = top
   if (focused) {
     const moved = snapshot?.tree.agents[focused.agent ?? focused.open ?? '']
-    const to = find(focused) ?? (moved ? find({ group: lookOf(moved) }) : null) // a row in a group that is closed
+    // A row in a group that is closed; a Feed card that went has no place left, and the focus stays where the page leaves it
+    const to = find(focused) ?? (moved ? find({ group: lookOf(moved) }) : null)
     to?.focus({ preventScroll: true })
   }
   keepPhase()
@@ -162,13 +163,20 @@ for (const b of tabs) b.onclick = () => {
   if (choice.tab === 'worktrees') void readWorktrees()
 }
 
+/** The agents whose terminal switch is on its way: a second press waits for the first one's answer. */
+const opening = new Set<string>()
 /** Open session and a Feed card: the worker's terminal switch. A refusal is said under the header, and the list read again. */
 async function openSession(id: string): Promise<void> {
+  if (opening.has(id)) return
+  opening.add(id)
   let r: { ok?: boolean; message?: string } | null
   try {
     r = (await orca.plugin.request('graph.open', { id })) as { ok?: boolean; message?: string } | null
-  } catch (e) {
-    r = { ok: false, message: canvasErrorText(e) ?? t('cg.canvasOpen.notShown') }
+  } catch {
+    // The request itself failed: the switch may or may not have run
+    r = { ok: false, message: t('cg.feed.notOpened') }
+  } finally {
+    opening.delete(id)
   }
   if (r?.ok) {
     if (canvasNote !== null) {
@@ -177,7 +185,7 @@ async function openSession(id: string): Promise<void> {
     }
     return
   }
-  canvasNote = r?.message === t('cg.worker.agentNotFound') ? t('cg.feed.gone') : r?.message || t('cg.feed.gone')
+  canvasNote = r?.message === t('cg.worker.agentNotFound') ? t('cg.feed.gone') : r?.message || t('cg.feed.notOpened')
   draw()
   void load({ fresh: true })
 }
@@ -189,6 +197,8 @@ list.addEventListener('keydown', (e) => {
   const at = (k.target as HTMLElement).closest<HTMLElement>('article[data-open]')
   if (!at?.dataset.open) return
   k.preventDefault()
+  // A held key repeats: only its first press opens
+  if (k.repeat) return
   void openSession(at.dataset.open)
 })
 
@@ -198,7 +208,12 @@ list.addEventListener('click', (e) => {
   const { agent, group, open, wt: row, wgroup } = at.dataset
   if (row !== undefined) choice.worktree = choice.worktree === row ? null : row
   if (wgroup) choice.wtOpen = { ...choice.wtOpen, [wgroup]: !(choice.wtOpen?.[wgroup as WtGroup] ?? true) }
-  if (open) return void openSession(open)
+  if (open) {
+    // The click that ends a text selection in a card is not a press on it (Open session is a button, never selected)
+    const card = (e.target as HTMLElement).closest<HTMLElement>('article[data-open]')
+    if (card && document.getSelection?.()?.isCollapsed === false) return
+    return void openSession(open)
+  }
   if (agent) choice.selected = agent
   if (group) choice.open[group as Look] = !isOpen(group as Look, choice.open)
   draw()

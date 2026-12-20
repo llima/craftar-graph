@@ -47,7 +47,9 @@ export function feedHtml(cards: FeedCard[], digest: Digest | null, entries: Toda
     const whyHtml = card.why ? `<p class="c-note">${esc(card.why)}</p>` : ''
     const go = opens?.(card.id)
     const open = go ? ` go" data-open="${esc(card.id)}" role="button" tabindex="0" title="${esc(t('cg.feed.openTitle'))}` : ''
-    const foot = go === undefined ? '' : go ? `<p class="c-go">${esc(t('cg.feed.openTerminal'))}</p>` : `<p class="c-go off">${esc(t('cg.feed.chatOnly'))}</p>`
+    // A chat's handle is its session's; a terminal agent with no handle yet gets no line at all
+    const chat = tree?.agents[card.id]?.handle?.startsWith('orca_session_id:') === true
+    const foot = go === undefined ? '' : go ? `<p class="c-go">${esc(t('cg.feed.openTerminal'))}</p>` : chat ? `<p class="c-go off">${esc(t('cg.feed.chatOnly'))}</p>` : ''
     parts.push(`<article class="card needs${open}">
 <header class="c-top"><span class="c-type ${typeClass}">${mark(card.look)}${esc(card.type)}</span><span class="c-where" title="${esc(card.project)} \u00b7 ${esc(card.branch)}">${esc(card.project)} \u00b7 ${esc(card.branch)}</span>${fromChip}${card.at === null ? '' : `<time class="c-at">${formatTime(card.at)}</time>`}</header>
 <h3 class="c-title">${esc(card.title)}</h3>${whyHtml}${foot}</article>`)
