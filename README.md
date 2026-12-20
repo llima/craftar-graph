@@ -2,7 +2,7 @@
 
 Craftar Graph is based on [Swarm Graph](https://github.com/purp1le/orca-swarm-graph) by purp1le (MIT).
 
-What is ported: the Orca CLI runner and its allow list, the tree model, the masking of secrets and addresses, the token counts and cost, the price formatter, the account and limit reading, the Antigravity token counts, the stuck mark (no activity, permission waiting, going in circles), the Today section and its digest (in memory only), the dictionary (i18n.ts, strings.ts), the Canvas, its left dock and its console lines, English only.
+What is ported: the Orca CLI runner and its allow list, the tree model, the masking of secrets and addresses, the token counts and cost, the price formatter, the account and limit reading, the Antigravity token counts, the stuck mark (no activity, permission waiting, going in circles), the Today section and its digest (kept on disk since 0.9.4, see Capabilities), the dictionary (i18n.ts, strings.ts), the Canvas, its left dock and its console lines, English only.
 
 What is left out: Swarm Graph's group editor, cards inbox, bot asks, option buttons, pins, renaming, the model summary, other machines, and every write but three: what the drawer sends on your click, the one empty Canvas file that Open Canvas may create on yours, and Today, kept in the plugin's own storage.
 

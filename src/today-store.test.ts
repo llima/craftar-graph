@@ -2,7 +2,7 @@ import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as main from './worker'
-import { readRecord, TODAY_KEY } from './today-store'
+import { merge, readRecord, windowStart, TODAY_KEY } from './today-store'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 
 main.setAntigravityForTests({ open: null })
@@ -63,7 +63,8 @@ test('a stored record keeps the last 24 hours, at most 20 entries, newest first'
   assert.equal(rec.entries.length, 20)
   assert.ok(!rec.entries.some((e) => e.id === 'old'))
   assert.deepEqual(rec.entries.map((e) => e.at), [...rec.entries.map((e) => e.at)].sort((a, b) => b - a))
-  assert.equal(rec.since, NOW - 24 * H, 'the window is at most a day')
+  assert.equal(rec.since, NOW - 40 * H, 'the start is kept as it is, so the record changes only when Today does')
+  assert.equal(windowStart(rec.since, NOW), NOW - 24 * H, 'the digest counts at most a day back')
 })
 
 test('a damaged or old shaped record is dropped, and a bad entry in a good one too, never a crash', () => {
@@ -81,9 +82,32 @@ test('a damaged record on disk leaves the worker running, with a Today of its ow
   await w.deactivate()
 })
 
-test('it writes on a change, not more than once in five seconds', () => {
+test('a stored waiting entry gives way to what its agent does now, and one of an agent no longer listed stays', () => {
+  const stored = [entry({ kind: 'waiting', id: 'tA:l', agentId: 'tA:l', line: 'waiting for you' }), entry({ kind: 'waiting', id: 'tB:l', agentId: 'tB:l', line: 'waiting for you' })]
+  const got = merge([], stored as never, NOW, new Set(['tA:l']))
+  assert.deepEqual(got.map((e) => e.id), ['tB:l'])
+})
+
+test('it writes on a change, not more than once in five seconds, and a change not yet written at the end', async () => {
   const src = readFileSync(join(import.meta.dirname, 'worker.ts'), 'utf8')
-  assert.match(src, /TODAY_WRITE_MS = 5_000/)
   assert.equal((src.match(/orca\.storage\.set\(/g) ?? []).length, 1, 'one place writes')
   assert.ok(!/orca\.storage\.(delete|keys)\(/.test(src))
+  state = 'working'
+  const host = mockHost({ settings })
+  const w = await mountWorker(main, { host })
+  const sets = () => w.host.calls.filter((c) => c.method === 'storage.set').length
+  await w.request('graph.snapshot', { fresh: true })
+  await new Promise((r) => setTimeout(r, 50))
+  assert.equal(sets(), 1, 'the first change is written at once')
+  await w.request('graph.snapshot', { fresh: true })
+  await new Promise((r) => setTimeout(r, 50))
+  assert.equal(sets(), 1, 'no change, no write')
+  state = 'done'
+  await w.request('graph.snapshot', { fresh: true })
+  await new Promise((r) => setTimeout(r, 50))
+  assert.equal(sets(), 1, 'a change within five seconds waits')
+  await w.deactivate()
+  await new Promise((r) => setTimeout(r, 50))
+  assert.equal(sets(), 2, 'and is written at the end')
+  assert.ok(JSON.stringify(host.data().storage).includes('"done"'))
 })

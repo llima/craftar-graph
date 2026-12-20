@@ -45,7 +45,7 @@ import { recordSamples, forecastView, type SampleStore } from './forecast'
 import { agyDirs, nodeSqliteOpener, readAntigravity, type AgyCache, type OpenAgyDb } from './agy'
 import { detectStuck, noteAction, stuckSettings, STUCK_DEFAULTS, type StuckSettings, type TrailStep } from './stuck'
 import { fileURLToPath } from 'node:url'
-import { readRecord, recordOf, restore, merge, TODAY_KEY, type TodayRecord } from './today-store'
+import { readRecord, recordOf, restore, merge, windowStart, TODAY_KEY, type TodayRecord } from './today-store'
 import { newTodayMemory, noteStates, buildDigest, todayEntries, type TodayMemory, type Digest, type TodayEntry } from './today'
 import { t } from './i18n'
 import { readRepoIcons, readBots, readBotAvatar, fetchFavicon, newAvatarCache, newFaviconCache, httpsGet, type RepoRow, type BotRow, type AvatarCache, type FaviconCache, type HttpGet } from './canvas-extras'
@@ -434,7 +434,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     if (!todayMem || !tree) return undefined
     const now = Date.now()
     return {
-      digest: buildDigest({ tree, tokensToday, accounts: accountList, since: todayMem.since }),
+      digest: buildDigest({ tree, tokensToday, accounts: accountList, since: windowStart(todayMem.since, now) }),
       entries: todayEntriesNow(now),
     }
   }
@@ -442,7 +442,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   /** Today's entries: what the worker sees, with what was stored before it started, each once. */
   function todayEntriesNow(now: number): TodayEntry[] {
     const own = todayEntries({ tree: tree!, mem: todayMem!, accounts: accountList, now })
-    return stored ? merge(own, stored.entries, now) : own
+    return stored ? merge(own, stored.entries, now, new Set(Object.keys(tree!.agents))) : own
   }
 
   // Panel handlers

@@ -34,7 +34,13 @@ function clean(since: number, entries: (TodayEntry | null)[], now: number): Toda
     .sort((a, b) => b.at - a.at || a.id.localeCompare(b.id))
     .filter((e) => { const k = `${e.kind}:${e.id}`; if (seen.has(k)) return false; seen.add(k); return true })
     .slice(0, MAX)
-  return { v: 1, since: Math.min(now, Math.max(since, now - DAY)), entries: kept }
+  return { v: 1, since: Math.min(now, since), entries: kept }
+}
+
+/** Where the day's digest counts from: the window's start, at most a day back. Kept apart from the record, so the
+ * record changes only when Today does. */
+export function windowStart(since: number, now: number): number {
+  return Math.max(since, now - DAY)
 }
 
 /** A stored record, checked: a damaged or old shaped one is null, a bad entry in a good one is left out. */
@@ -61,8 +67,10 @@ export function restore(mem: TodayMemory, rec: TodayRecord): void {
 }
 
 /** The stored entries that the worker does not see itself, for the time before it started: a waiting or stuck entry
- * of an agent that no longer is. Merged with Today's own by kind and id. */
-export function merge(own: TodayEntry[], stored: TodayEntry[], now: number): TodayEntry[] {
-  const events = clean(0, [...own.filter((e) => e.kind !== 'limit'), ...stored.filter((e) => e.kind !== 'done')], now).entries
+ * of an agent no longer listed. One whose agent the worker sees now is its own to say, so a stored one never
+ * outlives what the agent does now. Merged with Today's own by kind and id. */
+export function merge(own: TodayEntry[], stored: TodayEntry[], now: number, present: ReadonlySet<string>): TodayEntry[] {
+  const gone = stored.filter((e) => e.kind !== 'done' && !present.has(e.agentId ?? e.id))
+  const events = clean(0, [...own.filter((e) => e.kind !== 'limit'), ...gone], now).entries
   return [...events, ...own.filter((e) => e.kind === 'limit')].sort((a, b) => b.at - a.at || a.id.localeCompare(b.id)).slice(0, MAX)
 }
