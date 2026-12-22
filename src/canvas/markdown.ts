@@ -21,12 +21,21 @@ type Block =
   | { t: 'table'; align: Align[]; head: Inline[][]; rows: Inline[][][] }
   | { t: 'hr' }
 
-const FENCE = /^( {0,3})(`{3,}|~{3,})[^`]*$/
+const FENCE = /^( {0,3})(`{3,}|~{3,}(?!~))[^`]*$/
 const HR = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/
-const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/
+const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(?![ \t])(.*))?$/
 const QUOTE = /^ {0,3}> ?(.*)$/
 const ITEM = /^( *)([-*+]|(\d{1,9})[.)])(?:[ \t]+(.*)|$)/
-const DELIM = /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/
+// Written so that a run of spaces can be read in one way only: with two, a long one takes the square of its length.
+const DELIM = /^[ \t]*(?:\|[ \t]*)?:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*(?:\|[ \t]*)?$/
+
+/** A heading's text without the marks that may close it. By hand: a pattern for it is slow on a long run of spaces. */
+function headingText(s: string): string {
+  const back = (from: number, ch: string) => { while (from > 0 && ch.includes(s[from - 1])) from--; return from }
+  const end = back(s.length, ' \t')
+  const marks = back(end, '#')
+  return marks > 0 && marks < end && ' \t'.includes(s[marks - 1]) ? s.slice(0, back(marks, ' \t')) : s.slice(0, end)
+}
 
 const blank = (l: string) => l.trim() === ''
 /** How deep blocks and marks may nest, and how many characters the search for closing marks may read in one message:
@@ -35,6 +44,9 @@ const DEPTH = 24
 const SCAN = 400_000
 let budget = SCAN
 const spend = (n: number) => (budget -= n) > 0
+/** How many table cells one message may have: one wide row widens every other, and past this a table is drawn as typed. */
+const CELLS = 10_000
+let cellsLeft = CELLS
 const indent = (l: string) => l.length - l.trimStart().length
 const isTable = (l: string, next: string | undefined) => l.includes('|') && next !== undefined && DELIM.test(next) && (next.includes('|') || l.trim().includes('|'))
 /** A numbered line breaks into a paragraph only at 1, as on GitHub: "2024. was a year" stays text. */
@@ -60,7 +72,7 @@ function blocks(lines: string[], depth = 0): Block[] {
     }
     if (HR.test(l)) { out.push({ t: 'hr' }); i++; continue }
     const h = l.match(HEADING)
-    if (h) { out.push({ t: 'h', level: h[1].length, kids: inline(h[2] ?? '') }); i++; continue }
+    if (h) { out.push({ t: 'h', level: h[1].length, kids: inline(headingText(h[2] ?? '')) }); i++; continue }
     if (QUOTE.test(l)) {
       const body: string[] = []
       for (; i < lines.length && !blank(lines[i]); i++) {
@@ -133,13 +145,20 @@ function cells(row: string): string[] {
   return out
 }
 
-/** A table from line `i`. A row with fewer cells is filled with empty ones, and one with more widens the table. */
+/** A table from line `i`. A row with fewer cells is filled with empty ones, and one with more widens the table. Past the
+ * message's `CELLS` it is its text. */
 function table(lines: string[], i: number, out: Block[]): number {
+  const from = i
   const head = cells(lines[i])
   const align: Align[] = cells(lines[i + 1]).map((d) => (d.startsWith(':') && d.endsWith(':') ? 'center' : d.endsWith(':') ? 'right' : d.startsWith(':') ? 'left' : null))
   const rows: string[][] = []
   for (i += 2; i < lines.length && !blank(lines[i]) && lines[i].includes('|'); i++) rows.push(cells(lines[i]))
-  const width = Math.max(head.length, ...rows.map((r) => r.length))
+  const width = rows.reduce((w, r) => Math.max(w, r.length), head.length)
+  cellsLeft -= width * (rows.length + 1)
+  if (cellsLeft < 0) {
+    out.push({ t: 'pre', text: lines.slice(from, i).join('\n') })
+    return i
+  }
   const fill = (r: string[]) => [...r, ...Array<string>(width - r.length).fill('')].map(inline)
   out.push({ t: 'table', align: Array.from({ length: width }, (_, k) => align[k] ?? null), head: fill(head), rows: rows.map(fill) })
   return i
@@ -162,12 +181,38 @@ function ticksAt(s: string, k: number, n: number): number {
   return -1
 }
 
+/** Where the run of backticks that closes one of `n` starts, from `k`, and its length: the first of `n`, else the first
+ * of the longest shorter length. One pass finds it, but the budget pays one pass for each length tried, `n` and down, as
+ * if each were read: what a long message draws as marks hangs on what is left of it. */
+function ticksUpTo(s: string, k: number, n: number): [number, number] | null {
+  let best: [number, number] | null = null
+  let read = 0, toBest = 0
+  while (k < s.length) {
+    const j = s.indexOf('`', k)
+    if (j < 0) break
+    read += j - k + 1
+    if (!spend(j - k + 1)) return null
+    let m = 1
+    while (s[j + m] === '`') m++
+    if (m === n) return [j, m]
+    if (m < n && m > (best?.[1] ?? 0)) { best = [j, m]; toBest = read }
+    k = j + m
+  }
+  return spend(best ? (n - best[1] - 1) * (read + 1) + 1 + toBest : (n - 1) * (read + 1)) ? best : null
+}
+
 /** Where the mark `run` that closes one opened before `from` stands, or -1: not after a space, and `_` not in a word. */
 function closing(s: string, from: number, ch: string, n: number): number {
   for (let k = from; k < s.length; k++) {
     if (!spend(1)) return -1
     if (s[k] === '\\') { k++; continue }
-    if (s[k] === '`') { let m = 1; while (s[k + m] === '`') m++; const e = ticksAt(s, k + m, m); if (e >= 0) k = e + m - 1; continue }
+    if (s[k] === '`') {
+      let m = 1
+      while (s[k + m] === '`') m++
+      const e = ticksUpTo(s, k + m, m)
+      k = (e ? e[0] + e[1] : k + m) - 1
+      continue
+    }
     if (s[k] !== ch) continue
     let r = 1
     while (s[k + r] === ch) r++
@@ -314,5 +359,6 @@ function drawBlocks(into: HTMLElement, list: Block[], doc: Doc, tight = false): 
 /** Draws `text` as Markdown at the end of `into`. */
 export function drawMarkdown(into: HTMLElement, text: string, doc: Doc = document): void {
   budget = SCAN
+  cellsLeft = CELLS
   drawBlocks(into, blocks(text.replace(/\r\n?/g, '\n').replace(/^\t+/gm, (t) => '    '.repeat(t.length)).split('\n')), doc)
 }
