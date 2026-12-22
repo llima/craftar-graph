@@ -168,6 +168,8 @@ The worker's log (`orca plugin logs`) says when history could not be read, when 
 
 ## Status
 
+1.1.2 fixes messages that could hold the Canvas up when a drawer drew them as Markdown: very long runs of spaces, tildes or backticks, and tables one very wide row made huge. Past 10,000 table cells in one message, a table is now shown as it was typed; every other message is drawn as before. Not yet run in Orca.
+
 1.1.1 reads a long question whose rows hold a dash, an arrow, a bullet or a check mark: when `worktree ps` cut it at 400 characters, the drawer showed only the question's text before. A soft hyphen in such a question now gives no form, since a terminal draws it in no cell. Not yet run in Orca.
 
 1.1.0 makes each Waiting for you card of the side panel's Feed open that agent's terminal in Orca, on a click, Enter or Space, as Open session does in Tasks. A chat's card says to open it from Orca. If the agent or its terminal is gone, the panel says so and reads the list again, and Open session in Tasks now says a refusal too, which it dropped before. Not yet run in Orca.
