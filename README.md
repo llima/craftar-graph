@@ -50,7 +50,7 @@ Tasks shows each agent's progress when it has a `progress N%` mark in its last m
 
 Clicking an agent's card opens its drawer: the header, the conversation the console already read (masked, kept in memory only, tool runs folded, with the time of that read), and, for a terminal agent, a box to reply. Send (or Enter) sends the typed text once to that agent's terminal; nothing is sent on open, close or refresh. A chat's drawer, a bot's chat card included, is read only for now and says so.
 
-The drawer draws each message of the conversation as Markdown: paragraphs, **bold**, *italic*, `code`, fenced code blocks, lists, tables, headings, quotes and rules. A wide table or code block scrolls sideways inside itself. Past 10,000 table cells in one message, a table is shown as it was typed. Markup in a message is never read as markup: `<b>` stays the text `<b>`. A link shows its text with its address beside it and cannot be clicked; an image shows its alt text only. What you sent from the drawer stays as you typed it.
+The drawer draws each message of the conversation as Markdown: paragraphs, **bold**, *italic*, `code`, fenced code blocks, lists, tables, headings, quotes and rules. A wide table or code block scrolls sideways inside itself. Past 10,000 table cells in one message, that table and any after it are shown as they were typed. Markup in a message is never read as markup: `<b>` stays the text `<b>`. A link shows its text with its address beside it and cannot be clicked; an image shows its alt text only. What you sent from the drawer stays as you typed it.
 
 When a Claude Code agent in a terminal asks a question with options, its drawer shows it as a form in place of the reply box: one choice, several, or your own words. Choosing sends nothing; Send answer does, as Orca CLI commands describes below. The terminal shows the options of one question at a time, so when an agent asks several at once the form has the options of the first and a box for your own words for each of the others. When the screen is not understood whole, and for every other engine and for chats, the drawer shows the question's text only, to answer in Orca.
 
@@ -168,7 +168,7 @@ The worker's log (`orca plugin logs`) says when history could not be read, when 
 
 ## Status
 
-1.1.2 fixes messages that could hold the Canvas up when a drawer drew them as Markdown: very long runs of spaces, tildes or backticks, and tables one very wide row made huge. Past 10,000 table cells in one message, a table is now shown as it was typed; every other message is drawn as before. Not yet run in Orca.
+1.1.2 fixes messages that could hold the Canvas up when a drawer drew them as Markdown: very long runs of spaces, tildes or backticks, and tables one very wide row made huge. Past 10,000 table cells in one message, that table and any after it are now shown as they were typed; a message within that limit is drawn as before. Not yet run in Orca.
 
 1.1.1 reads a long question whose rows hold a dash, an arrow, a bullet or a check mark: when `worktree ps` cut it at 400 characters, the drawer showed only the question's text before. A soft hyphen in such a question now gives no form, since a terminal draws it in no cell. Not yet run in Orca.
 

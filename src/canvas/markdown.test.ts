@@ -124,6 +124,14 @@ test('a run of backticks no other run closes is tried shorter, and a line of til
   assert.equal(md('~~~~ `x`\n\n~~~~ x\n~~~\n~~~~'), '<p>~~~~ <code>x</code></p><pre><code>~~~</code></pre>')
 })
 
+test('a long message spends its search for closing marks as before, so the same marks are drawn', () => {
+  const tags = (text: string, tag: string) => md(text).split(`<${tag}>`).length - 1
+  const spans = '*a `x` '.repeat(315) + '**done**'
+  assert.deepEqual([tags(spans, 'code'), tags(spans, 'strong')], [315, 1])
+  assert.equal(tags('*a '.repeat(293) + '``` ' + 'b ` c '.repeat(51) + '**done**', 'strong'), 0)
+  assert.equal(tags('```y``` ~~c ``` '.repeat(350) + '`````z````` '.repeat(150), 'code'), 675)
+})
+
 test('past 10,000 cells in one message a table is drawn as it was typed', () => {
   const rows = (n: number) => `|${'c|'.repeat(10)}\n|${'-|'.repeat(10)}\n` + `|${'x|'.repeat(10)}\n`.repeat(n - 1)
   assert.equal(md(rows(1000)).match(/<t[hd]>/g)!.length, 10_000)
@@ -131,6 +139,8 @@ test('past 10,000 cells in one message a table is drawn as it was typed', () => 
   // One wide row widens every other: few characters, many cells.
   const wide = `|a|\n|-|\n|${'x|'.repeat(300)}\n${'|y|\n'.repeat(300)}`
   assert.equal(md(`${wide}\nafter`), `<pre><code>${wide.trimEnd()}</code></pre><p>after</p>`)
+  const long = `|a|\n|-|\n${'|\n'.repeat(130_000)}`
+  assert.equal(md(long), `<pre><code>${long.trimEnd()}</code></pre>`)
   // The limit is the message's, not each table's, and the next message starts over.
   const two = md(`${rows(600)}\n${rows(600)}`)
   assert.equal(two.match(/<table>/g)!.length, 1)

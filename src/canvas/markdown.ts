@@ -153,7 +153,7 @@ function table(lines: string[], i: number, out: Block[]): number {
   const align: Align[] = cells(lines[i + 1]).map((d) => (d.startsWith(':') && d.endsWith(':') ? 'center' : d.endsWith(':') ? 'right' : d.startsWith(':') ? 'left' : null))
   const rows: string[][] = []
   for (i += 2; i < lines.length && !blank(lines[i]) && lines[i].includes('|'); i++) rows.push(cells(lines[i]))
-  const width = Math.max(head.length, ...rows.map((r) => r.length))
+  const width = rows.reduce((w, r) => Math.max(w, r.length), head.length)
   cellsLeft -= width * (rows.length + 1)
   if (cellsLeft < 0) {
     out.push({ t: 'pre', text: lines.slice(from, i).join('\n') })
@@ -182,19 +182,23 @@ function ticksAt(s: string, k: number, n: number): number {
 }
 
 /** Where the run of backticks that closes one of `n` starts, from `k`, and its length: the first of `n`, else the first
- * of the longest shorter length. One pass for every length: a long run tried length by length holds the page up. */
+ * of the longest shorter length. One pass finds it, but the budget pays one pass for each length tried, `n` and down, as
+ * if each were read: what a long message draws as marks hangs on what is left of it. */
 function ticksUpTo(s: string, k: number, n: number): [number, number] | null {
   let best: [number, number] | null = null
+  let read = 0, toBest = 0
   while (k < s.length) {
     const j = s.indexOf('`', k)
-    if (j < 0 || !spend(j - k + 1)) break
+    if (j < 0) break
+    read += j - k + 1
+    if (!spend(j - k + 1)) return null
     let m = 1
     while (s[j + m] === '`') m++
     if (m === n) return [j, m]
-    if (m < n && m > (best?.[1] ?? 0)) best = [j, m]
+    if (m < n && m > (best?.[1] ?? 0)) { best = [j, m]; toBest = read }
     k = j + m
   }
-  return best
+  return spend(best ? (n - best[1] - 1) * (read + 1) + 1 + toBest : (n - 1) * (read + 1)) ? best : null
 }
 
 /** Where the mark `run` that closes one opened before `from` stands, or -1: not after a space, and `_` not in a word. */
@@ -205,7 +209,6 @@ function closing(s: string, from: number, ch: string, n: number): number {
     if (s[k] === '`') {
       let m = 1
       while (s[k + m] === '`') m++
-      if (!spend(m)) return -1
       const e = ticksUpTo(s, k + m, m)
       k = (e ? e[0] + e[1] : k + m) - 1
       continue
