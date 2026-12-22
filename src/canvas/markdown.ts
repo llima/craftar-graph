@@ -21,7 +21,7 @@ type Block =
   | { t: 'table'; align: Align[]; head: Inline[][]; rows: Inline[][][] }
   | { t: 'hr' }
 
-const FENCE = /^( {0,3})(`{3,}|~{3,})[^`]*$/
+const FENCE = /^( {0,3})(`{3,}|~{3,}(?!~))[^`]*$/
 const HR = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/
 const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(?![ \t])(.*))?$/
 const QUOTE = /^ {0,3}> ?(.*)$/
@@ -181,12 +181,35 @@ function ticksAt(s: string, k: number, n: number): number {
   return -1
 }
 
+/** Where the run of backticks that closes one of `n` starts, from `k`, and its length: the first of `n`, else the first
+ * of the longest shorter length. One pass for every length: a long run tried length by length holds the page up. */
+function ticksUpTo(s: string, k: number, n: number): [number, number] | null {
+  let best: [number, number] | null = null
+  while (k < s.length) {
+    const j = s.indexOf('`', k)
+    if (j < 0 || !spend(j - k + 1)) break
+    let m = 1
+    while (s[j + m] === '`') m++
+    if (m === n) return [j, m]
+    if (m < n && m > (best?.[1] ?? 0)) best = [j, m]
+    k = j + m
+  }
+  return best
+}
+
 /** Where the mark `run` that closes one opened before `from` stands, or -1: not after a space, and `_` not in a word. */
 function closing(s: string, from: number, ch: string, n: number): number {
   for (let k = from; k < s.length; k++) {
     if (!spend(1)) return -1
     if (s[k] === '\\') { k++; continue }
-    if (s[k] === '`') { let m = 1; while (s[k + m] === '`') m++; const e = ticksAt(s, k + m, m); if (e >= 0) k = e + m - 1; continue }
+    if (s[k] === '`') {
+      let m = 1
+      while (s[k + m] === '`') m++
+      if (!spend(m)) return -1
+      const e = ticksUpTo(s, k + m, m)
+      k = (e ? e[0] + e[1] : k + m) - 1
+      continue
+    }
     if (s[k] !== ch) continue
     let r = 1
     while (s[k + r] === ch) r++
