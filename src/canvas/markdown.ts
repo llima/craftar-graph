@@ -44,6 +44,9 @@ const DEPTH = 24
 const SCAN = 400_000
 let budget = SCAN
 const spend = (n: number) => (budget -= n) > 0
+/** How many table cells one message may have: one wide row widens every other, and past this a table is drawn as typed. */
+const CELLS = 10_000
+let cellsLeft = CELLS
 const indent = (l: string) => l.length - l.trimStart().length
 const isTable = (l: string, next: string | undefined) => l.includes('|') && next !== undefined && DELIM.test(next) && (next.includes('|') || l.trim().includes('|'))
 /** A numbered line breaks into a paragraph only at 1, as on GitHub: "2024. was a year" stays text. */
@@ -142,13 +145,20 @@ function cells(row: string): string[] {
   return out
 }
 
-/** A table from line `i`. A row with fewer cells is filled with empty ones, and one with more widens the table. */
+/** A table from line `i`. A row with fewer cells is filled with empty ones, and one with more widens the table. Past the
+ * message's `CELLS` it is its text. */
 function table(lines: string[], i: number, out: Block[]): number {
+  const from = i
   const head = cells(lines[i])
   const align: Align[] = cells(lines[i + 1]).map((d) => (d.startsWith(':') && d.endsWith(':') ? 'center' : d.endsWith(':') ? 'right' : d.startsWith(':') ? 'left' : null))
   const rows: string[][] = []
   for (i += 2; i < lines.length && !blank(lines[i]) && lines[i].includes('|'); i++) rows.push(cells(lines[i]))
   const width = Math.max(head.length, ...rows.map((r) => r.length))
+  cellsLeft -= width * (rows.length + 1)
+  if (cellsLeft < 0) {
+    out.push({ t: 'pre', text: lines.slice(from, i).join('\n') })
+    return i
+  }
   const fill = (r: string[]) => [...r, ...Array<string>(width - r.length).fill('')].map(inline)
   out.push({ t: 'table', align: Array.from({ length: width }, (_, k) => align[k] ?? null), head: fill(head), rows: rows.map(fill) })
   return i
@@ -323,5 +333,6 @@ function drawBlocks(into: HTMLElement, list: Block[], doc: Doc, tight = false): 
 /** Draws `text` as Markdown at the end of `into`. */
 export function drawMarkdown(into: HTMLElement, text: string, doc: Doc = document): void {
   budget = SCAN
+  cellsLeft = CELLS
   drawBlocks(into, blocks(text.replace(/\r\n?/g, '\n').replace(/^\t+/gm, (t) => '    '.repeat(t.length)).split('\n')), doc)
 }

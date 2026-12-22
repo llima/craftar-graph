@@ -117,6 +117,20 @@ test('the marks that close a heading are left out, and the ones that are its tex
   assert.equal(md('# a\u2028b'), '<p># a\u2028b</p>')
 })
 
+test('past 10,000 cells in one message a table is drawn as it was typed', () => {
+  const rows = (n: number) => `|${'c|'.repeat(10)}\n|${'-|'.repeat(10)}\n` + `|${'x|'.repeat(10)}\n`.repeat(n - 1)
+  assert.equal(md(rows(1000)).match(/<t[hd]>/g)!.length, 10_000)
+  assert.equal(md(rows(1001)), `<pre><code>${rows(1001).trimEnd()}</code></pre>`)
+  // One wide row widens every other: few characters, many cells.
+  const wide = `|a|\n|-|\n|${'x|'.repeat(300)}\n${'|y|\n'.repeat(300)}`
+  assert.equal(md(`${wide}\nafter`), `<pre><code>${wide.trimEnd()}</code></pre><p>after</p>`)
+  // The limit is the message's, not each table's, and the next message starts over.
+  const two = md(`${rows(600)}\n${rows(600)}`)
+  assert.equal(two.match(/<table>/g)!.length, 1)
+  assert.equal(two.match(/<pre>/g)!.length, 1)
+  assert.ok(md(rows(600)).startsWith('<div class="mdt"><table>'))
+})
+
 for (const [name, text] of [
   ['spaces inside a heading', '# a' + ' '.repeat(200_000) + 'b'],
   ['spaces and a line separator in a heading', '# ' + ' '.repeat(200_000) + 'b\u2028'],
