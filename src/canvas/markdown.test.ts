@@ -105,6 +105,33 @@ test('a numbered line breaks into a paragraph only at 1', () => {
   assert.equal(md('Steps:\n1. one'), '<p>Steps:</p><ol><li>one</li></ol>')
 })
 
+test('what separates the head of a table', () => {
+  const table = (line: string) => md(`a|b\n${line}`).includes('<table')
+  for (const line of ['-|-', '|-|-|', ' | :-- | --: | ', ':-:|-', '\t|--|--', '|-|', '-|-|-', '-|']) assert.ok(table(line), line)
+  for (const line of ['|', '||', '|-||-|', '- -|-', '::-|-', '-|x', 'a|-', '||-|-|', '\u00a0-|-']) assert.ok(!table(line), line)
+})
+
+test('the marks that close a heading are left out, and the ones that are its text are kept', () => {
+  assert.equal(md('## b#\n\n# c  ##  \n\n# d # e\n\n# f # #\n\n#\tg\t#\t'), '<h2>b#</h2><h1>c</h1><h1>d # e</h1><h1>f #</h1><h1>g</h1>')
+  assert.equal(md('# #\n\n#  \n\n#x'), '<h1>#</h1><h1></h1><p>#x</p>')
+  assert.equal(md('# a\u2028b'), '<p># a\u2028b</p>')
+})
+
+for (const [name, text] of [
+  ['spaces inside a heading', '# a' + ' '.repeat(200_000) + 'b'],
+  ['spaces and a line separator in a heading', '# ' + ' '.repeat(200_000) + 'b\u2028'],
+  ['spaces under a line with a bar', 'a|b\n' + ' '.repeat(200_000) + 'x'],
+  ['a dash and spaces under a line with a bar', 'a|b\n-' + ' '.repeat(200_000) + 'x'],
+]) {
+  test(`a long run draws in time and keeps its words: ${name}`, () => {
+    const start = performance.now()
+    const got = md(text)
+    const took = Math.round(performance.now() - start)
+    assert.ok(took < 2000, `${took} ms`)
+    for (const w of new Set(words(text))) assert.ok(got.includes(w), w)
+  })
+}
+
 test('a message built to be slow or deep draws in time, keeps its words, and never throws', () => {
   for (const [name, text] of [['stars', 'a *'.repeat(70_000)], ['brackets', '[a '.repeat(70_000)], ['ticks', '` a '.repeat(50_000)], ['strikes', '~~a '.repeat(50_000)], ['quotes', '> '.repeat(5000) + 'deep'], ['lists', '- '.repeat(5000) + 'deep'], ['marks', '*a '.repeat(3000) + 'b' + '*'.repeat(3000)], ['labels', '['.repeat(3000) + 'deep' + '](u)'.repeat(3000)]]) {
     const start = performance.now()

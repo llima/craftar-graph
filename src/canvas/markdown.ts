@@ -23,10 +23,19 @@ type Block =
 
 const FENCE = /^( {0,3})(`{3,}|~{3,})[^`]*$/
 const HR = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/
-const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/
+const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(?![ \t])(.*))?$/
 const QUOTE = /^ {0,3}> ?(.*)$/
 const ITEM = /^( *)([-*+]|(\d{1,9})[.)])(?:[ \t]+(.*)|$)/
-const DELIM = /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/
+// Written so that a run of spaces can be read in one way only: with two, a long one takes the square of its length.
+const DELIM = /^[ \t]*(?:\|[ \t]*)?:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*(?:\|[ \t]*)?$/
+
+/** A heading's text without the marks that may close it. By hand: a pattern for it is slow on a long run of spaces. */
+function headingText(s: string): string {
+  const back = (from: number, ch: string) => { while (from > 0 && ch.includes(s[from - 1])) from--; return from }
+  const end = back(s.length, ' \t')
+  const marks = back(end, '#')
+  return marks > 0 && marks < end && ' \t'.includes(s[marks - 1]) ? s.slice(0, back(marks, ' \t')) : s.slice(0, end)
+}
 
 const blank = (l: string) => l.trim() === ''
 /** How deep blocks and marks may nest, and how many characters the search for closing marks may read in one message:
@@ -60,7 +69,7 @@ function blocks(lines: string[], depth = 0): Block[] {
     }
     if (HR.test(l)) { out.push({ t: 'hr' }); i++; continue }
     const h = l.match(HEADING)
-    if (h) { out.push({ t: 'h', level: h[1].length, kids: inline(h[2] ?? '') }); i++; continue }
+    if (h) { out.push({ t: 'h', level: h[1].length, kids: inline(headingText(h[2] ?? '')) }); i++; continue }
     if (QUOTE.test(l)) {
       const body: string[] = []
       for (; i < lines.length && !blank(lines[i]); i++) {
