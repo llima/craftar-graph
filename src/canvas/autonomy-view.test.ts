@@ -110,10 +110,10 @@ test('its corner on the Canvas grows as the view zooms out, so that it can be re
   })
 })
 
-test('the Canvas puts each box where it shows whole: at a read, at a zoom, and when the drawer opens or the dock closes', async () => {
+test('the Canvas puts each box where it shows whole: at a read, at a zoom, at a click, on Esc and at a new size', async () => {
   const snap = { tree: buildTree({ worktrees: [worktree({ agents: [agent()] })], terminals: [], dispatches: [], runs: [] }), at: 1, error: null, tokensToday: { total: 0, since: null }, accounts: { list: [], forecast: null, error: null }, cost: { workspaces: [], tasks: [], total: 0, price: null }, logs: {}, extras: { bots: [], projects: {}, tokens: {} }, today: null }
   const rect = (left: number, top: number, width: number, height: number) => () => ({ left, top, width, height, right: left + width, bottom: top + height })
-  await withFrame(async () => snap, async ({ body, byId, timers }) => {
+  await withFrame(async () => snap, async ({ body, byId, timers, fire }) => {
     const on = new Set<string>(), covered: Record<string, number> = {}
     const card = { getBoundingClientRect: rect(600, 100, 320, 210) }
     const box = { parentElement: card, getBoundingClientRect: rect(0, 0, 320, 150), classList: { toggle: (c: string, yes: boolean) => { if (yes) on.add(c); else on.delete(c) } } }
@@ -148,6 +148,13 @@ test('the Canvas puts each box where it shows whole: at a read, at a zoom, and w
     covered['.dock.show'] = 650
     byId('stage').on.wheel({ target: { closest: () => null }, preventDefault: () => {}, deltaY: 0, clientX: 0, clientY: 0 })
     assert.deepEqual([...on], [], 'at a zoom, with only 250 left beside a wider dock')
+    byId('navGroups').on.click({})
+    delete covered['.dock.show']
+    fire('keydown', { key: 'Escape', target: null })
+    assert.deepEqual([...on], ['left'], 'Esc closed the dock')
+    byId('stage').getBoundingClientRect = rect(0, 0, 1400, 800)
+    fire('resize')
+    assert.deepEqual([...on], [], 'a wider window')
   })
 })
 
