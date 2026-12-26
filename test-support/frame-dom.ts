@@ -2,7 +2,8 @@
 export class El {
   id = ''
   className = ''
-  style: Record<string, string> = {}
+  /** Its values by name; `setProperty` keeps one the same way, and is not listed among them. */
+  style: Record<string, string> & { setProperty(name: string, value: string): void } = Object.defineProperty({}, 'setProperty', { value(this: Record<string, string>, name: string, value: string) { this[name] = value } }) as never
   dataset: Record<string, string> = {}
   kids: El[] = []
   textContent = ''

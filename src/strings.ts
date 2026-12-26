@@ -56,6 +56,19 @@ export const STRINGS: Record<string, string> = {
   'cg.detail.worktree': 'Worktree',
   'cg.detail.tool': 'Tool',
   'cg.detail.stuck': 'Stuck',
+  'cg.detail.autonomy': 'Autonomy',
+
+  // What an owner lets a coordinator do alone
+  'cg.auto.on': 'autonomous',
+  'cg.auto.ended': 'autonomy ended',
+  'cg.auto.head': 'Autonomous',
+  'cg.auto.headEnded': 'Autonomy ended',
+  'cg.auto.may': 'May',
+  'cg.auto.asks': 'Asks you',
+  'cg.auto.until': 'Until',
+  'cg.auto.since': 'Since',
+  'cg.auto.mayValue': 'may {what}',
+  'cg.auto.endedValue': 'ended; could {what}',
 
   // State texts
   'cg.state.since': '{state} since {m} min',
