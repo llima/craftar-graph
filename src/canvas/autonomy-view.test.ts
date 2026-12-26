@@ -110,6 +110,47 @@ test('its corner on the Canvas grows as the view zooms out, so that it can be re
   })
 })
 
+test('the Canvas puts each box where it shows whole: at a read, at a zoom, and when the drawer opens or the dock closes', async () => {
+  const snap = { tree: buildTree({ worktrees: [worktree({ agents: [agent()] })], terminals: [], dispatches: [], runs: [] }), at: 1, error: null, tokensToday: { total: 0, since: null }, accounts: { list: [], forecast: null, error: null }, cost: { workspaces: [], tasks: [], total: 0, price: null }, logs: {}, extras: { bots: [], projects: {}, tokens: {} }, today: null }
+  const rect = (left: number, top: number, width: number, height: number) => () => ({ left, top, width, height, right: left + width, bottom: top + height })
+  await withFrame(async () => snap, async ({ body, byId, timers }) => {
+    const on = new Set<string>(), covered: Record<string, number> = {}
+    const card = { getBoundingClientRect: rect(600, 100, 320, 210) }
+    const box = { parentElement: card, getBoundingClientRect: rect(0, 0, 320, 150), classList: { toggle: (c: string, yes: boolean) => { if (yes) on.add(c); else on.delete(c) } } }
+    const page = document as unknown as { querySelector: (s: string) => unknown }
+    page.querySelector = (s) => (s in covered ? { offsetWidth: covered[s] } : null)
+    const tick = () => new Promise((r) => setTimeout(r, 0))
+    startApp(orca)
+    Object.assign(byId('world'), { querySelectorAll: (s: string) => (s === '.hov' ? [box] : []) })
+    Object.assign(byId('stage'), { clientWidth: 1000, clientHeight: 800, getBoundingClientRect: rect(0, 0, 1000, 800) })
+    await tick()
+    assert.deepEqual([...on], [], 'below, from its left edge')
+    // The card moved to the bottom: seen at the next read, with nothing pressed
+    card.getBoundingClientRect = rect(600, 500, 320, 210)
+    timers[0].run()
+    await tick()
+    assert.deepEqual([...on], ['up'])
+    // The space between card and box counts: 438 + 210 + 150 is 798 of 800, and 806 with it
+    card.getBoundingClientRect = rect(600, 438, 320, 210)
+    body.on.click({})
+    assert.deepEqual([...on], ['up'], 'cut by 6 px')
+    card.getBoundingClientRect = rect(600, 432, 320, 210)
+    body.on.click({})
+    assert.deepEqual([...on], [])
+    covered['.chat.show'] = 440
+    body.on.click({})
+    assert.deepEqual([...on], ['left'], 'the drawer opened over its right side')
+    delete covered['.chat.show']
+    covered['.dock.show'] = 380
+    card.getBoundingClientRect = rect(700, 100, 200, 210)
+    body.on.click({})
+    assert.deepEqual([...on], ['left'], '300 to the right, 520 to the left beside the dock')
+    covered['.dock.show'] = 650
+    byId('stage').on.wheel({ target: { closest: () => null }, preventDefault: () => {}, deltaY: 0, clientX: 0, clientY: 0 })
+    assert.deepEqual([...on], [], 'at a zoom, with only 250 left beside a wider dock')
+  })
+})
+
 test('the styles are the approved page\'s', () => {
   for (const rule of [
     ':root { --cg-auto: #22b8cf; --auto-ink: color-mix(in oklab, var(--cg-auto) 78%, var(--sg-fg)); }',

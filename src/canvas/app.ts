@@ -365,6 +365,7 @@ export function startApp(orca: OrcaFrameApi): void {
 
   // A click may have opened or closed the dock or the drawer
   root.addEventListener('click', placeBoxes)
+  window.addEventListener('resize', placeBoxes)
 
   // View tabs
   const vtabs = $('vtabs') as HTMLDivElement
@@ -385,7 +386,7 @@ export function startApp(orca: OrcaFrameApi): void {
 
   // Esc closes the dock, unless it was pressed in the chat drawer
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && dock.isOpen() && !(e.target as HTMLElement | null)?.closest?.('.chat')) dock.close()
+    if (e.key === 'Escape' && dock.isOpen() && !(e.target as HTMLElement | null)?.closest?.('.chat')) { dock.close(); placeBoxes() }
   })
 
   // Zoom with wheel
