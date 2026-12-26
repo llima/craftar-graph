@@ -38,6 +38,7 @@ import {
   type CliRunner,
 } from './sources'
 import { ALL_RUNS, readRuns, type RunCache, nodeRunFs, type RunFs } from './runs'
+import { readAutonomy, nodeAutonomyFs, type AutonomyFs } from './autonomy'
 import { costView, type CostView, type CostSession } from './cost'
 import { parsePrice } from './price'
 import { matchSessions, updateDay, todayTotal, type RawSession, type TokenDay } from './tokens'
@@ -122,6 +123,12 @@ let runFsOverride: RunFs | null = null
 /** For tests: replace the filesystem for run handles. */
 export function setRunFsForTests(fs: RunFs | null): void {
   runFsOverride = fs
+}
+
+let autonomyFsOverride: AutonomyFs | null = null
+/** For tests: replace the filesystem for the record of autonomy. */
+export function setAutonomyFsForTests(fs: AutonomyFs | null): void {
+  autonomyFsOverride = fs
 }
 
 let conversations: ConversationSource | null = null
@@ -327,7 +334,10 @@ export default function activate(orca: OrcaWorkerApi): void {
 
       const runs = craftarRuns ? readRuns(craftarRunsDir, getHome(), runFsOverride ?? nodeRunFs, runCache) : []
 
-      tree = buildTree({ worktrees, terminals, dispatches, runs })
+      tree = buildTree({
+        worktrees, terminals, dispatches, runs,
+        ...(craftarRuns ? { autonomyOf: (workspace: string, name: string) => readAutonomy(workspace, name, now, autonomyFsOverride ?? nodeAutonomyFs) } : {}),
+      })
       for (const a of Object.values(tree.agents)) a.stuck = detectStuck(a, now, stuck, noteAction(trails, a, now))
       for (const id of [...trails.keys()]) if (!tree.agents[id]) trails.delete(id)
       // Update Today memory: note state changes (working/waiting to done is a finish)

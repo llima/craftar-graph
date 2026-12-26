@@ -11,11 +11,12 @@
 import { CSS } from './styles'
 import { DRAWER_CSS } from './drawer-styles'
 import { DOCK_CSS } from './dock-styles'
+import { CARD_CSS, PILL_CSS } from './autonomy-view'
 import { MARK_CSS } from './marks'
 import { startApp } from './app'
 
 const style = document.createElement('style')
-style.textContent = CSS + DRAWER_CSS + DOCK_CSS + MARK_CSS
+style.textContent = CSS + DRAWER_CSS + DOCK_CSS + PILL_CSS + CARD_CSS + MARK_CSS
 document.head.appendChild(style)
 
 startApp(orca)

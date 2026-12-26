@@ -8,7 +8,7 @@
 // The approved Canvas mockup (2026-12-18) ported to real data.
 
 import { curve, routeAround, type Slot } from './routes'
-import type { Tree, TreeAgent, TreeProject, TreeWorktree, NodeState } from '../types'
+import type { Autonomy, Tree, TreeAgent, TreeProject, TreeWorktree, NodeState } from '../types'
 import type { LogLine } from '../canvas-console'
 import { lookOf, type Look } from '../views'
 import type { Account } from '../accounts'
@@ -45,6 +45,7 @@ export type CanvasNode = {
   avatar?: string | null
   foot?: { left: string | null; ws: string | null; host: string; tok: number | null; age: number | null }
   paused?: boolean
+  autonomy?: Autonomy // a coordinator's, never a bot's
   x: number
   y: number
   w: number
@@ -348,6 +349,7 @@ export function layoutCanvas(tree: Tree, logs: Record<string, LogLine[]>, extras
       avatar: null,
       foot: { left: null, ws, host: 'this computer', tok: ext.tokens[agent.id] ?? null, age: agent.stateSince },
       paused: false,
+      ...(agent.autonomy ? { autonomy: agent.autonomy } : {}),
       x,
       y,
       w: SZ[size][0],

@@ -126,6 +126,7 @@ export type TreeAgent = {
   asks?: string // an open question, masked, as worktree ps gives it
   closedAsk?: true // it closed a question or a permission request and is back at its prompt: not waiting, not finished
   lastMessage?: string | null // the agent's lastAssistantMessage, masked, in memory only
+  autonomy?: Autonomy // what the owner lets this coordinator do alone; drawn, and nothing decides by it
 }
 
 export type TreeWorktree = {
@@ -159,4 +160,15 @@ export type RunHandles = {
   /** A coordinator.handle stands in the folder, also one that holds no handle or is not a plain file. */
   coordinatorFile?: boolean
   agents: string[]
+}
+
+/** What an owner lets a coordinator do alone, as its autonomy.md says it: text cleaned and masked, nothing that acts. */
+export type Autonomy = {
+  /** Its last day has passed. */
+  ended: boolean
+  may: string
+  asks: string | null
+  until: string
+  /** When it was given, in milliseconds. */
+  since: number
 }

@@ -5,10 +5,11 @@ import { test } from 'node:test'
 import { CSS } from './styles'
 import { DRAWER_CSS } from './drawer-styles'
 import { DOCK_CSS } from './dock-styles'
+import { CARD_CSS, PILL_CSS } from './autonomy-view'
 import { MARK_CSS } from './marks'
 
 // The stylesheet the Canvas frame loads, in main.ts's order
-const SHEET = CSS + DRAWER_CSS + DOCK_CSS + MARK_CSS
+const SHEET = CSS + DRAWER_CSS + DOCK_CSS + PILL_CSS + CARD_CSS + MARK_CSS
 
 /** Each rule as its selector list and its body. */
 const rules = (css: string): { sel: string; body: string }[] =>

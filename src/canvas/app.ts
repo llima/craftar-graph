@@ -10,6 +10,7 @@
 import type { OrcaFrameApi } from 'orca/frame'
 import type { CanvasSnapshot } from '../canvas-types'
 import { layoutCanvas, headerOf, cardOf, type Edge, type Region } from './model'
+import { sideOf } from './autonomy-view'
 import { esc, regionHtml, cardHtml, subCardHtml, kpisHtml } from './render'
 import { curve } from './routes'
 import { keepPhase } from './marks'
@@ -103,6 +104,25 @@ export function startApp(orca: OrcaFrameApi): void {
     world.style.transform = `translate(${tx}px, ${ty}px) scale(${z})`
     world.classList.toggle('far', z < 0.45)
     pctEl.textContent = Math.round(z * 100) + '%'
+    world.style.setProperty('--cg-inv', String(Math.max(1, 1 / z)))
+    placeBoxes()
+  }
+
+  /** The width the dock or the drawer covers while it is open. */
+  const widthOf = (sel: string): number => document.querySelector<HTMLElement>(sel)?.offsetWidth ?? 0
+
+  /** Each coordinator's box on the side of its card where it shows whole, before the pointer asks for it. */
+  function placeBoxes(): void {
+    const boxes = world.querySelectorAll<HTMLElement>('.hov')
+    if (boxes.length === 0) return
+    const { top, bottom, left, right } = stage.getBoundingClientRect()
+    const free = { top, bottom, left: left + widthOf('.dock.show'), right: right - widthOf('.chat.show') }
+    for (const box of boxes) {
+      const size = box.getBoundingClientRect()
+      const side = sideOf(box.parentElement!.getBoundingClientRect(), { w: size.width, h: size.height + 8 * z }, free)
+      box.classList.toggle('up', side.up)
+      box.classList.toggle('left', side.left)
+    }
   }
 
   function zoomAt(f: number, cx: number, cy: number): void {
@@ -135,7 +155,6 @@ export function startApp(orca: OrcaFrameApi): void {
     const region = lastLayout?.regions.find((r) => r.id === regionId)
     if (!region) return
     if (view !== 'canvas') setView('canvas')
-    const widthOf = (sel: string): number => document.querySelector<HTMLElement>(sel)?.offsetWidth ?? 0
     ;({ z, tx, ty } = frameView(region, { w: stage.clientWidth, h: stage.clientHeight }, widthOf('.dock.show'), widthOf('.chat.show')))
     apply()
   }
@@ -270,6 +289,7 @@ export function startApp(orca: OrcaFrameApi): void {
       const sel = world.querySelector(`[data-id="${CSS.escape(selectedId)}"]`)
       if (sel) sel.classList.add('sel')
     }
+    placeBoxes()
     keepPhase()
   }
 
@@ -343,6 +363,10 @@ export function startApp(orca: OrcaFrameApi): void {
     legendBtn.setAttribute('aria-expanded', String(on))
   }
 
+  // A click may have opened or closed the dock or the drawer
+  root.addEventListener('click', placeBoxes)
+  window.addEventListener('resize', placeBoxes)
+
   // View tabs
   const vtabs = $('vtabs') as HTMLDivElement
   const canvasOnly = [world, legend, emptyLine, document.querySelector('.zoom')]
@@ -362,7 +386,7 @@ export function startApp(orca: OrcaFrameApi): void {
 
   // Esc closes the dock, unless it was pressed in the chat drawer
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && dock.isOpen() && !(e.target as HTMLElement | null)?.closest?.('.chat')) dock.close()
+    if (e.key === 'Escape' && dock.isOpen() && !(e.target as HTMLElement | null)?.closest?.('.chat')) { dock.close(); placeBoxes() }
   })
 
   // Zoom with wheel

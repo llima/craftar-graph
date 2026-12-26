@@ -13,6 +13,7 @@ import type { CanvasNode, Region, Look, HeaderNumbers, SubCard } from './model'
 import { icon, engineName, BELL, BRANCH_SVG, LUCIDE } from './icons'
 import { mark } from './marks'
 import { LABEL, shortAge } from '../views'
+import { hoverHtml, pillHtml, tinted } from './autonomy-view'
 
 export { LABEL, shortAge } from '../views'
 
@@ -62,6 +63,9 @@ export function cardHtml(node: CanvasNode): string {
   const workerClass = node.size === 'worker' ? ` worker e-${esc(c.engine)}` : ''
   const sizeClass = node.size === 'worker' ? ' z-worker' : node.size === 'bot' ? ' z-bot' : ' z-agent'
 
+  const auto = node.autonomy
+  const autoClass = tinted(auto, look) ? ' autonomous' : ''
+
   const wof = node.workerOf
     ? `<div class="wof"><span>\u21b3 worker of ${esc(node.workerOf)}</span><span class="weng">${esc(engineName(c.engine))}</span></div>`
     : ''
@@ -93,11 +97,11 @@ export function cardHtml(node: CanvasNode): string {
     footHtml = `<div class="nmeta">${footParts.join('')}</div>`
   }
 
-  return `<div class="node ${stateClass}${needsClass}${workerClass}${sizeClass}" data-id="${esc(c.id)}" style="left:${node.x}px;top:${node.y}px">
+  return `<div class="node${autoClass} ${stateClass}${needsClass}${workerClass}${sizeClass}" data-id="${esc(c.id)}" style="left:${node.x}px;top:${node.y}px">
 ${wof}<div class="ntop">${mark(node.paused ? 'idle' : look)}${iconHtml}<div class="ntitle" title="${esc(c.name)}">${esc(c.name)}</div></div>
-<div class="nsub"><span class="state">${esc(stateLabel)}</span>${node.what ? `<span class="what" title="${esc(node.what)}">${esc(node.what)}</span>` : ''}</div>
+<div class="nsub"><span class="state">${esc(stateLabel)}</span>${node.what ? `<span class="what" title="${esc(node.what)}">${esc(node.what)}</span>` : ''}${auto ? pillHtml(auto) : ''}</div>
 <div class="nlog"><div class="nlines">${logHtml}</div></div>
-${footHtml}${c.kind === 'terminal' && node.size !== 'bot' ? '<button class="cclose" type="button" tabindex="-1">Close terminal</button>' : ''}
+${footHtml}${c.kind === 'terminal' && node.size !== 'bot' ? '<button class="cclose" type="button" tabindex="-1">Close terminal</button>' : ''}${auto ? hoverHtml(auto) : ''}
 </div>`
 }
 

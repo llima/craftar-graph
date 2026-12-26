@@ -2,7 +2,8 @@
 export class El {
   id = ''
   className = ''
-  style: Record<string, string> = {}
+  /** Its values by name; `setProperty` keeps one the same way, and is not listed among them. */
+  style: Record<string, string> & { setProperty(name: string, value: string): void } = Object.defineProperty({}, 'setProperty', { value(this: Record<string, string>, name: string, value: string) { this[name] = value } }) as never
   dataset: Record<string, string> = {}
   kids: El[] = []
   textContent = ''
@@ -41,6 +42,7 @@ export class El {
   getAttribute(): string | null { return null }
   contains(): boolean { return false }
   addEventListener(name: string, f: (e: unknown) => void): void { this.on[name] = f }
+  focus(): void {}
   setPointerCapture(): void {}
   releasePointerCapture(): void {}
   cloneNode(): El { return new El() }
@@ -57,6 +59,8 @@ export type Frame = {
   timers: { run: () => void; ms: number }[]
   /** The animations the page finds running. */
   animations: { animationName: string; startTime: number | null }[]
+  /** An event of the window: a key, or a new size. */
+  fire: (event: string, e?: unknown) => void
   /** An event the worker posts. */
   post: (event: string) => void
 }
@@ -70,6 +74,7 @@ export async function withFrame(request: (name: string, input: unknown) => Promi
   const timers: Frame['timers'] = []
   const animations: Frame['animations'] = []
   const on: [string, () => void][] = []
+  const onWindow: [string, (e: unknown) => void][] = []
   // Only an id the page was really built with is found, as in a browser.
   const getElementById = (id: string): El | null => {
     if (!body.innerHTML.includes(`id="${id}"`)) return null
@@ -86,10 +91,10 @@ export async function withFrame(request: (name: string, input: unknown) => Promi
   }
   g.document = { head, body, activeElement: null, querySelectorAll, createElement: () => new El(), createTextNode: () => new El(), querySelector: () => null, getElementById, getAnimations: () => animations }
   g.CSS = { escape: (x: string) => x }
-  g.window = { setInterval: (f: () => void, ms: number) => timers.push({ run: f, ms }), addEventListener: () => {} }
+  g.window = { setInterval: (f: () => void, ms: number) => timers.push({ run: f, ms }), addEventListener: (event: string, f: (e: unknown) => void) => { onWindow.push([event, f]) } }
   g.orca = { plugin: { request, on: (event: string, f: () => void) => { on.push([event, f]); return () => {} } } }
   try {
-    await run({ head, body, byId: (id) => getElementById(id)!, timers, animations, post: (event) => on.filter(([e]) => e === event).forEach(([, f]) => f()) })
+    await run({ head, body, byId: (id) => getElementById(id)!, timers, animations, fire: (event, e = {}) => onWindow.filter(([name]) => name === event).forEach(([, f]) => f(e)), post: (event) => on.filter(([e]) => e === event).forEach(([, f]) => f()) })
   } finally {
     Object.assign(g, before)
   }

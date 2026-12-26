@@ -5,6 +5,7 @@ import type { Tree, TreeAgent } from './types'
 import type { Digest, TodayEntry } from './today'
 import { esc } from './canvas/render'
 import { BAR, icon } from './canvas/icons'
+import { pillHtml, tinted } from './canvas/autonomy-view'
 import { mark } from './canvas/marks'
 import { feedHtml } from './canvas/views'
 import { canOpenSession, details } from './view'
@@ -67,7 +68,7 @@ export function tasksListHtml(tree: Tree, choice: Choice, now: number): string {
     if (!open) return head
     return `${head}<div class="card">${of.map((r) => {
       const agent = tree.agents[r.id], chosen = r.id === choice.selected, line = doing(agent, r, many), name = plainLine(r.agent)
-      const row = `<button class="entry" type="button" data-agent="${esc(r.id)}" aria-pressed="${chosen}"><time>${esc(shortAge(r.since, now))}</time>${icon(r.engine)}<span class="txt"><span class="who" title="${esc(name)}">${esc(name)}</span>${line ? `<span class="muted${agent.stuck ? ' held' : ''}">${esc(line)}</span>` : ''}</span></button>`
+      const row = `<button class="entry${tinted(agent.autonomy, look) ? ' autonomous' : ''}" type="button" data-agent="${esc(r.id)}" aria-pressed="${chosen}"><time>${esc(shortAge(r.since, now))}</time>${icon(r.engine)}<span class="txt"><span class="who" title="${esc(name)}">${esc(name)}</span>${agent.autonomy ? pillHtml(agent.autonomy) : ''}${line ? `<span class="muted${agent.stuck ? ' held' : ''}">${esc(line)}</span>` : ''}</span></button>`
       return chosen ? row + moreHtml(r.id, tree, now) : row
     }).join('')}</div>`
   }).join('')

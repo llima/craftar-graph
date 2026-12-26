@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "craftar-graph",
   "name": "Craftar Graph",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "See your Orca agents as one live graph on a Canvas, and your worktrees with their size. Know before you install: Send answer presses Esc in that agent's terminal and then sends a message. Close terminal ends an agent's terminal after you confirm. Open Canvas can create one empty .cgcanvas file.",
   "author": {
     "name": "Luiz Lima"
@@ -121,14 +121,14 @@
       {
         "key": "craftarRuns",
         "title": "Show Craftar orchestration runs",
-        "description": "Link the agents of Craftar orchestration runs to their coordinator. Off: no run folder is read.",
+        "description": "Link the agents of Craftar orchestration runs to their coordinator. Off: no run folder and no autonomy record is read.",
         "type": "boolean",
         "default": true
       },
       {
         "key": "craftarRunsDir",
         "title": "Craftar runs directory",
-        "description": "By default, the runs of every workspace on this computer. Write another folder to read only that one (for Craftar's own, its absolute path). In each run it reads only coordinator.handle and agent-<N>.handle.",
+        "description": "By default, the runs of every workspace on this computer. Write another folder to read only that one (for Craftar's own, its absolute path). In each run it reads only coordinator.handle and agent-<N>.handle, and in a live coordinator's own workspace that run's docs/initiatives/<run>/autonomy.md.",
         "type": "string",
         "default": "~/.local/share/*/orchestration/runs"
       },

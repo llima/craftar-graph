@@ -3,6 +3,7 @@
 // This file is ours (not ported from Swarm Graph).
 
 import { FEED_CSS, ICON_CSS, TABS_CSS, TONES_CSS } from './canvas/feed-styles'
+import { PILL_CSS } from './canvas/autonomy-view'
 import { MARK_CSS } from './canvas/marks'
 
 export const PANEL_CSS = `
@@ -31,6 +32,9 @@ ${TABS_CSS}
 ${ICON_CSS}
 ${FEED_CSS}
 ${MARK_CSS}
+${PILL_CSS}
+/* On a light page the pill's words are darker too. */
+html.light { --auto-ink: color-mix(in oklab, #0b7285 88%, var(--sg-fg)); }
 .shell { height: 100vh; display: flex; flex-direction: column; min-width: 0; }
 .shell > * { flex: none; }
 .shell > header { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 10px 12px; border-bottom: 1px solid var(--sg-border); }
@@ -79,6 +83,10 @@ h1 { margin: 0; flex: 1 1 0; min-width: 0; font: 800 14px/1.45 var(--mono); lett
 button.entry { width: calc(100% + 12px); margin: 0 -6px; padding: 8px 6px; text-align: left; border-width: 0 0 1px; background: transparent; border-radius: 0; }
 button.entry:hover { background: color-mix(in oklab, var(--sg-fg) 5%, transparent); }
 button.entry[aria-pressed="true"] { background: var(--sg-accent); border-radius: 8px; border-color: transparent; }
+button.entry.autonomous, button.entry.autonomous[aria-pressed="true"] { background: color-mix(in oklab, var(--cg-auto) 17%, var(--sg-card)); border-radius: 8px; }
+.entry .auto { margin: 0; height: 20px; font-size: 11.5px; padding: 0 7px 0 5px; }
+/* As on a Canvas seen from far: the drawing alone, its words in its title. */
+@media (max-width: 259px) { .entry .auto { font-size: 0; gap: 0; padding: 0 5px; } }
 button.sec { border: 0; background: transparent; padding: 2px 0; width: 100%; text-align: left; align-items: center; }
 button.sec::after { content: ''; width: 6px; height: 6px; margin: 0 4px 0 auto; flex: none; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
 button.sec[aria-expanded="true"]::after { transform: translateY(-2px) rotate(45deg); }
