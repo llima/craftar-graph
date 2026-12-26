@@ -160,3 +160,14 @@ export type RunHandles = {
   coordinatorFile?: boolean
   agents: string[]
 }
+
+/** What an owner lets a coordinator do alone, as its autonomy.md says it: text cleaned and masked, nothing that acts. */
+export type Autonomy = {
+  /** Its last day has passed. */
+  ended: boolean
+  may: string
+  asks: string | null
+  until: string
+  /** When it was given, in milliseconds. */
+  since: number
+}
