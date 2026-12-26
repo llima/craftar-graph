@@ -171,6 +171,8 @@ The worker's log (`orca plugin logs`) says when history could not be read, when 
 
 ## Status
 
+1.2.0 draws a coordinator its owner lets work alone in cyan: its card on the Canvas and its row in Tasks, with an `autonomous` pill, and what it may do, what it still asks and until when. It reads one more file for that, an initiative's `autonomy.md`, which only changes what is drawn and authorises nothing. One that needs you keeps the orange card, with the pill. Seen in an isolated Orca 1.4.320 on Linux with made-up data, before two later fixes (how the file is read, and where the box beside a card goes); an autonomous coordinator that needs you was not seen there.
+
 1.1.2 fixes messages that could hold the Canvas up when a drawer drew them as Markdown: very long runs of spaces, tildes or backticks, and tables one very wide row made huge. Past 10,000 table cells in one message, that table and any after it are now shown as they were typed; a message within that limit is drawn as before. Not yet run in Orca.
 
 1.1.1 reads a long question whose rows hold a dash, an arrow, a bullet or a check mark: when `worktree ps` cut it at 400 characters, the drawer showed only the question's text before. A soft hyphen in such a question now gives no form, since a terminal draws it in no cell. Not yet run in Orca.
