@@ -55,6 +55,15 @@ export const nodeAutonomyFs: AutonomyFs = {
 
 type Value = string | string[]
 
+/** Without the spaces and tabs at its ends. By index: a pattern for the end tries every space of a long run in turn. */
+function trimmed(s: string): string {
+  const blank = (i: number): boolean => s[i] === ' ' || s[i] === '\t'
+  let from = 0, to = s.length
+  while (from < to && blank(from)) from++
+  while (to > from && blank(to - 1)) to--
+  return s.slice(from, to)
+}
+
 /** The frontmatter's keys, by Spec 66's grammar (section 5.1); null when the text breaks it. */
 function frontmatter(text: string): Map<string, Value> | null {
   const lines = text.replace(/^\uFEFF/, '').split('\n').map((l) => (l.endsWith('\r') ? l.slice(0, -1) : l))
@@ -67,7 +76,7 @@ function frontmatter(text: string): Map<string, Value> | null {
     if (/^[ \t]*$/.test(line) || line.startsWith('#')) continue
     const pair = line.match(/^([a-z][a-z0-9-]{0,31}):(?: (.*))?$/)
     if (!pair || keys.has(pair[1])) return null
-    const raw = (pair[2] ?? '').replace(/^[ \t]+|[ \t]+$/g, '')
+    const raw = trimmed(pair[2] ?? '')
     if (!raw.startsWith('"') && !raw.startsWith('[')) {
       keys.set(pair[1], raw)
       continue
@@ -84,9 +93,9 @@ function frontmatter(text: string): Map<string, Value> | null {
   return keys
 }
 
-/** One text of the record on one line, with no control or direction character, its secrets masked. */
+/** One text of the record on one line, its secrets masked, once no character nobody sees (a direction mark, a zero width space) can split one. */
 const clean = (text: string): string =>
-  maskSecrets(text.slice(0, ITEM_MAX).replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim()).trim()
+  maskSecrets(text.slice(0, ITEM_MAX).replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '').replace(/\s+/g, ' ').trim()).trim()
 
 const cut = (text: string): string => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX - 1).replace(/[\ud800-\udbff]$/, '').trimEnd()}\u2026` : text)
 

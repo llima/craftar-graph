@@ -87,7 +87,19 @@ test('a file at its limit is read in little time', () => {
   const start = performance.now()
   parseAutonomy(file({ scope: JSON.stringify(['a '.repeat(120_000)]) }), NOW)
   parseAutonomy(file({ scope: JSON.stringify(Array(40_000).fill('a')) }), NOW)
+  const gap = 'a' + ' '.repeat(200_000) + 'b'
+  for (const over of [{ note: gap }, { until: gap }, { scope: gap }, { until: ' '.repeat(200_000) + 'b' }] as Record<string, string>[]) parseAutonomy(file(over), NOW)
   assert.ok(performance.now() - start < 1_000)
+})
+
+test('a character nobody can see hides no secret and makes no text', () => {
+  for (const c of ['\u061c', '\u200b', '\u2060', '\u00ad', '\ufeff', '\u3164', '\u{e0041}']) {
+    const name = c.codePointAt(0)!.toString(16)
+    assert.equal(parseAutonomy(file({ scope: JSON.stringify([c]) }), NOW), null, `scope of ${name}`)
+    assert.equal(parseAutonomy(file({ until: c }), NOW), null, `until of ${name}`)
+    const r = parseAutonomy(file({ until: `mail ana@ac${c}me.example`, scope: JSON.stringify([`gh${c}p_abcdefghij0123456789`, `me${c}rge`]) }), NOW)
+    assert.deepEqual([r?.until, r?.may], ['mail \u2022\u2022\u2022', '\u2022\u2022\u2022; merge'], name)
+  }
 })
 
 /** A workspace with the record in its place; gives the workspace and the initiative's folder. */

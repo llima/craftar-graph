@@ -46,10 +46,9 @@ test('the details end with what it may do, what it asks and until when', () => {
 })
 
 test('its words are text in the panel too', () => {
-  const html = list({ ...RECORD, may: '<img src=x onerror=1>', until: '{what}' })
+  const html = list({ ...RECORD, may: '<img src=x onerror=1> {what}', until: 'Friday' })
   assert.doesNotMatch(html, /<img/)
-  assert.match(html, /<dd>may &lt;img src=x onerror=1&gt;<\/dd>/)
-  assert.match(html, /<dd>\{what\}<\/dd>/)
+  assert.match(html, /<dd>may &lt;img src=x onerror=1&gt; \{what\}<\/dd>/)
 })
 
 test('the panel has the pill\'s styles, its colour in both themes, and the drawing alone when it is very narrow', () => {
