@@ -78,5 +78,13 @@ export function details(id: string, tree: Tree, now: number): { label: string; v
     rows.push({ label: t('cg.detail.tool'), value: agent.tool })
   }
 
+  // What its owner lets it do alone
+  const a = agent.autonomy
+  if (a) {
+    rows.push({ label: t('cg.detail.autonomy'), value: t(a.ended ? 'cg.auto.endedValue' : 'cg.auto.mayValue', { what: a.may }) })
+    if (a.asks) rows.push({ label: t('cg.auto.asks'), value: a.asks })
+    rows.push({ label: t('cg.auto.until'), value: a.until })
+  }
+
   return rows
 }
