@@ -8,6 +8,7 @@
 // Tree model for the Craftar Graph panel. Ported from Swarm Graph, cut to what Craftar Graph needs.
 
 import type {
+  Autonomy,
   EdgeSource,
   NodeState,
   RawWorktree,
@@ -173,6 +174,10 @@ type Built = {
   run: string | null
   alsoClaimedBy: string[]
   children: string[]
+  /** The last run by name whose coordinator.handle names this pane, as its folder is called. */
+  leads: string | null
+  /** In a workspace of this computer that is no bot's home. */
+  local: boolean
 }
 
 /** Check if the conversation name matches the worktree's displayName or branch (case insensitive). */
@@ -254,6 +259,8 @@ export function buildTree(input: {
   terminals: RawTerminal[]
   dispatches: RawDispatch[]
   runs: RunHandles[]
+  /** The record of autonomy of a run's coordinator, in the workspace of its tab. */
+  autonomyOf?: (workspace: string, run: string) => Autonomy | null
 }): Tree {
   // Build terminal handle to paneKey map
   const handleToPane = new Map<string, string>()
@@ -276,6 +283,7 @@ export function buildTree(input: {
     const path = wt.path ?? null
     const isMain = wt.isMainWorktree ?? false
     const bot = typeof wt.bot === 'string' ? wt.bot : null
+    const local = (wt.hostId ?? 'local') === 'local' && !wt.botHome
 
     for (const a of wt.agents ?? []) {
       // Rule 1: skip agents without paneKey or with hasLivePty === false
@@ -328,6 +336,8 @@ export function buildTree(input: {
         run: null,
         alsoClaimedBy: [],
         children: [],
+        leads: null,
+        local,
       }
       agents.push(built)
       byPaneKey.set(built.paneKey, built)
@@ -437,6 +447,8 @@ export function buildTree(input: {
 
     // Set run name on coordinator
     coordinator.run = run.run
+    // Only a run that names its coordinator: one found by its tab's name is a guess, and a guess gets no colour
+    if (run.coordinator) coordinator.leads = run.run
     const byFile = !!run.coordinator || !!run.coordinatorFile
 
     // Process agent handles
@@ -528,6 +540,8 @@ export function buildTree(input: {
       toolInput = processed || null
     }
 
+    const autonomy = b.leads && b.path && b.local && !b.bot ? input.autonomyOf?.(b.path, b.leads) : null
+
     agentsMap[b.id] = {
       id: b.id,
       handle: b.address,
@@ -557,6 +571,7 @@ export function buildTree(input: {
       children: b.children,
       subagents: b.subagents,
       lastMessage: cappedMessage(masked(b.lastAssistantMessage)),
+      ...(autonomy ? { autonomy } : {}),
     }
   }
 

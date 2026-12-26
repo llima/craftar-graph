@@ -121,14 +121,14 @@
       {
         "key": "craftarRuns",
         "title": "Show Craftar orchestration runs",
-        "description": "Link the agents of Craftar orchestration runs to their coordinator. Off: no run folder is read.",
+        "description": "Link the agents of Craftar orchestration runs to their coordinator. Off: no run folder and no autonomy record is read.",
         "type": "boolean",
         "default": true
       },
       {
         "key": "craftarRunsDir",
         "title": "Craftar runs directory",
-        "description": "By default, the runs of every workspace on this computer. Write another folder to read only that one (for Craftar's own, its absolute path). In each run it reads only coordinator.handle and agent-<N>.handle.",
+        "description": "By default, the runs of every workspace on this computer. Write another folder to read only that one (for Craftar's own, its absolute path). In each run it reads only coordinator.handle and agent-<N>.handle, and in a live coordinator's own workspace that run's docs/initiatives/<run>/autonomy.md.",
         "type": "string",
         "default": "~/.local/share/*/orchestration/runs"
       },

@@ -108,9 +108,12 @@ test('the file is read where the run is named, and nothing else is opened', () =
 })
 
 test('a run that is no initiative by name, or a workspace that is no full path, touches no disk', () => {
-  const never: AutonomyFs = { lstat: () => assert.fail('touched'), read: () => assert.fail('opened') }
+  // Counted, not thrown: the reader takes any error for no record
+  let touched = 0
+  const never: AutonomyFs = { lstat: () => { touched++; return null }, read: () => { touched++; return null } }
   for (const run of ['..', '../x', 'acme', '2026-12-24', '2026-12-24-', '2026-12-24-Acme', '2026-12-24-a/b', '2026-12-24-a\n', '.', '']) assert.equal(readAutonomy('/acme', run, NOW, never), null, run)
   for (const ws of ['', 'acme', './acme']) assert.equal(readAutonomy(ws, RUN, NOW, never), null, ws)
+  assert.equal(touched, 0)
 })
 
 test('a link is never followed, in place of the file or of any folder above it', () => {
@@ -136,8 +139,10 @@ test('a missing, a too large or a badly written file, a folder or an error is no
   assert.equal(readAutonomy(tempDir(), RUN, NOW), null)
   const big = (n: number) => file({}, '').padEnd(n, 'x')
   assert.ok(readAutonomy(acme(big(262_144)).ws, RUN, NOW), 'at the limit')
-  const never: AutonomyFs = { ...nodeAutonomyFs, read: () => assert.fail('opened') }
-  assert.equal(readAutonomy(acme(big(262_145)).ws, RUN, NOW, never), null, 'over it, and never opened')
+  let opened = 0
+  const never: AutonomyFs = { ...nodeAutonomyFs, read: () => { opened++; return null } }
+  assert.equal(readAutonomy(acme(big(262_145)).ws, RUN, NOW, never), null, 'over it')
+  assert.equal(opened, 0, 'and never opened')
   assert.equal(readAutonomy(acme(new Uint8Array([...new TextEncoder().encode(file()), 0xff])).ws, RUN, NOW), null, 'not UTF-8')
   const { ws, dir } = acme()
   renameSync(join(dir, 'autonomy.md'), join(dir, 'other.md'))

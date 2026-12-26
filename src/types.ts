@@ -126,6 +126,7 @@ export type TreeAgent = {
   asks?: string // an open question, masked, as worktree ps gives it
   closedAsk?: true // it closed a question or a permission request and is back at its prompt: not waiting, not finished
   lastMessage?: string | null // the agent's lastAssistantMessage, masked, in memory only
+  autonomy?: Autonomy // what the owner lets this coordinator do alone; drawn, and nothing decides by it
 }
 
 export type TreeWorktree = {
