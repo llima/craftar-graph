@@ -9,6 +9,10 @@
 
 const DOTS = '•••'
 
+/** Terminal sequences, control characters and invisible ones, tabs and line breaks apart. */
+const NOBODY_SEES = /\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b\[[0-?]*[ -/]*[@-~]|[\u0000-\u0008\u000e-\u001f\u007f-\u0084\u0086-\u009f\p{Cf}\p{Default_Ignorable_Code_Point}]/gu
+const seen = (text: string): string => text.replace(NOBODY_SEES, '')
+
 /** Names after which a value is a secret: `API_KEY=…`, `--token …`, `"password": "…"`. */
 const SECRET_NAME = String.raw`[\w.-]*(?:api[_-]?key|access[_-]?key|private[_-]?key|secret|token(?!s)|passwd|password|passphrase|pwd|credential|auth[_-]?key|bearer|cookie|session[_-]?id|pairing[_-]?code|пароль|токен(?!ов|ы)|ключ(?!ев|и))[\w.-]*`
 
@@ -51,10 +55,22 @@ function maskRuns(s: string): string {
 }
 
 /** Everything that looks like a key, a token, a password or an e-mail address becomes dots. */
-export function maskSecrets(text: string): string {
+function masks(text: string): string {
   let s = text
   for (const [re, to] of MASKS) s = s.replace(re, to)
   return maskRuns(s)
+}
+
+/** Mask across invisible splits while keeping harmless joiners and emoji formatting. */
+export function maskSecrets(text: string): string {
+  let first = masks(text)
+  if (seen(text) === text) return first
+  // Both passes are needed: 'a\u200bghp_...' is only known with it in, 'gh\u200bp_...' only without it.
+  // A word joined to a secret goes whole because removing its invisible split can expose the secret.
+  first = first.replace(/[\S\ufeff]+/g, (word) => word.includes(DOTS) && seen(word) !== word ? DOTS : word)
+  const bare = seen(first)
+  const again = masks(bare)
+  return again === bare ? first : again
 }
 
 /** Orca gives a branch as its full ref; every place that shows one shows its short name. */
@@ -92,21 +108,30 @@ export function shortPath(s: string, platform: NodeJS.Platform = process.platfor
 
 const squash = (s: string): string => s.replace(/\s+/g, ' ').trim()
 
-/** A word longer than this is not kept: the masks' time grows with the square of a word's length. */
+/** The masks' time grows with the square of a word's length. */
 const WORD_MAX = 2_000
 /** What is read of one line, far above what any place shows of it. */
 const LINE_MAX = 8_000
 
 /** A text from outside on one line, its secrets masked. A caller cuts it after this, never before: half a secret is no longer known for one. */
 export function maskedLine(text: string): string {
-  // Remove invisible splits before masking.
-  let s = squash(text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, ''))
-    .replace(/\S+/g, (word) => word.length > WORD_MAX ? '\u2026' : word)
-  if (s.length > LINE_MAX) {
+  // Keep leading space so flags such as --api-key stay recognizable; squash trims at the end.
+  let s = text.replace(/(?:[^\S\ufeff]|\u0085)+/g, ' ')
+  let longWord = false
+  // Text ends at the first longer word, since what follows may be the value of a name that went with it.
+  for (const match of s.matchAll(/[\S\ufeff]+/g)) {
+    if (match[0].length > WORD_MAX) {
+      s = s.slice(0, match.index).trimEnd()
+      longWord = true
+      break
+    }
+  }
+  if (!longWord && s.length > LINE_MAX) {
     const end = s.lastIndexOf(' ', LINE_MAX)
     s = end < 0 ? '' : s.slice(0, end)
   }
-  return maskSecrets(s)
+  s = squash(seen(maskSecrets(s)))
+  return longWord ? `${s}${s ? ' ' : ''}\u2026` : s
 }
 
 /** A command without its wrapping: directory changes, variable set up, time limits; the home folder becomes `~`. */

@@ -1,6 +1,6 @@
 import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as main from './worker'
-import { maskedLine } from './console'
+import { maskSecrets, maskedLine } from './console'
 import { buildTree } from './model'
 import { subCardHtml } from './canvas/render'
 import type { SubCard } from './canvas/model'
@@ -8,6 +8,10 @@ import { collectAccounts, fingerprint } from './accounts'
 import { costView } from './cost'
 import { createDrawerController, type DrawerState } from './canvas/drawer-controller'
 import { t } from './i18n'
+import { parseAutonomy } from './autonomy'
+import { canvasErrorText } from './canvas/app-text'
+import { recordOf } from './today-store'
+import { todayEntries, newTodayMemory } from './today'
 import { agent, worktree } from '../test-support/fixtures/acme'
 import { removeTempDirs } from '../test-support/tmp'
 
@@ -40,9 +44,9 @@ test('maskedLine bounds words before masking and cuts only at spaces', () => {
     assert.equal(maskedLine(`mail ana@ac${c}me.example now`), `mail ${DOTS} now`)
     assert.equal(main.shortError(new Error(`key gh${c}p_abcdefghij0123456789 now`)), `key ${DOTS} now`)
   }
-  assert.equal(maskedLine('a\u0000b\u0007c'), 'a b c')
+  assert.equal(maskedLine('a\u0000b\u0007c'), 'abc')
   assert.equal(maskedLine('\u200b'), '')
-  assert.equal(maskedLine(`Command failed: ${'x'.repeat(300_000)} now`), 'Command failed: \u2026 now')
+  assert.equal(maskedLine(`Command failed: ${'x'.repeat(300_000)} now`), 'Command failed: \u2026')
   assert.equal(maskedLine('x'.repeat(2_000)), 'x'.repeat(2_000))
   const many = maskedLine('word '.repeat(3_000))
   assert.ok(many.length <= 8_000)
@@ -50,6 +54,45 @@ test('maskedLine bounds words before masking and cuts only at spaces', () => {
   const before = 'word '.repeat(1_598)
   assert.equal(maskedLine(before + 'ana.maria@acme.example tail'), before.trimEnd())
   assert.equal(maskedLine('  one\n\t two  '), 'one two')
+  assert.equal(maskedLine('mail ana@ac\ufeffme.example now'), `mail ${DOTS} now`)
+  assert.equal(maskedLine('one \u200b two'), 'one two')
+  assert.equal(maskedLine('\n--api-key acmevalue12 now'), `--api-key ${DOTS} now`)
+})
+
+test('long words end the readable line before every outside text is masked', () => {
+  const blob = 'x'.repeat(2_080)
+  const texts = [
+    [`Command failed: {"body":"${blob}","Authorization":"Bearer abc.def-secretpiece"} end`, 'Command failed: \u2026'],
+    [`request {"data":"${blob}","authorization":"Basic YW5hOmh1bnRlcjIy"}`, 'request \u2026'],
+    [`run --data=${blob};password="my secret phrase"`, 'run \u2026'],
+    [`password: "${blob} my pass phrase" end`, 'password: \u2026']
+  ] as const
+  for (const [text, expected] of texts) {
+    assert.equal(main.shortError(new Error(text)), expected)
+    const yaml = `---\nschema: 1\nkind: autonomy\ngranted: 2026-12-24T13:38:00Z\nscope: ["technical choices"]\nasks: ["release"]\nuntil: ${JSON.stringify(text)}\n---\n`
+    assert.equal(parseAutonomy(yaml, new Date(2026, 11, 26, 12).getTime())?.until, expected)
+    const note = collectAccounts({ claude: { accounts: [{ id: 'acme-id' }], activeAccountId: 'acme-id' }, rateLimits: { claude: { provider: 'claude', status: 'error', error: text } } })[0]?.note
+    assert.equal(note, expected)
+  }
+  assert.equal(maskedLine(`key ghp_abcdefghij0123456789 ${blob} x`), `key ${DOTS} \u2026`)
+})
+
+test('invisible splits and terminal controls are masked before display', () => {
+  for (const value of ['gh\u0001p_abcdefghij0123456789', 'ana.maria@ac\u001bme.example', '\u001b[32mghp_abcdefghij0123456789\u001b[0m ok', '\u001b]8;;https://acme.example\u0007ghp_abcdefghij0123456789\u001b]8;;\u0007']) {
+    assert.equal(maskSecrets(value), value.includes(' ok') ? `${DOTS} ok` : DOTS)
+    assert.equal(main.shortError(new Error(value)), value.includes(' ok') ? `${DOTS} ok` : DOTS)
+  }
+  assert.equal(maskSecrets('gh\u001b]0;acme\u0007p_abcdefghij0123456789'), DOTS)
+  assert.equal(maskedLine('\u001b]0;acme title\u001b\\ready'), 'ready')
+  assert.equal(maskedLine('one\ttwo\nthree\u0085four'), 'one two three four')
+})
+
+test('invisible joiners reveal split secrets while ordinary joiners stay intact', () => {
+  for (const value of ['a\u200bghp_abcdefghij0123456789', 'ghp_abcdefghij01\u200b23456789', 'ghp_abcdefghij01\ufeff23456789', 'ana@ac\u200bme.example', 'ana.\u200bmaria@acme.example']) assert.equal(maskSecrets(value), DOTS)
+  assert.equal(maskSecrets('passw\u200bord="my ana@x.example phrase" end'), `password=${DOTS} end`)
+  const family = '\u{1f468}\u200d\u{1f469}\u200d\u{1f467}'
+  for (const value of [`hello ${family}`, `hello ${family}\ufe0f`, '\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645', '\u001b[32mplain\u001b[0m']) assert.equal(maskSecrets(value), value)
+  assert.equal(maskSecrets(`${family} mail ana@acme.example`), `${family} mail ${DOTS}`)
 })
 
 test('shortError masks before its 200 character cut', () => {
@@ -116,6 +159,15 @@ test('cost project field is masked', () => {
   const tree = buildTree({ worktrees: [], terminals: [], dispatches: [], runs: [] })
   const cost = costView({ tree, worktrees: [worktree({ repo: 'acme ops@acme.example' })], sessions: [{ sessionId: 's', workspaceId: 'wt-main', totalTokens: 1 }], agentTokens: {}, price: null })
   assert.equal(cost.workspaces[0].project, `acme ${DOTS}`)
+  for (const repo of [null, '']) {
+    const empty = costView({ tree, worktrees: [{ ...worktree(), repo }], sessions: [{ sessionId: 's', workspaceId: 'wt-main', totalTokens: 1 }], agentTokens: {}, price: null })
+    assert.equal(empty.workspaces[0].project, null)
+  }
+})
+
+test('Canvas read errors use the bounded masked line', () => {
+  assert.equal(canvasErrorText(new Error(`outside ${'x'.repeat(300_000)} now`)), 'Could not read Orca: outside \u2026')
+  assert.equal(canvasErrorText(new Error('gh\u0001p_abcdefghij0123456789')), `Could not read Orca: ${DOTS}`)
 })
 
 test('drawer read errors are masked', async () => {
@@ -124,4 +176,16 @@ test('drawer read errors are masked', async () => {
   drawer.open({ id: 'tA:l', name: 'acme', engine: 'claude', state: 'working', project: null, branch: null, kind: 'terminal', handle: 'term_acme' })
   await new Promise((resolve) => setTimeout(resolve, 0))
   assert.equal((last as DrawerState | null)?.error, `read failed for ${DOTS}`)
+  const long = createDrawerController({ request: async (name) => { if (name === 'graph.chat.read') throw new Error('read failed ' + 'x'.repeat(300_000)); return { ok: true } }, render: (s) => { last = s } })
+  long.open({ id: 'tA:l', name: 'acme', engine: 'claude', state: 'working', project: null, branch: null, kind: 'terminal', handle: 'term_acme' })
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal((last as DrawerState | null)?.error, 'read failed \u2026')
+})
+
+test('task titles with invisible email splits are masked through Today storage', () => {
+  const tree = buildTree({ worktrees: [worktree({ agents: [agent({ paneKey: 'tA:l', taskTitle: 'Write to ana@ac\u200bme.example', state: 'waiting' })] })], terminals: [], dispatches: [], runs: [] })
+  const entries = todayEntries({ tree, mem: newTodayMemory(1), accounts: [], now: 2 })
+  assert.equal(tree.agents['tA:l'].title, `Write to ${DOTS}`)
+  assert.equal(entries[0]?.title, `Write to ${DOTS}`)
+  assert.equal(recordOf(1, entries, 2).entries[0]?.title, `Write to ${DOTS}`)
 })
