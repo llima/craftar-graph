@@ -8,12 +8,24 @@ import type { GitRunner } from './git'
 
 const DOTS = '\u2022\u2022\u2022'
 let readTypes: string[] = []
+let duplicateRows = false
+let unknownAfterFirst = false
+let typeReads = 0
 let botType = 'claude'
 const sent: string[][] = []
 main.setAntigravityForTests({ open: null })
 main.setCliRunnerForTests(async (args) => {
   const key = `${args[0]} ${args[1]}`
-  if (key === 'worktree ps') return { worktrees: [worktree({ agents: [agent({ paneKey: 'tA:l', address: 'term_a', agentType: readTypes.shift() ?? 'claude' })] })] }
+  if (key === 'worktree ps') {
+    if (duplicateRows) return { worktrees: [worktree({ agents: [{ ...agent({ paneKey: 'tA:l', address: 'term_a' }), agentType: undefined }, agent({ paneKey: 'tA:l', address: 'term_a', agentType: 'claude' })] })] }
+    if (unknownAfterFirst) {
+      typeReads++
+      const missing = typeReads > 1
+      return { worktrees: [worktree({ agents: [missing ? { ...agent({ paneKey: 'tA:l', address: 'term_a' }), agentType: undefined } : agent({ paneKey: 'tA:l', address: 'term_a', agentType: 'claude' })] })] }
+    }
+    const type = readTypes.shift() ?? 'claude'
+    return { worktrees: [worktree({ agents: [agent({ paneKey: 'tA:l', address: 'term_a', agentType: type })] })] }
+  }
   if (key === 'terminal list') return { terminals: [{ handle: 'term_a', tabId: 'tA', leafId: 'l' }] }
   if (key === 'bot list') return { bots: [{ id: 'b', name: 'acme bot', agent: botType }] }
   if (key === 'orchestration worker-list') return { workers: [] }
@@ -21,7 +33,7 @@ main.setCliRunnerForTests(async (args) => {
   if (key === 'terminal send') { sent.push(args); return { accepted: true } }
   throw new Error(`unexpected ${key}`)
 })
-afterEach(async () => { readTypes = []; botType = 'claude'; sent.length = 0; await removeTempDirs() })
+afterEach(async () => { readTypes = []; duplicateRows = false; unknownAfterFirst = false; typeReads = 0; botType = 'claude'; sent.length = 0; await removeTempDirs() })
 
 const host = () => mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: '', refreshSeconds: 20, pricePerMillion: '' } })
 
@@ -75,6 +87,44 @@ test('masked unsafe agent types are compared raw before a send', async () => {
   result = await same.request('graph.chat.send', { id: 'tA:l', text: 'Keep the acme route one more release', shown: 'term_a', shownSession: null }) as { ok: boolean }
   assert.equal(result.ok, true)
   await same.deactivate()
+})
+
+test('a missing fresh agent type blocks a known pane send', async () => {
+  unknownAfterFirst = true
+  const w = await mountWorker(main, { host: host() })
+  await w.request('graph.snapshot', { fresh: true })
+  const result = await w.request('graph.chat.send', { id: 'tA:l', text: 'Keep the acme route one more release', shown: 'term_a', shownSession: null }) as { ok: boolean }
+  assert.equal(result.ok, false)
+  assert.equal(sent.length, 0)
+  await w.deactivate()
+})
+
+test('a missing type blocks a send while the first storage read waits', async () => {
+  unknownAfterFirst = true
+  let release!: () => void
+  const held = new Promise<void>((resolve) => { release = resolve })
+  const slow = { ...main, default: (orca: Parameters<typeof main.default>[0]) => main.default({ ...orca, storage: { ...orca.storage, get: async () => { await held; return null } } } as never) }
+  const w = await mountWorker(slow as typeof main, { host: host() })
+  let ended = false
+  const first = w.request('graph.snapshot', { fresh: true }).then(() => { ended = true })
+  await new Promise<void>((resolve) => setTimeout(resolve, 30))
+  assert.equal(ended, false)
+  const result = await w.request('graph.chat.send', { id: 'tA:l', text: 'Keep the acme route one more release', shown: 'term_a', shownSession: null }) as { ok: boolean; message?: string }
+  assert.equal(result.ok, false)
+  assert.equal(sent.length, 0)
+  release()
+  await first
+  await w.deactivate()
+})
+
+test('duplicate fresh pane rows with a missing first type do not send', async () => {
+  duplicateRows = true
+  const w = await mountWorker(main, { host: host() })
+  await w.request('graph.snapshot', { fresh: true })
+  const result = await w.request('graph.chat.send', { id: 'tA:l', text: 'Keep the acme route one more release', shown: 'term_a', shownSession: null }) as { ok: boolean }
+  assert.equal(result.ok, false)
+  assert.equal(sent.length, 0)
+  await w.deactivate()
 })
 
 test('worktree agent names use masked display names or the masked type', async () => {
