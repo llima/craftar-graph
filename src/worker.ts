@@ -831,6 +831,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       try {
         // Typed text with --enter reaches a shell if the agent has left its terminal since the last refresh: read
         // worktree ps again just before, and send only while the same agent is still there and recognized
+        const kept = worktreesCache.flatMap((w) => w.agents ?? []).find((a) => a.paneKey === id)
         let fresh: Awaited<ReturnType<typeof readWorktrees>>
         try {
           fresh = await readWorktrees(run)
@@ -843,8 +844,7 @@ export default function activate(orca: OrcaWorkerApi): void {
           now.hasLivePty === false ||
           now.address !== handle ||
           (now.orcaSessionId ?? null) !== (agent.orcaSessionId ?? null) ||
-          isUnknownEngine(now.agentType) ||
-          maskedType(now.agentType ?? 'unknown') !== agent.agentType
+          now.agentType !== kept?.agentType
         ) {
           return { ok: false, message: t('cg.chat.agentGone') }
         }

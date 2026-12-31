@@ -3,6 +3,8 @@ import { maskedType, buildTree } from './model'
 import * as main from './worker'
 import { agent, worktree } from '../test-support/fixtures/acme'
 import { removeTempDirs } from '../test-support/tmp'
+import { readWorktreeView } from './worktrees'
+import type { GitRunner } from './git'
 
 const DOTS = '\u2022\u2022\u2022'
 let readTypes: string[] = []
@@ -33,6 +35,7 @@ test('engine identifiers stay typed while invalid types are masked at every tree
   }
   for (const value of ['ops@acme.example', 'ghp_abcdefghij0123456789', `sk-${'a'.repeat(70)}`]) assert.equal(maskedType(value), DOTS)
   assert.equal(maskedType('a:b token=acme12345678'), `a:b token=${DOTS}`)
+  assert.equal(maskedType('a:b:sk-reviewer'), `a:b:${DOTS}`)
   const tree = buildTree({ worktrees: [worktree({ agents: [agent({ paneKey: 'tA:l', agentType: 'ops@acme.example', subagents: [{ id: 's', agentType: 'ghp_abcdefghij0123456789', description: null, state: 'working', startedAt: 1 }] })] })], terminals: [], dispatches: [], runs: [] })
   assert.equal(tree.agents['tA:l'].agentType, DOTS)
   assert.equal(tree.agents['tA:l'].shellLabel, DOTS)
@@ -47,7 +50,7 @@ test('engine identifiers stay typed while invalid types are masked at every tree
   }
 })
 
-test('masked unsafe agent types can send and a changed fresh engine cannot', async () => {
+test('masked unsafe agent types are compared raw before a send', async () => {
   readTypes = ['ops@acme.example', 'ops@acme.example']
   const w = await mountWorker(main, { host: host() })
   await w.request('graph.snapshot', { fresh: true })
@@ -57,11 +60,37 @@ test('masked unsafe agent types can send and a changed fresh engine cannot', asy
   await w.deactivate()
 
   sent.length = 0
-  readTypes = ['claude', 'codex']
+  readTypes = ['ops@acme.example', 'dev@acme.example']
   const next = await mountWorker(main, { host: host() })
   await next.request('graph.snapshot', { fresh: true })
   result = await next.request('graph.chat.send', { id: 'tA:l', text: 'Keep the acme route one more release', shown: 'term_a', shownSession: null }) as { ok: boolean }
   assert.equal(result.ok, false)
   assert.equal(sent.length, 0)
   await next.deactivate()
+
+  sent.length = 0
+  readTypes = ['ops@acme.example', 'ops@acme.example']
+  const same = await mountWorker(main, { host: host() })
+  await same.request('graph.snapshot', { fresh: true })
+  result = await same.request('graph.chat.send', { id: 'tA:l', text: 'Keep the acme route one more release', shown: 'term_a', shownSession: null }) as { ok: boolean }
+  assert.equal(result.ok, true)
+  await same.deactivate()
+})
+
+test('worktree agent names use masked display names or the masked type', async () => {
+  const git: GitRunner = async (_cwd, args) => {
+    const cmd = args.join(' ')
+    if (cmd.startsWith('worktree list')) return { code: 0, out: 'worktree /home/acme/shop\0HEAD a\0branch refs/heads/main\0\0' }
+    if (cmd.startsWith('status')) return { code: 0, out: '# branch.head main\0# branch.upstream origin/main\0# branch.ab +0 -0\0' }
+    if (cmd === 'remote') return { code: 0, out: 'origin\n' }
+    if (cmd.startsWith('symbolic-ref')) return { code: 0, out: 'refs/remotes/origin/main\n' }
+    if (cmd.startsWith('rev-list')) return { code: 0, out: '0\n' }
+    if (cmd.startsWith('merge-base')) return { code: 0, out: '' }
+    if (cmd.startsWith('log')) return { code: 0, out: '1\n' }
+    return { code: 1, out: '' }
+  }
+  for (const [raw, expected] of [[agent({ paneKey: 'tA:l', agentType: 'sk-reviewer' }), 'sk-reviewer'], [agent({ paneKey: 'tA:l', agentType: 'sk-reviewer', displayName: 'ops@acme.example' }), DOTS]] as const) {
+    const view = await readWorktreeView({ git, allowed: new Set(), orca: [worktree({ path: '/home/acme/shop', repo: 'acme-shop', agents: [raw] })], now: Date.now(), exists: () => true, platform: 'linux' })
+    assert.equal(view.rows[0]?.facts.find((f) => f.label === 'Agents')?.value, expected)
+  }
 })
