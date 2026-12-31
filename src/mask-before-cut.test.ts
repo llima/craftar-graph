@@ -36,6 +36,12 @@ afterEach(async () => { failure = new Error(`${PAD}${secret} tail`); treeFails =
 const host = () => mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: '', refreshSeconds: 20, pricePerMillion: '' } })
 
 test('maskedLine bounds words before masking and cuts only at spaces', () => {
+  for (const c of ['\u061c', '\u200b', '\u2060', '\u00ad', '\ufeff', '\u3164', '\u{e0041}']) {
+    assert.equal(maskedLine(`mail ana@ac${c}me.example now`), `mail ${DOTS} now`)
+    assert.equal(main.shortError(new Error(`key gh${c}p_abcdefghij0123456789 now`)), `key ${DOTS} now`)
+  }
+  assert.equal(maskedLine('a\u0000b\u0007c'), 'a b c')
+  assert.equal(maskedLine('\u200b'), '')
   assert.equal(maskedLine(`Command failed: ${'x'.repeat(300_000)} now`), 'Command failed: \u2026 now')
   assert.equal(maskedLine('x'.repeat(2_000)), 'x'.repeat(2_000))
   const many = maskedLine('word '.repeat(3_000))

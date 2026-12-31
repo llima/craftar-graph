@@ -99,7 +99,9 @@ const LINE_MAX = 8_000
 
 /** A text from outside on one line, its secrets masked. A caller cuts it after this, never before: half a secret is no longer known for one. */
 export function maskedLine(text: string): string {
-  let s = squash(text).replace(/\S+/g, (word) => word.length > WORD_MAX ? '\u2026' : word)
+  // Remove invisible splits before masking.
+  let s = squash(text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, ''))
+    .replace(/\S+/g, (word) => word.length > WORD_MAX ? '\u2026' : word)
   if (s.length > LINE_MAX) {
     const end = s.lastIndexOf(' ', LINE_MAX)
     s = end < 0 ? '' : s.slice(0, end)

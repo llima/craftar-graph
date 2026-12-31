@@ -91,10 +91,6 @@ function frontmatter(text: string): Map<string, Value> | null {
   return keys
 }
 
-/** One text of the record on one line, its secrets masked, once no character nobody sees (a direction mark, a zero width space) can split one. */
-const clean = (text: string): string =>
-  maskedLine(text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, ''))
-
 const cut = (text: string): string => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX - 1).replace(/[\ud800-\udbff]$/, '').trimEnd()}\u2026` : text)
 
 /** A list as one text; null when it is no list or one of its items is blank. */
@@ -102,7 +98,7 @@ function listText(value: Value | undefined): string | null {
   if (!Array.isArray(value) || value.some((v) => v.trim() === '')) return null
   let text = ''
   for (const v of value) {
-    const item = clean(v)
+    const item = maskedLine(v)
     if (!item) return null
     text += (text ? '; ' : '') + item
     if (text.length > TEXT_MAX) break // the rest is cut anyway
@@ -134,7 +130,7 @@ export function parseAutonomy(text: string, now: number): Autonomy | null {
   const may = listText(keys.get('scope'))
   const asks = keys.has('asks') ? listText(keys.get('asks')) : ''
   const limit = keys.get('until')
-  const until = typeof limit === 'string' ? cut(clean(limit)) : ''
+  const until = typeof limit === 'string' ? cut(maskedLine(limit)) : ''
   const ends = keys.get('ends')
   const end = ends === undefined ? Infinity : dayAfter(ends)
   if (since === null || !may || asks === null || !until || end === null) return null
