@@ -10,8 +10,7 @@ import { createDrawerController, type DrawerState } from './canvas/drawer-contro
 import { t } from './i18n'
 import { parseAutonomy } from './autonomy'
 import { canvasErrorText } from './canvas/app-text'
-import { recordOf } from './today-store'
-import { todayEntries, newTodayMemory } from './today'
+import { readRecord, recordOf } from './today-store'
 import { agent, worktree } from '../test-support/fixtures/acme'
 import { removeTempDirs } from '../test-support/tmp'
 
@@ -40,9 +39,19 @@ afterEach(async () => { failure = new Error(`${PAD}${secret} tail`); treeFails =
 const host = () => mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: '', refreshSeconds: 20, pricePerMillion: '' } })
 
 test('maskedLine bounds words before masking and cuts only at spaces', () => {
-  for (const c of ['\u061c', '\u200b', '\u2060', '\u00ad', '\ufeff', '\u3164', '\u{e0041}']) {
-    assert.equal(maskedLine(`mail ana@ac${c}me.example now`), `mail ${DOTS} now`)
-    assert.equal(main.shortError(new Error(`key gh${c}p_abcdefghij0123456789 now`)), `key ${DOTS} now`)
+  for (const text of ['password:\u200b SECRET22 ok', 'cmd --token \u200b SECRET22', 'password:\u200b \u200b SECRET22 ok', 'sshpass -p \u200b SECRET22', '\u001b[1mpassword:\u001b[0m SECRET22 ok', 'token: \u001b[1;33mSECRET22 done', '\u001b(Bghp_abcdefghij0123456789', '\u009b32mghp_abcdefghij0123456789', 'gh\u0001p_abcdefghij0123456789', 'ana.maria@ac\u001bme.example', '\u001b[32mghp_abcdefghij0123456789\u001b[0m ok', 'gh\u001b]0;acme\u0007p_abcdefghij0123456789', 'a\u200bghp_abcdefghij0123456789', 'ghp_abcdefghij01\u200b23456789', 'ghp_abcdefghij01\ufeff23456789', 'mail ana@ac\u200bme.example now', 'passw\u200bord="my ana@x.example phrase" end']) {
+    assert.equal(maskedLine(text), DOTS)
+    assert.equal(main.shortError(new Error(text)), DOTS)
+  }
+  const first = 'password:\u200b SECRET22 ok'
+  const firstYaml = `---\nschema: 1\nkind: autonomy\ngranted: 2026-12-24T13:38:00Z\nscope: [\"technical choices\"]\nasks: [\"release\"]\nuntil: ${JSON.stringify(first)}\n---\n`
+  assert.equal(parseAutonomy(firstYaml, new Date(2026, 11, 26, 12).getTime())?.until, DOTS)
+  const splitUntil = 'see password=\u0001\"SECRET my SECRET\" ok'
+  const splitYaml = `---\nschema: 1\nkind: autonomy\ngranted: 2026-12-24T13:38:00Z\nscope: [\"technical choices\"]\nasks: [\"release\"]\nuntil: ${JSON.stringify(splitUntil)}\n---\n`
+  assert.equal(parseAutonomy(splitYaml, new Date(2026, 11, 26, 12).getTime())?.until, DOTS)
+  for (const text of [first, '\u001b[1mpassword:\u001b[0m SECRET22 ok']) {
+    const note = collectAccounts({ claude: { accounts: [{ id: 'acme-id' }], activeAccountId: 'acme-id' }, rateLimits: { claude: { provider: 'claude', status: 'error', error: text } } })[0]?.note
+    assert.equal(note, DOTS)
   }
   assert.equal(maskedLine('a\u0000b\u0007c'), 'abc')
   assert.equal(maskedLine('\u200b'), '')
@@ -54,8 +63,10 @@ test('maskedLine bounds words before masking and cuts only at spaces', () => {
   const before = 'word '.repeat(1_598)
   assert.equal(maskedLine(before + 'ana.maria@acme.example tail'), before.trimEnd())
   assert.equal(maskedLine('  one\n\t two  '), 'one two')
-  assert.equal(maskedLine('mail ana@ac\ufeffme.example now'), `mail ${DOTS} now`)
+  assert.equal(maskedLine('mail ana@ac\ufeffme.example now'), DOTS)
   assert.equal(maskedLine('one \u200b two'), 'one two')
+  assert.equal(maskedLine('curl -u a\u0085na:acmevalue1 ok'), DOTS)
+  assert.equal(maskedLine('https://ana:acmevalue1\u0085@acme.example/x'), DOTS)
   assert.equal(maskedLine('\n--api-key acmevalue12 now'), `--api-key ${DOTS} now`)
 })
 
@@ -75,24 +86,28 @@ test('long words end the readable line before every outside text is masked', () 
     assert.equal(note, expected)
   }
   assert.equal(maskedLine(`key ghp_abcdefghij0123456789 ${blob} x`), `key ${DOTS} \u2026`)
+  assert.equal(maskedLine(`${'x'.repeat(1_500)}\ufeff${'x'.repeat(1_500)} tail`), '\u2026')
+  assert.equal(maskedLine(`key gh\u200bp_abcdefghij0123456789 ${blob} tail`), DOTS)
 })
 
 test('invisible splits and terminal controls are masked before display', () => {
   for (const value of ['gh\u0001p_abcdefghij0123456789', 'ana.maria@ac\u001bme.example', '\u001b[32mghp_abcdefghij0123456789\u001b[0m ok', '\u001b]8;;https://acme.example\u0007ghp_abcdefghij0123456789\u001b]8;;\u0007']) {
-    assert.equal(maskSecrets(value), value.includes(' ok') ? `${DOTS} ok` : DOTS)
-    assert.equal(main.shortError(new Error(value)), value.includes(' ok') ? `${DOTS} ok` : DOTS)
+    assert.equal(maskedLine(value), DOTS)
+    assert.equal(main.shortError(new Error(value)), DOTS)
   }
-  assert.equal(maskSecrets('gh\u001b]0;acme\u0007p_abcdefghij0123456789'), DOTS)
   assert.equal(maskedLine('\u001b]0;acme title\u001b\\ready'), 'ready')
   assert.equal(maskedLine('one\ttwo\nthree\u0085four'), 'one two three four')
+  assert.equal(maskedLine('\u001b[31mfailed:\u001b[0m no such file'), 'failed: no such file')
+  assert.equal(maskedLine('the Persian word \u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645'), 'the Persian word \u0645\u06cc\u062e\u0648\u0627\u0647\u0645')
+  assert.equal(maskedLine('mail ana@acme.example now'), `mail ${DOTS} now`)
 })
 
-test('invisible joiners reveal split secrets while ordinary joiners stay intact', () => {
-  for (const value of ['a\u200bghp_abcdefghij0123456789', 'ghp_abcdefghij01\u200b23456789', 'ghp_abcdefghij01\ufeff23456789', 'ana@ac\u200bme.example', 'ana.\u200bmaria@acme.example']) assert.equal(maskSecrets(value), DOTS)
-  assert.equal(maskSecrets('passw\u200bord="my ana@x.example phrase" end'), `password=${DOTS} end`)
-  const family = '\u{1f468}\u200d\u{1f469}\u200d\u{1f467}'
-  for (const value of [`hello ${family}`, `hello ${family}\ufe0f`, '\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645', '\u001b[32mplain\u001b[0m']) assert.equal(maskSecrets(value), value)
-  assert.equal(maskSecrets(`${family} mail ana@acme.example`), `${family} mail ${DOTS}`)
+test('invisible joins hide split secrets and are removed without one', () => {
+  for (const value of ['x\u001b(Bghp_abcdefghij01', '\u001b(Bghp_abcdefghij01', '\u001b(Bsk-acme ', '\n--api-key\u200b acmevalue12 now', 'token\u200b=\u001b[0m']) assert.equal(maskedLine(value), DOTS)
+  assert.equal(maskedLine('\u001b(Bready'), 'ready')
+  for (const value of ['a\u200bghp_abcdefghij0123456789', 'ghp_abcdefghij01\u200b23456789', 'ghp_abcdefghij01\ufeff23456789', 'ana@ac\u200bme.example', 'ana.\u200bmaria@acme.example']) assert.equal(maskedLine(value), DOTS)
+  assert.equal(maskedLine('passw\u200bord="my ana@x.example phrase" end'), DOTS)
+  assert.equal(maskedLine('hello \u{1f468}\u200d\u{1f469}\u200d\u{1f467}'), 'hello \u{1f468}\u{1f469}\u{1f467}')
 })
 
 test('shortError masks before its 200 character cut', () => {
@@ -182,10 +197,8 @@ test('drawer read errors are masked', async () => {
   assert.equal((last as DrawerState | null)?.error, 'read failed \u2026')
 })
 
-test('task titles with invisible email splits are masked through Today storage', () => {
-  const tree = buildTree({ worktrees: [worktree({ agents: [agent({ paneKey: 'tA:l', taskTitle: 'Write to ana@ac\u200bme.example', state: 'waiting' })] })], terminals: [], dispatches: [], runs: [] })
-  const entries = todayEntries({ tree, mem: newTodayMemory(1), accounts: [], now: 2 })
-  assert.equal(tree.agents['tA:l'].title, `Write to ${DOTS}`)
-  assert.equal(entries[0]?.title, `Write to ${DOTS}`)
-  assert.equal(recordOf(1, entries, 2).entries[0]?.title, `Write to ${DOTS}`)
+test('Today storage masks invisible email splits on entry and read', () => {
+  const raw = { kind: 'waiting' as const, id: 'id', at: 2, title: 'Write to ana@ac\u200bme.example', line: '', agentId: null }
+  assert.equal(recordOf(1, [raw], 2).entries[0]?.title, DOTS)
+  assert.equal(readRecord({ v: 1, since: 1, entries: [raw] }, 2)?.entries[0]?.title, DOTS)
 })

@@ -74,7 +74,7 @@ test('until and scope mask a secret across the old cut and replace an overlong w
   const expected = `visible \u2022\u2022\u2022`
   const r = parseAutonomy(file({ until: prefix + secret, scope: JSON.stringify([scopePrefix + secret, 'visible ' + 'q'.repeat(2_001)]) }), NOW)!
   assert.equal(r.until, expected)
-  assert.equal(r.may, `${expected}; visible \u2026`)
+  assert.equal(r.may, `\u2022\u2022\u2022; visible \u2026`)
 })
 
 test('a secret is masked in its own item and hides no other', () => {
@@ -102,14 +102,17 @@ test('a file at its limit is read in little time', () => {
   assert.ok(performance.now() - start < 1_000)
 })
 
-test('a character nobody can see hides no secret and makes no text', () => {
+test('a character nobody can see hides a whole text when a secret could be split', () => {
   for (const c of ['\u061c', '\u200b', '\u2060', '\u00ad', '\ufeff', '\u3164', '\u{e0041}']) {
     const name = c.codePointAt(0)!.toString(16)
     assert.equal(parseAutonomy(file({ scope: JSON.stringify([c]) }), NOW), null, `scope of ${name}`)
     assert.equal(parseAutonomy(file({ until: c }), NOW), null, `until of ${name}`)
     const r = parseAutonomy(file({ until: `mail ana@ac${c}me.example`, scope: JSON.stringify([`gh${c}p_abcdefghij0123456789`, `me${c}rge`]) }), NOW)
-    assert.deepEqual([r?.until, r?.may], ['mail \u2022\u2022\u2022', '\u2022\u2022\u2022; merge'], name)
+    assert.deepEqual([r?.until, r?.may], ['\u2022\u2022\u2022', '\u2022\u2022\u2022; merge'], name)
   }
+  const until = parseAutonomy(file({ until: 'password:\u200b SECRET22 ok' }), NOW)
+  assert.deepEqual([until?.until, until?.may], ['\u2022\u2022\u2022', 'technical choices; fixes after a review'])
+  assert.equal(parseAutonomy(file({ until: 'see password=\u0001\"SECRET my SECRET\" ok' }), NOW)?.until, '\u2022\u2022\u2022')
 })
 
 /** A workspace with the record in its place; gives the workspace and the initiative's folder. */

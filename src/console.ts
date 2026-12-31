@@ -9,10 +9,6 @@
 
 const DOTS = '•••'
 
-/** Terminal sequences, control characters and invisible ones, tabs and line breaks apart. */
-const NOBODY_SEES = /\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b\[[0-?]*[ -/]*[@-~]|[\u0000-\u0008\u000e-\u001f\u007f-\u0084\u0086-\u009f\p{Cf}\p{Default_Ignorable_Code_Point}]/gu
-const seen = (text: string): string => text.replace(NOBODY_SEES, '')
-
 /** Names after which a value is a secret: `API_KEY=…`, `--token …`, `"password": "…"`. */
 const SECRET_NAME = String.raw`[\w.-]*(?:api[_-]?key|access[_-]?key|private[_-]?key|secret|token(?!s)|passwd|password|passphrase|pwd|credential|auth[_-]?key|bearer|cookie|session[_-]?id|pairing[_-]?code|пароль|токен(?!ов|ы)|ключ(?!ев|и))[\w.-]*`
 
@@ -55,22 +51,10 @@ function maskRuns(s: string): string {
 }
 
 /** Everything that looks like a key, a token, a password or an e-mail address becomes dots. */
-function masks(text: string): string {
+export function maskSecrets(text: string): string {
   let s = text
   for (const [re, to] of MASKS) s = s.replace(re, to)
   return maskRuns(s)
-}
-
-/** Mask across invisible splits while keeping harmless joiners and emoji formatting. */
-export function maskSecrets(text: string): string {
-  let first = masks(text)
-  if (seen(text) === text) return first
-  // Both passes are needed: 'a\u200bghp_...' is only known with it in, 'gh\u200bp_...' only without it.
-  // A word joined to a secret goes whole because removing its invisible split can expose the secret.
-  first = first.replace(/[\S\ufeff]+/g, (word) => word.includes(DOTS) && seen(word) !== word ? DOTS : word)
-  const bare = seen(first)
-  const again = masks(bare)
-  return again === bare ? first : again
 }
 
 /** Orca gives a branch as its full ref; every place that shows one shows its short name. */
@@ -112,11 +96,17 @@ const squash = (s: string): string => s.replace(/\s+/g, ' ').trim()
 const WORD_MAX = 2_000
 /** What is read of one line, far above what any place shows of it. */
 const LINE_MAX = 8_000
+/** Terminal sequences and characters that can split or stand in for secret text. */
+const NOBODY_SEES = /(?:\u001b[\]PX^_]|[\u0090\u0098\u009d-\u009f])[^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|\u001b[ -/]+[0-~]|[\u0000-\u0008\u000e-\u001f\u007f-\u009f\p{Cf}\p{Default_Ignorable_Code_Point}]/gu
+const withoutInvisible = (s: string): string => s.replace(NOBODY_SEES, (x) => x === '\u0085' ? ' ' : '')
+const spacedInvisible = (s: string): string => s.replace(NOBODY_SEES, ' ')
+// The form 1.2.0 masked for autonomy text.
+const autonomy120Invisible = (s: string): string => s.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '').replace(/\s+/g, ' ').trim()
 
 /** A text from outside on one line, its secrets masked. A caller cuts it after this, never before: half a secret is no longer known for one. */
 export function maskedLine(text: string): string {
   // Keep leading space so flags such as --api-key stay recognizable; squash trims at the end.
-  let s = text.replace(/(?:[^\S\ufeff]|\u0085)+/g, ' ')
+  let s = text.replace(/(?:[^\S\ufeff])+/g, ' ')
   let longWord = false
   // Text ends at the first longer word, since what follows may be the value of a name that went with it.
   for (const match of s.matchAll(/[\S\ufeff]+/g)) {
@@ -130,8 +120,21 @@ export function maskedLine(text: string): string {
     const end = s.lastIndexOf(' ', LINE_MAX)
     s = end < 0 ? '' : s.slice(0, end)
   }
-  s = squash(seen(maskSecrets(s)))
-  return longWord ? `${s}${s ? ' ' : ''}\u2026` : s
+  if (s.search(NOBODY_SEES) < 0) {
+    const clean = squash(maskSecrets(s))
+    return longWord ? `${clean}${clean ? ' ' : ''}\u2026` : clean
+  }
+  // Such a character can split a secret or stand in its place, so one hit hides the whole line.
+  const bare = withoutInvisible(s)
+  const forms = [s, bare, spacedInvisible(s), autonomy120Invisible(s)]
+  for (const [index, form] of forms.entries()) {
+    const variants = index === 0 ? [form] : [form, squash(form)]
+    for (const variant of variants) {
+      if (maskSecrets(variant) !== variant) return DOTS
+    }
+  }
+  const clean = squash(bare)
+  return longWord ? `${clean}${clean ? ' ' : ''}\u2026` : clean
 }
 
 /** A command without its wrapping: directory changes, variable set up, time limits; the home folder becomes `~`. */
