@@ -14,7 +14,7 @@
 import type { OrcaWorkerApi, Disposable } from 'orca/worker'
 import { homedir } from 'node:os'
 import type { Tree, RawWorktreeWithPR } from './types'
-import { buildTree, liveTree } from './model'
+import { buildTree, liveTree, maskedType } from './model'
 import { maskSecrets, maskedLine } from './console'
 import { orcaJson } from './json-answer'
 import { installCanvasConsoles, type CanvasConsoles, type LogLine } from './canvas-console'
@@ -531,7 +531,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       const bots: CanvasExtras['bots'] = lastBotRows.map((b) => ({
         id: b.id,
         name: maskSecrets(b.name),
-        agent: maskSecrets(b.agent),
+        agent: maskedType(b.agent),
         paused: b.paused,
         chats: b.chats,
         avatar: readBotAvatar(getHome(), b.name, avatarCache),
@@ -844,7 +844,7 @@ export default function activate(orca: OrcaWorkerApi): void {
           now.address !== handle ||
           (now.orcaSessionId ?? null) !== (agent.orcaSessionId ?? null) ||
           isUnknownEngine(now.agentType) ||
-          now.agentType !== agent.agentType
+          maskedType(now.agentType ?? 'unknown') !== agent.agentType
         ) {
           return { ok: false, message: t('cg.chat.agentGone') }
         }

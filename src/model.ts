@@ -26,6 +26,11 @@ import { dropWrappers, maskSecrets, shortBranch, shortCommand, shortPath } from 
 import { t } from './i18n'
 import { askedText } from './question'
 
+/** Agent types are identifiers; other strings still go through secret masking. */
+export function maskedType(type: string): string {
+  return /^(?=.{1,64}$)[a-z-]+(?::[a-z-]+)?$/.test(type) ? type : maskSecrets(type)
+}
+
 export { type EdgeSource, type NodeState, type TreeAgent, type TreeProject, type TreeWorktree, type TreeSubagent, type Tree, type RunHandles } from './types'
 
 /** Source label lookup; must be called at render time to get localized text. */
@@ -292,7 +297,7 @@ export function buildTree(input: {
 
       const subagents: TreeSubagent[] = (a.subagents ?? []).map((s) => ({
         id: s.id,
-        agentType: masked(s.agentType) ?? s.agentType,
+        agentType: maskedType(s.agentType),
         description: cleanText(masked(dropWrappers(s.description))),
         state: mapState(s.state),
         startedAt: s.startedAt ?? null,
@@ -547,8 +552,8 @@ export function buildTree(input: {
       handle: b.address,
       orcaSessionId: b.orcaSessionId,
       role: b.role,
-      agentType: masked(b.agentType) ?? b.agentType,
-      shellLabel: shellLabel(masked(b.agentType) ?? b.agentType),
+      agentType: maskedType(b.agentType),
+      shellLabel: shellLabel(maskedType(b.agentType)),
       state: b.state,
       stateSince: b.stateSince,
       updatedAt: b.updatedAt,
