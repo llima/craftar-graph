@@ -10,6 +10,7 @@
 
 import { createHash } from 'node:crypto'
 import { t } from './i18n'
+import { maskedLine } from './console'
 
 export type LimitWindow = { label: string; used: number; resetsAt: number | null }
 export type Account = { key: string; provider: string; label: string; active: boolean; plan: string | null; windows: LimitWindow[]; note: string | null }
@@ -35,7 +36,8 @@ export function fingerprint(provider: string, identity: string): string {
 }
 
 function clean(v: unknown): string | null {
-  return typeof v === 'string' && v.trim() && !v.includes('@') ? v.trim() : null
+  if (typeof v !== 'string' || !v.trim() || v.includes('@')) return null
+  return maskedLine(v) || null
 }
 
 type RawWindow = { usedPercent?: number; windowMinutes?: number; resetsAt?: number } | null | undefined
@@ -69,7 +71,7 @@ export function parseLimits(result: unknown): SubLimit[] {
     out.push({
       provider: key,
       label: PROVIDER_LABEL[key] ?? key,
-      plan: typeof v.planType === 'string' ? v.planType : null,
+      plan: clean(v.planType),
       windows,
       at: typeof v.updatedAt === 'number' && v.updatedAt > 0 ? v.updatedAt : null,
     })

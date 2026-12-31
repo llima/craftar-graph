@@ -15,7 +15,7 @@ import type { OrcaWorkerApi, Disposable } from 'orca/worker'
 import { homedir } from 'node:os'
 import type { Tree, RawWorktreeWithPR } from './types'
 import { buildTree, liveTree } from './model'
-import { maskSecrets } from './console'
+import { maskSecrets, maskedLine } from './console'
 import { orcaJson } from './json-answer'
 import { installCanvasConsoles, type CanvasConsoles, type LogLine } from './canvas-console'
 import { findOrcaCli } from './orca-cli'
@@ -95,10 +95,10 @@ function delay(ms: number): Promise<void> {
   })
 }
 
-/** Error message shortened, whitespace collapsed, and secrets masked. */
+/** An error's message on one line for a page: masked whole, then cut. */
 export function shortError(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e)
-  return maskSecrets(m.replace(/\s+/g, ' ').slice(0, 200))
+  return maskedLine(m).slice(0, 200)
 }
 
 let runnerOverride: CliRunner | null = null
@@ -379,7 +379,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       })
     } catch (e) {
       // Keep last tree on error, set error message
-      treeError = maskSecrets(shortError(e))
+      treeError = shortError(e)
     }
 
     // Read accounts (cached for 60s), raw answer never leaves the parsing function
@@ -394,7 +394,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         const { store, changed } = recordSamples(sampleStore, accountList, now)
         if (changed) sampleStore = store
       } catch (e) {
-        accountError = maskSecrets(shortError(e))
+        accountError = shortError(e)
       }
     }
 
@@ -531,7 +531,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       const bots: CanvasExtras['bots'] = lastBotRows.map((b) => ({
         id: b.id,
         name: maskSecrets(b.name),
-        agent: b.agent,
+        agent: maskSecrets(b.agent),
         paused: b.paused,
         chats: b.chats,
         avatar: readBotAvatar(getHome(), b.name, avatarCache),
@@ -751,7 +751,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         } catch (e) {
           // An answer from Orca is a refusal; none at all (a time limit, a crash) leaves it unknown
           if (typeof (e as { code?: unknown } | null)?.code !== 'string') return { ok: false, message: t('cg.close.notConfirmed') }
-          return { ok: false, message: t('cg.close.refused', { why: maskSecrets(String((e as Error)?.message ?? e)).slice(0, 200) }) }
+          return { ok: false, message: t('cg.close.refused', { why: shortError(e) }) }
         }
         void refresh()
         return { ok: true }

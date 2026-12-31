@@ -6,7 +6,7 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, type Stats } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import type { Autonomy } from './types'
-import { maskSecrets } from './console'
+import { maskedLine } from './console'
 
 /** What stands at a path. `is` tells one file from another put in its place. */
 export type Seen = { dir: boolean; file: boolean; size: number; is: string }
@@ -21,8 +21,6 @@ export type AutonomyFs = {
 const MAX_BYTES = 262_144
 /** The longest text of the record that is drawn. */
 const TEXT_MAX = 240
-/** What is read of one item: masking reads a text many times over, so a very long one would hold the worker up. */
-const ITEM_MAX = 2_000
 /** The name of an initiative's folder, which its run's folder shares. */
 const INITIATIVE = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]{0,63}$/
 
@@ -95,7 +93,7 @@ function frontmatter(text: string): Map<string, Value> | null {
 
 /** One text of the record on one line, its secrets masked, once no character nobody sees (a direction mark, a zero width space) can split one. */
 const clean = (text: string): string =>
-  maskSecrets(text.slice(0, ITEM_MAX).replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '').replace(/\s+/g, ' ').trim()).trim()
+  maskedLine(text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, ''))
 
 const cut = (text: string): string => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX - 1).replace(/[\ud800-\udbff]$/, '').trimEnd()}\u2026` : text)
 

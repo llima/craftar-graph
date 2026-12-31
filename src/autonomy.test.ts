@@ -67,6 +67,16 @@ test('its texts are one line each, without control or direction characters, and 
   assert.deepEqual([r?.may, r?.until], ['merge in dev; <b>x</b>', 'a day'])
 })
 
+test('until and scope mask a secret across the old cut and replace an overlong word', () => {
+  const prefix = 'visible' + ' '.repeat(1_990)
+  const scopePrefix = 'visible' + '\u200b'.repeat(1_990) + ' '
+  const secret = 'ana.maria@acme.example'
+  const expected = `visible \u2022\u2022\u2022`
+  const r = parseAutonomy(file({ until: prefix + secret, scope: JSON.stringify([scopePrefix + secret, 'visible ' + 'q'.repeat(2_001)]) }), NOW)!
+  assert.equal(r.until, expected)
+  assert.equal(r.may, `${expected}; visible \u2026`)
+})
+
 test('a secret is masked in its own item and hides no other', () => {
   const r = parseAutonomy(file({ scope: '["cookie: acme", "merge in dev"]', asks: '["mail ana@acme.example"]' }), NOW)
   assert.equal(r?.may, 'cookie: \u2022\u2022\u2022; merge in dev')

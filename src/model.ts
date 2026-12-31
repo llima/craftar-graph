@@ -292,7 +292,7 @@ export function buildTree(input: {
 
       const subagents: TreeSubagent[] = (a.subagents ?? []).map((s) => ({
         id: s.id,
-        agentType: s.agentType,
+        agentType: masked(s.agentType) ?? s.agentType,
         description: cleanText(masked(dropWrappers(s.description))),
         state: mapState(s.state),
         startedAt: s.startedAt ?? null,
@@ -547,8 +547,8 @@ export function buildTree(input: {
       handle: b.address,
       orcaSessionId: b.orcaSessionId,
       role: b.role,
-      agentType: b.agentType,
-      shellLabel: shellLabel(b.agentType),
+      agentType: masked(b.agentType) ?? b.agentType,
+      shellLabel: shellLabel(masked(b.agentType) ?? b.agentType),
       state: b.state,
       stateSince: b.stateSince,
       updatedAt: b.updatedAt,
