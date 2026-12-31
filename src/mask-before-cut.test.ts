@@ -114,12 +114,14 @@ test('invisible joins hide split secrets and are removed without one', () => {
 
 test('variation selectors stay with emoji but remain unsafe elsewhere', () => {
   assert.equal(maskedLine('\u26a0\ufe0f build failed, sign in again'), '\u26a0\ufe0f build failed, sign in again')
+  assert.equal(maskedLine('\u26a0\ufe0e build failed'), '\u26a0\ufe0e build failed')
   assert.equal(maskedLine('\u2714\ufe0f merge once it is done'), '\u2714\ufe0f merge once it is done')
   assert.equal(maskedLine('gh\ufe0fp_abcdefghij0123456789'), DOTS)
   assert.equal(maskedLine('pass\ufe0eword: acmevalue1'), DOTS)
   assert.equal(maskedLine('\u26a0\ufe0f password: acmevalue1'), '\u26a0\ufe0f password: ' + DOTS)
   assert.equal(maskedLine('\u26a0\ufe0f pass\u200bword: acmevalue1'), DOTS)
   assert.equal(maskedLine('1\ufe0f\u20e3 done'), '1\u20e3 done')
+  assert.equal(maskedLine('mail ana@acme\u2139\ufe0f.example now'), DOTS)
 })
 
 test('C1 terminal strings hide split secrets and leave harmless text', () => {

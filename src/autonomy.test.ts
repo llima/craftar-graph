@@ -129,6 +129,16 @@ test('scope reads one raw character budget across items and appends one cut mark
   assert.ok(!firstAlone.includes('b'))
 })
 
+test('scope budget includes exact boundary and hidden raw text', () => {
+  const dots = '\u2022\u2022\u2022'
+  const item = 'token=' + 'a'.repeat(994)
+  const shown = Array(8).fill('token=' + dots).join('; ')
+  assert.equal(parseAutonomy(file({ scope: JSON.stringify(Array(8).fill(item)) }), NOW)?.may, shown)
+  assert.equal(parseAutonomy(file({ scope: JSON.stringify([...Array(8).fill(item), 'z']) }), NOW)?.may, shown + '\u2026')
+  assert.equal(parseAutonomy(file({ scope: JSON.stringify(['ana@acme.example' + ' '.repeat(8_001)]) }), NOW)?.may, dots + '\u2026')
+  assert.equal(parseAutonomy(file({ scope: JSON.stringify(['q'.repeat(8_001), 'z']) }), NOW)?.may, '\u2026')
+})
+
 test('a character nobody can see hides a whole text when a secret could be split', () => {
   for (const c of ['\u061c', '\u200b', '\u2060', '\u00ad', '\ufeff', '\u3164', '\u{e0041}']) {
     const name = c.codePointAt(0)!.toString(16)
@@ -145,6 +155,7 @@ test('a character nobody can see hides a whole text when a secret could be split
 test('an emoji variation selector stays with the emoji in an autonomy until', () => {
   const until = parseAutonomy(file({ until: '\u26a0\ufe0f password: acmevalue1' }), NOW)
   assert.equal(until?.until, '\u26a0\ufe0f password: \u2022\u2022\u2022')
+  assert.equal(parseAutonomy(file({ until: 'mail ana@acme\u2139\ufe0f.example now' }), NOW)?.until, '\u2022\u2022\u2022')
 })
 
 /** A workspace with the record in its place; gives the workspace and the initiative's folder. */

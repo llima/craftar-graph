@@ -141,6 +141,8 @@ test('a stored title is masked before its 300 character cut', () => {
   const title = 'x'.repeat(290) + ' ghp_abcdefghij0123456789'
   const rec = recordOf(now - 1, [entry({ at: now - 1, title })] as never, now)
   assert.equal(rec.entries[0]?.title, 'x'.repeat(290) + ' ' + dots)
+  const email = recordOf(now - 1, [entry({ at: now - 1, title: 'x'.repeat(290) + ' ana@acme.example' })] as never, now)
+  assert.equal(email.entries[0]?.title, 'x'.repeat(290) + ' ' + dots)
   const past = recordOf(now - 1, [entry({ at: now - 1, title: 'x'.repeat(301) + ' ghp_abcdefghij0123456789' })] as never, now)
   assert.equal(past.entries[0]?.title, 'x'.repeat(300))
 })
