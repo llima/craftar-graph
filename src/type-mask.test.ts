@@ -9,6 +9,7 @@ import type { GitRunner } from './git'
 const DOTS = '\u2022\u2022\u2022'
 let readTypes: string[] = []
 let duplicateRows = false
+let duplicateDifferentTypes = false
 let unknownAfterFirst = false
 let typeReads = 0
 let botType = 'claude'
@@ -17,7 +18,7 @@ main.setAntigravityForTests({ open: null })
 main.setCliRunnerForTests(async (args) => {
   const key = `${args[0]} ${args[1]}`
   if (key === 'worktree ps') {
-    if (duplicateRows) return { worktrees: [worktree({ agents: [{ ...agent({ paneKey: 'tA:l', address: 'term_a' }), agentType: undefined }, agent({ paneKey: 'tA:l', address: 'term_a', agentType: 'claude' })] })] }
+    if (duplicateRows) return { worktrees: [worktree({ agents: duplicateDifferentTypes ? [agent({ paneKey: 'tA:l', address: 'term_a', agentType: 'codex' }), agent({ paneKey: 'tA:l', address: 'term_a', agentType: 'claude' })] : [{ ...agent({ paneKey: 'tA:l', address: 'term_a' }), agentType: undefined }, agent({ paneKey: 'tA:l', address: 'term_a', agentType: 'claude' })] })] }
     if (unknownAfterFirst) {
       typeReads++
       const missing = typeReads > 1
@@ -33,7 +34,7 @@ main.setCliRunnerForTests(async (args) => {
   if (key === 'terminal send') { sent.push(args); return { accepted: true } }
   throw new Error(`unexpected ${key}`)
 })
-afterEach(async () => { readTypes = []; duplicateRows = false; unknownAfterFirst = false; typeReads = 0; botType = 'claude'; sent.length = 0; await removeTempDirs() })
+afterEach(async () => { readTypes = []; duplicateRows = false; duplicateDifferentTypes = false; unknownAfterFirst = false; typeReads = 0; botType = 'claude'; sent.length = 0; await removeTempDirs() })
 
 const host = () => mockHost({ settings: { orcaCli: '', craftarRuns: false, craftarRunsDir: '', refreshSeconds: 20, pricePerMillion: '' } })
 
@@ -119,6 +120,17 @@ test('a missing type blocks a send while the first storage read waits', async ()
 
 test('duplicate fresh pane rows with a missing first type do not send', async () => {
   duplicateRows = true
+  const w = await mountWorker(main, { host: host() })
+  await w.request('graph.snapshot', { fresh: true })
+  const result = await w.request('graph.chat.send', { id: 'tA:l', text: 'Keep the acme route one more release', shown: 'term_a', shownSession: null }) as { ok: boolean }
+  assert.equal(result.ok, false)
+  assert.equal(sent.length, 0)
+  await w.deactivate()
+})
+
+test('a pane listed twice with two types sends nothing', async () => {
+  duplicateRows = true
+  duplicateDifferentTypes = true
   const w = await mountWorker(main, { host: host() })
   await w.request('graph.snapshot', { fresh: true })
   const result = await w.request('graph.chat.send', { id: 'tA:l', text: 'Keep the acme route one more release', shown: 'term_a', shownSession: null }) as { ok: boolean }
