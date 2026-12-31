@@ -114,7 +114,7 @@ export function costView(input: {
     wsByKey.set(wtId, {
       id: `ws:${wtId}`,
       label: maskSecrets(workspaceLabel(wt)),
-      project: wt.repo ?? null,
+      project: wt.repo ? maskSecrets(wt.repo) : null,
       tokens,
       sessions: sessionCount,
       pr: prOf(wt),

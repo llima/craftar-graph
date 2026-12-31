@@ -92,6 +92,47 @@ export function shortPath(s: string, platform: NodeJS.Platform = process.platfor
 
 const squash = (s: string): string => s.replace(/\s+/g, ' ').trim()
 
+/** The masks' time grows with the square of a word's length. */
+const WORD_MAX = 2_000
+/** What is read of one line, far above what any place shows of it. */
+const LINE_MAX = 8_000
+/** Terminal sequences and characters that can split or stand in for secret text. */
+const NOBODY_SEES = /(?:\u001b[\]PX^_]|[\u0090\u0098\u009d-\u009f])[^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|\u001b[ -/]+[0-~]|(?!(?<=(?!\p{L})\p{Extended_Pictographic})[\ufe0e\ufe0f])[\u0000-\u0008\u000e-\u001f\u007f-\u009f\p{Cf}\p{Default_Ignorable_Code_Point}]/gu
+const withoutInvisible = (s: string): string => s.replace(NOBODY_SEES, (x) => x === '\u0085' ? ' ' : '')
+const spacedInvisible = (s: string): string => s.replace(NOBODY_SEES, ' ')
+// The form 1.2.0 masked for autonomy text.
+const autonomy120Invisible = (s: string): string => s.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '').replace(/\s+/g, ' ').trim()
+
+/** A text from outside on one line, its secrets masked. A caller cuts it after this, never before: half a secret is no longer known for one. */
+export function maskedLine(text: string): string {
+  // Keep leading space so flags such as --api-key stay recognizable; squash trims at the end.
+  let s = text.replace(/(?:[^\S\ufeff])+/g, ' ')
+  let longWord = false
+  // Text ends at the first longer word, since what follows may be the value of a name that went with it.
+  for (const match of s.matchAll(/[\S\ufeff]+/g)) {
+    if (match[0].length > WORD_MAX) {
+      s = s.slice(0, match.index).trimEnd()
+      longWord = true
+      break
+    }
+  }
+  if (!longWord && s.length > LINE_MAX) {
+    const end = s.lastIndexOf(' ', LINE_MAX)
+    s = end < 0 ? '' : s.slice(0, end)
+  }
+  if (s.search(NOBODY_SEES) < 0) {
+    const clean = squash(maskSecrets(s))
+    return longWord ? `${clean}${clean ? ' ' : ''}\u2026` : clean
+  }
+  // Such a character can split a secret or stand in its place, so one hit hides the whole line.
+  const bare = withoutInvisible(s)
+  const spaced = spacedInvisible(s)
+  const forms = new Set([s, bare, squash(bare), spaced, squash(spaced), autonomy120Invisible(s)])
+  for (const form of forms) if (maskSecrets(form) !== form) return DOTS
+  const clean = squash(bare)
+  return longWord ? `${clean}${clean ? ' ' : ''}\u2026` : clean
+}
+
 /** A command without its wrapping: directory changes, variable set up, time limits; the home folder becomes `~`. */
 export function shortCommand(raw: string): string {
   let s = squash(raw)

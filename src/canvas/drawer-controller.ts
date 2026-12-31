@@ -3,7 +3,7 @@
 import { askId, drawerActions, groupConversation, type ChatCard, type ChatItem, type ConvMessage } from '../chat'
 import { checkSendText } from '../send-text'
 import { t } from '../i18n'
-import { maskSecrets } from '../console'
+import { maskSecrets, maskedLine } from '../console'
 import { answered, answerText, type Answer, type Asked } from '../question'
 import type { ShownQuestion } from './question-form'
 
@@ -117,7 +117,7 @@ export function createDrawerController(deps: Deps): {
       })
       .catch((e) => {
         if (state !== readFrom || state.card?.id !== cardId) return
-        fail(e instanceof Error ? e.message : String(e))
+        fail(maskedLine(e instanceof Error ? e.message : String(e)))
       })
   }
 

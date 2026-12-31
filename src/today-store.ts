@@ -1,9 +1,9 @@
 // Today kept on disk (the user's ruling of 2026-12-19): the one thing the plugin stores, under one key of its own
-// storage (storage:own). Only Today's entries as the panel shows them (kind, id, time, title and line, already masked,
-// and the agent's id) and the start of the window. Never a conversation, a question, a path or a token count beyond
+// storage (storage:own). Each entry has its kind, id, time and agent's id, and its title and line are masked once more
+// by maskedLine and cut. Also keeps the start of the window. Never a conversation, a question, a path or a token count beyond
 // what an entry's line says. This file is ours (not ported from Swarm Graph).
 
-import { maskSecrets } from './console'
+import { maskedLine } from './console'
 import type { TodayEntry, TodayKind, TodayMemory } from './today'
 
 export const TODAY_KEY = 'today'
@@ -25,7 +25,7 @@ function entryOf(x: unknown): TodayEntry | null {
   if (!x || typeof x !== 'object') return null
   const e = x as Record<string, unknown>
   if (!KEPT.has(e.kind as TodayKind) || !isText(e.id) || !time(e.at) || !isText(e.title) || !isText(e.line) || !(e.agentId === null || isText(e.agentId))) return null
-  const cut = (s: string) => maskSecrets(s).slice(0, TEXT)
+  const cut = (s: string) => maskedLine(s).slice(0, TEXT)
   // A going in circles line names the tool input it repeats, which can hold a path: kept without it
   const line = e.kind === 'stuck' ? e.line.replace(LOOP, '$1') : e.line
   return { kind: e.kind as TodayKind, id: e.id.slice(0, TEXT), at: e.at, title: cut(e.title), line: cut(line), agentId: e.agentId === null ? null : e.agentId.slice(0, TEXT) }

@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import type { GitRunner } from './git'
 import type { RawWorktree } from './types'
 import { maskSecrets, shortPath } from './console'
+import { maskedType } from './model'
 import { shortAge } from './views'
 import { t } from './i18n'
 
@@ -187,7 +188,7 @@ export async function readWorktreesWithTargets(d: WtDeps): Promise<{ view: Workt
     const { defaultBranch, hasRemote } = await info(r)
     const w = orcaBy.get(key(e.path))
     const f: WtFacts = { repo: r.name, path: e.path, branch: e.branch, defaultBranch, inOrca: !!w, isMain, missing, status: null, unpushed: null, hasRemote, merged: null, lastCommit: null, unreadable: false,
-      agents: (w?.agents ?? []).map((a) => maskSecrets(String(a.displayName || a.agentType || 'agent'))) }
+      agents: (w?.agents ?? []).map((a) => a.displayName ? maskSecrets(String(a.displayName)) : maskedType(a.agentType || 'agent')) }
     if (!missing) {
       if (!st || st.code !== 0) f.unreadable = true
       else {
