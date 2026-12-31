@@ -102,6 +102,33 @@ test('a file at its limit is read in little time', () => {
   assert.ok(performance.now() - start < 1_000)
 })
 
+test('both large scoped files are read in under a second each', () => {
+  const scopes = [
+    Array(92).fill('\u200b' + 'x'.repeat(1_960) + ' ghp_abcdefghij0123456789'),
+    Array(30).fill('\u200b' + Array(4).fill('x'.repeat(1_950)).join(' ') + ' ghp_abcdefghij0123456789'),
+  ]
+  for (const scope of scopes) {
+    const start = performance.now()
+    parseAutonomy(file({ scope: JSON.stringify(scope) }), NOW)
+    assert.ok(performance.now() - start < 1_000)
+  }
+})
+
+test('scope reads one raw character budget across items and appends one cut mark', () => {
+  const dots = '\u2022\u2022\u2022'
+  const scopeA = Array(92).fill('\u200b' + 'x'.repeat(1_960) + ' ghp_abcdefghij0123456789')
+  const scopeB = Array(30).fill('\u200b' + Array(4).fill('x'.repeat(1_950)).join(' ') + ' ghp_abcdefghij0123456789')
+  assert.equal(parseAutonomy(file({ scope: JSON.stringify(scopeA) }), NOW)?.may, [dots, dots, dots, dots].join('; ') + '\u2026')
+  assert.equal(parseAutonomy(file({ scope: JSON.stringify(scopeB) }), NOW)?.may, dots + '\u2026')
+  const over = parseAutonomy(file({ scope: JSON.stringify(Array(8_001).fill('a')) }), NOW)?.may ?? ''
+  assert.ok(over.endsWith('\u2026'))
+  assert.equal(over.endsWith('\u2026\u2026'), false)
+  assert.equal(parseAutonomy(file({ scope: JSON.stringify(['a', 'b']) }), NOW)?.may, 'a; b')
+  const firstAlone = parseAutonomy(file({ scope: JSON.stringify(['a'.repeat(8_001), 'b']) }), NOW)?.may ?? ''
+  assert.ok(firstAlone.endsWith('\u2026'))
+  assert.ok(!firstAlone.includes('b'))
+})
+
 test('a character nobody can see hides a whole text when a secret could be split', () => {
   for (const c of ['\u061c', '\u200b', '\u2060', '\u00ad', '\ufeff', '\u3164', '\u{e0041}']) {
     const name = c.codePointAt(0)!.toString(16)
@@ -113,6 +140,11 @@ test('a character nobody can see hides a whole text when a secret could be split
   const until = parseAutonomy(file({ until: 'password:\u200b SECRET22 ok' }), NOW)
   assert.deepEqual([until?.until, until?.may], ['\u2022\u2022\u2022', 'technical choices; fixes after a review'])
   assert.equal(parseAutonomy(file({ until: 'see password=\u0001\"SECRET my SECRET\" ok' }), NOW)?.until, '\u2022\u2022\u2022')
+})
+
+test('an emoji variation selector stays with the emoji in an autonomy until', () => {
+  const until = parseAutonomy(file({ until: '\u26a0\ufe0f password: acmevalue1' }), NOW)
+  assert.equal(until?.until, '\u26a0\ufe0f password: \u2022\u2022\u2022')
 })
 
 /** A workspace with the record in its place; gives the workspace and the initiative's folder. */

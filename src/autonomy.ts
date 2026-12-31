@@ -21,6 +21,8 @@ export type AutonomyFs = {
 const MAX_BYTES = 262_144
 /** The longest text of the record that is drawn. */
 const TEXT_MAX = 240
+/** Each item costs several masks, so list work has one raw character budget. */
+const LIST_RAW_MAX = 8_000
 /** The name of an initiative's folder, which its run's folder shares. */
 const INITIATIVE = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]{0,63}$/
 
@@ -97,13 +99,17 @@ const cut = (text: string): string => (text.length > TEXT_MAX ? `${text.slice(0,
 function listText(value: Value | undefined): string | null {
   if (!Array.isArray(value) || value.some((v) => v.trim() === '')) return null
   let text = ''
-  for (const v of value) {
+  let raw = 0
+  let stopped = false
+  for (const [index, v] of value.entries()) {
+    if (index > 0 && raw + v.length > LIST_RAW_MAX) { stopped = true; break }
     const item = maskedLine(v)
     if (!item) return null
     text += (text ? '; ' : '') + item
+    raw += v.length
     if (text.length > TEXT_MAX) break // the rest is cut anyway
   }
-  return cut(text)
+  return cut(stopped || raw > LIST_RAW_MAX ? `${text.replace(/\u2026+$/, '')}\u2026` : text)
 }
 
 /** A real time, `2026-12-24T13:38:00Z`, in milliseconds. */

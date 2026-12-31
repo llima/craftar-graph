@@ -97,7 +97,7 @@ const WORD_MAX = 2_000
 /** What is read of one line, far above what any place shows of it. */
 const LINE_MAX = 8_000
 /** Terminal sequences and characters that can split or stand in for secret text. */
-const NOBODY_SEES = /(?:\u001b[\]PX^_]|[\u0090\u0098\u009d-\u009f])[^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|\u001b[ -/]+[0-~]|[\u0000-\u0008\u000e-\u001f\u007f-\u009f\p{Cf}\p{Default_Ignorable_Code_Point}]/gu
+const NOBODY_SEES = /(?:\u001b[\]PX^_]|[\u0090\u0098\u009d-\u009f])[^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|\u001b[ -/]+[0-~]|(?!(?<=\p{Extended_Pictographic})[\ufe0e\ufe0f])[\u0000-\u0008\u000e-\u001f\u007f-\u009f\p{Cf}\p{Default_Ignorable_Code_Point}]/gu
 const withoutInvisible = (s: string): string => s.replace(NOBODY_SEES, (x) => x === '\u0085' ? ' ' : '')
 const spacedInvisible = (s: string): string => s.replace(NOBODY_SEES, ' ')
 // The form 1.2.0 masked for autonomy text.
@@ -126,13 +126,9 @@ export function maskedLine(text: string): string {
   }
   // Such a character can split a secret or stand in its place, so one hit hides the whole line.
   const bare = withoutInvisible(s)
-  const forms = [s, bare, spacedInvisible(s), autonomy120Invisible(s)]
-  for (const [index, form] of forms.entries()) {
-    const variants = index === 0 ? [form] : [form, squash(form)]
-    for (const variant of variants) {
-      if (maskSecrets(variant) !== variant) return DOTS
-    }
-  }
+  const spaced = spacedInvisible(s)
+  const forms = new Set([s, bare, squash(bare), spaced, squash(spaced), autonomy120Invisible(s)])
+  for (const form of forms) if (maskSecrets(form) !== form) return DOTS
   const clean = squash(bare)
   return longWord ? `${clean}${clean ? ' ' : ''}\u2026` : clean
 }

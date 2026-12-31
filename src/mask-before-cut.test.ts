@@ -110,6 +110,25 @@ test('invisible joins hide split secrets and are removed without one', () => {
   assert.equal(maskedLine('hello \u{1f468}\u200d\u{1f469}\u200d\u{1f467}'), 'hello \u{1f468}\u{1f469}\u{1f467}')
 })
 
+test('variation selectors stay with emoji but remain unsafe elsewhere', () => {
+  assert.equal(maskedLine('\u26a0\ufe0f build failed, sign in again'), '\u26a0\ufe0f build failed, sign in again')
+  assert.equal(maskedLine('\u2714\ufe0f merge once it is done'), '\u2714\ufe0f merge once it is done')
+  assert.equal(maskedLine('gh\ufe0fp_abcdefghij0123456789'), DOTS)
+  assert.equal(maskedLine('pass\ufe0eword: acmevalue1'), DOTS)
+  assert.equal(maskedLine('\u26a0\ufe0f password: acmevalue1'), '\u26a0\ufe0f password: ' + DOTS)
+  assert.equal(maskedLine('\u26a0\ufe0f pass\u200bword: acmevalue1'), DOTS)
+  assert.equal(maskedLine('1\ufe0f\u20e3 done'), '1\u20e3 done')
+})
+
+test('C1 terminal strings hide split secrets and leave harmless text', () => {
+  for (const start of ['\u0090', '\u0098', '\u009d', '\u009e', '\u009f', ...[']', 'P', 'X', '^', '_'].map((c) => '\u001b' + c)]) {
+    for (const end of ['\u0007', '\u001b\\', '\u009c']) {
+      assert.equal(maskedLine('gh' + start + '0;acme' + end + 'p_abcdefghij01'), DOTS)
+      assert.equal(maskedLine(start + '0;acme' + end + 'ready'), 'ready')
+    }
+  }
+})
+
 test('shortError masks before its 200 character cut', () => {
   const { shortError } = main
   for (const s of [secret, 'npm_acme1234567890abcdef', 'AKIAACME1234567890']) {

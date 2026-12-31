@@ -1,6 +1,6 @@
 // Today kept on disk (the user's ruling of 2026-12-19): the one thing the plugin stores, under one key of its own
-// storage (storage:own). Only Today's entries as the panel shows them (kind, id, time, title and line, already masked,
-// and the agent's id) and the start of the window. Never a conversation, a question, a path or a token count beyond
+// storage (storage:own). Each entry has its kind, id, time and agent's id, and its title and line are masked once more
+// by maskedLine and cut. Also keeps the start of the window. Never a conversation, a question, a path or a token count beyond
 // what an entry's line says. This file is ours (not ported from Swarm Graph).
 
 import { maskedLine } from './console'

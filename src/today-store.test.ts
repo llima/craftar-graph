@@ -2,7 +2,7 @@ import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as main from './worker'
-import { merge, readRecord, windowStart, TODAY_KEY } from './today-store'
+import { merge, readRecord, recordOf, windowStart, TODAY_KEY } from './today-store'
 import { agent, terminal, worktree } from '../test-support/fixtures/acme'
 
 main.setAntigravityForTests({ open: null })
@@ -133,4 +133,14 @@ test('review: the loop line cut matches what ab.loop says, so a change of its wo
     const rec = recordOf(now - 1000, [{ kind: 'stuck', id: 's', at: now - 1, title: 'A', line, agentId: 'a' }] as never, now)
     assert.equal(rec.entries[0].line, t('ab.loop', { n, what: '' }))
   }
+})
+
+test('a stored title is masked before its 300 character cut', () => {
+  const dots = '\u2022\u2022\u2022'
+  const now = Date.now()
+  const title = 'x'.repeat(290) + ' ghp_abcdefghij0123456789'
+  const rec = recordOf(now - 1, [entry({ at: now - 1, title })] as never, now)
+  assert.equal(rec.entries[0]?.title, 'x'.repeat(290) + ' ' + dots)
+  const past = recordOf(now - 1, [entry({ at: now - 1, title: 'x'.repeat(301) + ' ghp_abcdefghij0123456789' })] as never, now)
+  assert.equal(past.entries[0]?.title, 'x'.repeat(300))
 })
