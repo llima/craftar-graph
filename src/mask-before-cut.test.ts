@@ -91,6 +91,8 @@ test('long words end the readable line before every outside text is masked', () 
 })
 
 test('invisible splits and terminal controls are masked before display', () => {
+  // each is known by one form only
+  for (const value of ['\n-u\u001b[0mtoken\nsshpass\u0001', '\nsk-\u0001acme ', '\u0001-u ana:acmevalue1', 'x\ufeffsk-acme\u0001']) assert.equal(maskedLine(value), DOTS)
   for (const value of ['gh\u0001p_abcdefghij0123456789', 'ana.maria@ac\u001bme.example', '\u001b[32mghp_abcdefghij0123456789\u001b[0m ok', '\u001b]8;;https://acme.example\u0007ghp_abcdefghij0123456789\u001b]8;;\u0007']) {
     assert.equal(maskedLine(value), DOTS)
     assert.equal(main.shortError(new Error(value)), DOTS)
